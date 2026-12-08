@@ -24,4 +24,6 @@ After that, every push to `main` redeploys automatically.
 
 ## Playing
 
-Open the site, enter your name, and tap **Start a new table**. Use **Invite** to copy the table link and send it to your party. Anyone with the link can join and edit, so only share it with your group.
+Open the site, enter your name, and tap **Start a new table**. Use **Invite** to copy the table link and send it to your party.
+
+**DM and players.** Whoever starts a table is its DM. The DM controls the maps, fog and turn order and can move every token; players control only their own tokens (a token a player adds is theirs, and the DM can assign any token to a player). The DM can make other players DM from the Invite panel. These rules are enforced by the server. Each browser gets its own player key (kept in that browser), so opening the table on a new device or browser joins as a new player — a DM can make that player DM again.

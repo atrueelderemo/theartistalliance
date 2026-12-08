@@ -1,10 +1,18 @@
 // Game-table logic shared by the Durable Object (production) and the local test server.
 // `store` must offer async get(key), put(key, value), delete(key), list(prefix) -> Map.
-// `sockets()` returns the open connections; each has send(str) and an `info` object {id,name,color}.
+// `sockets()` returns the open connections; each has send(str) and an `info` object.
+//
+// Who can do what:
+//  - Each browser has a secret player key; the server turns it into a player id (pid).
+//  - The first player at a table becomes its DM. A DM can make others DM too.
+//  - The DM controls maps, fog, turn order and every token.
+//  - Players control only tokens they own (and new tokens they add are theirs).
+//  - Everyone can roll dice and ping.
 
 const MAX_TOKENS = 400;
 const MAX_MAPS = 60;
 const MAX_FOG_CHUNKS = 3000;
+const MAX_PLAYERS = 100;
 const FOG_KEY = /^-?\d{1,5},-?\d{1,5}$/;
 const FOG_BITS = /^[0-9a-f]{64}$/;
 const MAX_ROLLS = 40;
@@ -12,14 +20,27 @@ const MAX_MSG = 32 * 1024;
 
 const okColor = (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
 const okId = (s) => typeof s === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(s);
+const okPid = (s) => typeof s === "string" && /^[0-9a-f]{16}$/.test(s);
 const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n);
 const isObj = (o) => o && typeof o === "object" && !Array.isArray(o);
 export const rid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 
+async function pidOf(key) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("battlemap-player:" + key));
+  return [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function getMeta(store) {
+  const m = (await store.get("meta")) || {};
+  return { dm: Array.isArray(m.dm) ? m.dm.filter(okPid) : [], players: isObj(m.players) ? m.players : {} };
+}
+const isDM = (meta, me) => !!me.pid && meta.dm.includes(me.pid);
+const send = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch (e) { /* closed */ } };
+const deny = (ws, msg) => send(ws, { t: "error", msg });
+
 async function snapshot(store) {
-  const toks = await store.list("tok:");
   const tokens = {};
-  for (const [k, v] of toks) tokens[k.slice(4)] = v;
+  for (const [k, v] of await store.list("tok:")) tokens[k.slice(4)] = v;
   const maps = {};
   for (const [k, v] of await store.list("map:")) maps[k.slice(4)] = v;
   const fog = {};
@@ -30,13 +51,14 @@ async function snapshot(store) {
     maps,
     fog,
     rolls: (await store.get("rolls")) || [],
+    meta: await getMeta(store),
   };
 }
 
 function peersOf(sockets, except) {
   return sockets()
     .filter((s) => s !== except && s.info && s.info.joined)
-    .map((s) => ({ id: s.info.id, name: s.info.name, color: s.info.color }));
+    .map((s) => ({ id: s.info.id, pid: s.info.pid, name: s.info.name, color: s.info.color }));
 }
 
 function broadcast(sockets, msg, except) {
@@ -51,50 +73,112 @@ export function sendPeers(sockets, except) {
   broadcast(sockets, { t: "peers", peers: peersOf(sockets, except) }, except);
 }
 
+async function remember(store, meta, me) {
+  meta.players[me.pid] = { name: me.name, color: me.color, seen: Date.now() };
+  const ids = Object.keys(meta.players);
+  if (ids.length > MAX_PLAYERS) {
+    ids.sort((a, b) => (meta.players[a].seen || 0) - (meta.players[b].seen || 0));
+    for (const id of ids.slice(0, ids.length - MAX_PLAYERS)) if (!meta.dm.includes(id)) delete meta.players[id];
+  }
+  await store.put("meta", meta);
+}
+
 export async function handleMessage(store, sockets, ws, raw) {
   if (typeof raw !== "string" || raw.length > MAX_MSG) return;
   let m;
   try { m = JSON.parse(raw); } catch { return; }
   if (!isObj(m)) return;
   const me = ws.info;
+  if (m.t !== "hello" && !me.joined) return;
 
   switch (m.t) {
     case "hello": {
       me.name = clean(m.name, 24) || "Adventurer";
       if (okColor(m.color)) me.color = m.color;
+      const key = typeof m.key === "string" && /^[0-9a-f]{32,64}$/.test(m.key) ? m.key : rid() + rid();
+      me.pid = await pidOf(key);
       me.joined = true;
+      const meta = await getMeta(store);
+      if (!meta.dm.length) meta.dm = [me.pid]; // first one here runs the table
+      await remember(store, meta, me);
       const snap = await snapshot(store);
-      ws.send(JSON.stringify({ t: "state", you: me.id, ...snap, peers: peersOf(sockets) }));
+      send(ws, { t: "state", you: me.id, pid: me.pid, ...snap, peers: peersOf(sockets) });
+      broadcast(sockets, { t: "meta", meta }, ws);
       sendPeers(sockets);
       return "info";
     }
+    case "rename": {
+      me.name = clean(m.name, 24) || me.name;
+      if (okColor(m.color)) me.color = m.color;
+      const meta = await getMeta(store);
+      await remember(store, meta, me);
+      broadcast(sockets, { t: "meta", meta });
+      sendPeers(sockets);
+      return "info";
+    }
+    case "setdm": {
+      const meta = await getMeta(store);
+      if (!isDM(meta, me)) return deny(ws, "Only the DM can change who's DM.");
+      if (!okPid(m.pid) || !meta.players[m.pid]) return;
+      if (m.on) { if (!meta.dm.includes(m.pid)) meta.dm.push(m.pid); }
+      else {
+        if (meta.dm.length <= 1 && meta.dm.includes(m.pid)) return deny(ws, "The table needs at least one DM. Make someone else DM first.");
+        meta.dm = meta.dm.filter((p) => p !== m.pid);
+      }
+      await store.put("meta", meta);
+      broadcast(sockets, { t: "meta", meta });
+      return;
+    }
     case "tok": {
-      if (!me.joined || !okId(m.id) || !isObj(m.patch)) return;
+      if (!okId(m.id) || !isObj(m.patch)) return;
       const key = "tok:" + m.id;
       const cur = await store.get(key);
+      const meta = await getMeta(store);
+      const patch = { ...m.patch };
+      if (!isDM(meta, me)) {
+        if (cur && cur.owner !== me.pid) {
+          send(ws, { t: "tok", id: m.id, data: cur });
+          return deny(ws, "That isn't your token — only its owner or the DM can change it.");
+        }
+        delete patch.owner;
+        if (!cur) patch.owner = me.pid; // a player's new token is theirs
+      } else if ("owner" in patch && patch.owner !== null && !okPid(patch.owner)) {
+        delete patch.owner;
+      }
       if (!cur) {
         const n = (await store.list("tok:")).size;
-        if (n >= MAX_TOKENS) { ws.send(JSON.stringify({ t: "error", msg: "This table has too many tokens. Delete some first." })); return; }
+        if (n >= MAX_TOKENS) return deny(ws, "This table has too many tokens. Delete some first.");
       }
-      const data = { ...(cur || {}), ...m.patch };
+      const data = { ...(cur || {}), ...patch };
       if (JSON.stringify(data).length > 8000) return;
       await store.put(key, data);
       broadcast(sockets, { t: "tok", id: m.id, data }, ws);
+      if (!cur && data.owner !== m.patch.owner) send(ws, { t: "tok", id: m.id, data });
       return;
     }
     case "tokdel": {
-      if (!me.joined || !okId(m.id)) return;
+      if (!okId(m.id)) return;
+      const cur = await store.get("tok:" + m.id);
+      const meta = await getMeta(store);
+      if (cur && !isDM(meta, me) && cur.owner !== me.pid) {
+        send(ws, { t: "tok", id: m.id, data: cur });
+        return deny(ws, "Only its owner or the DM can delete that token.");
+      }
       await store.delete("tok:" + m.id);
       broadcast(sockets, { t: "tokdel", id: m.id }, ws);
       return;
     }
     case "map": {
-      if (!me.joined || !okId(m.id) || !isObj(m.patch)) return;
+      if (!okId(m.id) || !isObj(m.patch)) return;
       const key = "map:" + m.id;
       const cur = await store.get(key);
+      if (!isDM(await getMeta(store), me)) {
+        if (cur) send(ws, { t: "map", id: m.id, data: cur }); else send(ws, { t: "mapdel", id: m.id });
+        return deny(ws, "Only the DM can change the maps.");
+      }
       if (!cur) {
         const n = (await store.list("map:")).size;
-        if (n >= MAX_MAPS) { ws.send(JSON.stringify({ t: "error", msg: "This table has too many maps. Remove some first." })); return; }
+        if (n >= MAX_MAPS) return deny(ws, "This table has too many maps. Remove some first.");
       }
       const data = { ...(cur || {}), ...m.patch };
       if (JSON.stringify(data).length > 4000) return;
@@ -103,14 +187,25 @@ export async function handleMessage(store, sockets, ws, raw) {
       return;
     }
     case "mapdel": {
-      if (!me.joined || !okId(m.id)) return;
+      if (!okId(m.id)) return;
+      const cur = await store.get("map:" + m.id);
+      if (!isDM(await getMeta(store), me)) {
+        if (cur) send(ws, { t: "map", id: m.id, data: cur });
+        return deny(ws, "Only the DM can change the maps.");
+      }
       await store.delete("map:" + m.id);
       broadcast(sockets, { t: "mapdel", id: m.id }, ws);
       return;
     }
     case "fog": {
       // Fog is stored in 16×16-square chunks; each chunk is 256 bits (1 = revealed) as hex.
-      if (!me.joined || !Array.isArray(m.chunks)) return;
+      if (!Array.isArray(m.chunks)) return;
+      if (!isDM(await getMeta(store), me)) {
+        const back = {};
+        for (const c of m.chunks.slice(0, 200)) if (isObj(c) && FOG_KEY.test(c.k)) back[c.k] = (await store.get("fog:" + c.k)) || null;
+        send(ws, { t: "fog", chunks: back });
+        return deny(ws, "Only the DM can change the fog.");
+      }
       const out = {};
       let n = (await store.list("fog:")).size;
       for (const c of m.chunks.slice(0, 200)) {
@@ -124,21 +219,26 @@ export async function handleMessage(store, sockets, ws, raw) {
       return;
     }
     case "fogclear": {
-      if (!me.joined) return;
+      if (!isDM(await getMeta(store), me)) return deny(ws, "Only the DM can change the fog.");
       for (const k of (await store.list("fog:")).keys()) await store.delete(k);
       broadcast(sockets, { t: "fogclear" }, ws);
       return;
     }
     case "game": {
-      if (!me.joined || !isObj(m.patch)) return;
-      const game = { ...((await store.get("game")) || {}), ...m.patch };
+      if (!isObj(m.patch)) return;
+      const cur = (await store.get("game")) || {};
+      if (!isDM(await getMeta(store), me)) {
+        send(ws, { t: "game", game: cur });
+        return deny(ws, "Only the DM can change that.");
+      }
+      const game = { ...cur, ...m.patch };
       if (JSON.stringify(game).length > 8000) return;
       await store.put("game", game);
       broadcast(sockets, { t: "game", game }, ws);
       return;
     }
     case "roll": {
-      if (!me.joined || !isObj(m.roll)) return;
+      if (!isObj(m.roll)) return;
       const r = m.roll;
       const roll = {
         id: rid(),
@@ -158,25 +258,20 @@ export async function handleMessage(store, sockets, ws, raw) {
       return;
     }
     case "drag": {
-      if (!me.joined || !okId(m.id) || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
+      if (!okId(m.id) || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
+      const cur = await store.get("tok:" + m.id);
+      if (cur && cur.owner !== me.pid && !isDM(await getMeta(store), me)) return;
       broadcast(sockets, { t: "drag", from: me.id, id: m.id, x: m.x, y: m.y }, ws);
       return;
     }
     case "dragend": {
-      if (!me.joined) return;
       broadcast(sockets, { t: "dragend", from: me.id }, ws);
       return;
     }
     case "ping": {
-      if (!me.joined || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
+      if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
       broadcast(sockets, { t: "ping", x: m.x, y: m.y, color: me.color, name: me.name });
       return;
-    }
-    case "rename": {
-      me.name = clean(m.name, 24) || me.name;
-      if (okColor(m.color)) me.color = m.color;
-      sendPeers(sockets);
-      return "info";
     }
   }
 }

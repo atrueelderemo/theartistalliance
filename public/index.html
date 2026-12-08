@@ -141,6 +141,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .av{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;
   color:#fff;border:2px solid var(--panel);margin-left:-6px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .av:first-child{margin-left:0}
+.av.dm{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.tok.mine .lbl::before{content:'★ ';color:var(--gold2)}
+.prow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#16131a;border:1px solid #2a252e;margin-bottom:6px}
+.prow .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#3a2a14;color:var(--gold2)}
+.prow .on{width:8px;height:8px;border-radius:50%;background:#555;flex:none}
+.prow .on.live{background:var(--green)}
+.prow button{height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);font-weight:600;font-size:12.5px;flex:none}
+.ownerbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#16131a;margin-bottom:14px}
 
 #panel{top:66px;right:12px;bottom:12px;width:350px;max-width:calc(100vw - 24px);background:rgba(24,21,26,.97);
   border:1px solid var(--line);border-radius:16px;display:none;flex-direction:column;overflow:hidden;
@@ -253,6 +262,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div id="bar" class="ui">
   <span class="btn brand">⚔ Battle Map</span>
   <button class="btn dim" id="bUndo" title="Undo (Ctrl/⌘+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="t">Undo</span></button>
+  <button class="btn" id="bMine" style="display:none" title="Jump to your token">★<span class="t">Your token</span></button>
   <button class="btn primary" id="bAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t">Token</span></button>
   <button class="btn" id="bMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span class="t">Map</span></button>
   <button class="btn" id="bFog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h11a4 4 0 0 0 .5-7.97A6 6 0 0 0 7.1 8.6 3.5 3.5 0 0 0 7 15z"/><path d="M4 19h10M17 19h3"/></svg><span class="t">Fog</span></button>
@@ -272,7 +282,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
 <div id="toasts" class="ui"></div>
 <div id="lobby"><div id="lobbybox"></div></div>
-<div id="empty" class="ui"><h3>Set the scene</h3><div>Pick a ready-made map or upload your own, then add tokens for your party.</div>
+<div id="empty" class="ui"><h3>Set the scene</h3><div id="eHint">Pick a ready-made map or upload your own, then add tokens for your party.</div>
 <div class="row"><button class="big gold" id="eMap">🗺 Choose a map</button><button class="big" id="eTok">+ Add token</button></div></div>
 
 <script>
@@ -306,6 +316,13 @@ let view={tx:0,ty:0,s:1}, fitted=false;
 let selected=null, mode=null;
 let localDrag=null, mapDrag=null;
 const fog=new Map(), fogDirty=new Set(); const FOGC=16;
+let myPid=null, meta={dm:[],players:{}};
+let myKey=ls.get('key',null);
+if(!/^[0-9a-f]{32,64}$/.test(myKey||'')){ const a=new Uint8Array(20); crypto.getRandomValues(a); myKey=Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); ls.set('key',myKey); }
+const amDM=()=>!!myPid&&Array.isArray(meta.dm)&&meta.dm.includes(myPid);
+const canEdit=t=>amDM()||(!!t&&!!myPid&&t.owner===myPid);
+const seeThrough=()=>dmView&&amDM();
+const playerName=pid=>String((meta.players&&meta.players[pid]&&meta.players[pid].name)||'a player').slice(0,24);
 let dmView=!!ls.get('dm',false), fogTool='reveal', fogBrush=2, fogStroke=null, fogBoxDrag=null;
 let calib=null, calibDrag=null, fogPending=null;
 const remoteDrag=new Map(), dragFrom=new Map();
@@ -337,7 +354,7 @@ function connect(){
   const proto=location.protocol==='https:'?'wss':'ws';
   let s; try{ s=new WebSocket(`${proto}://${location.host}/api/r/${roomCode}/ws`); }catch(e){ scheduleReconnect(); return; }
   ws=s;
-  s.onopen=()=>{ s.send(JSON.stringify({t:'hello',name:myName,color:myColor})); };
+  s.onopen=()=>{ s.send(JSON.stringify({t:'hello',name:myName,color:myColor,key:myKey})); };
   s.onmessage=e=>{ let m; try{m=JSON.parse(e.data);}catch(_){return;} if(m&&typeof m==='object') onMsg(m); };
   s.onclose=()=>{ if(ws!==s) return; connected=false; peers=[]; renderPeople(); updateStatus(); scheduleReconnect(); };
   s.onerror=()=>{};
@@ -358,7 +375,7 @@ function updateStatus(){
 function onMsg(m){
   switch(m.t){
     case 'state': {
-      myId=m.you; connected=true; retry=0;
+      myId=m.you; myPid=m.pid||null; if(m.meta) meta=m.meta; connected=true; retry=0;
       game={...DEF_GAME,...(m.game||{})}; sanitizeGame();
       tokens.clear(); for(const id in (m.tokens||{})) tokens.set(id,{...m.tokens[id]});
       maps.clear(); for(const id in (m.maps||{})) maps.set(id,{...m.maps[id]});
@@ -372,11 +389,11 @@ function onMsg(m){
       if(selected&&!tokens.has(selected)) select(null);
       if(selMap&&!maps.has(selMap)) selMap=null;
       migrateLegacyMap();
-      render(); refreshPanels(); renderPeople(); updateStatus();
+      applyRole(); render(); refreshPanels(); renderPeople(); updateStatus();
       if(!everConnected){ everConnected=true; fitted=false; setTimeout(fit,30); }
       break;
     }
-    case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); render(); if(mode==='token'&&selected===m.id) fillToken(); if(mode==='turns') fillTurns(); } break;
+    case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); $('#bMine').style.display=[...tokens.values()].some(t=>t.owner&&t.owner===myPid)?'':'none'; render(); if(mode==='token'&&selected===m.id) fillToken(); if(mode==='turns') fillTurns(); } break;
     case 'tokdel': tokens.delete(m.id); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
     case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); break; }
     case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); render(); if(mode==='map') fillMap(); } break;
@@ -389,6 +406,7 @@ function onMsg(m){
     case 'drag': if(typeof m.id==='string'&&tokens.has(m.id)&&Number.isFinite(m.x)&&Number.isFinite(m.y)){ remoteDrag.set(m.id,{x:m.x,y:m.y,live:true}); dragFrom.set(m.from,m.id); render(); } break;
     case 'dragend': { const id=dragFrom.get(m.from); dragFrom.delete(m.from); const r=id&&remoteDrag.get(id); if(r){ r.live=false; r.until=Date.now()+1200; setTimeout(render,1300); render(); } break; }
     case 'ping': if(Number.isFinite(m.x)&&Number.isFinite(m.y)) showPing(m.x,m.y,okColor(m.color)?m.color:'#e3ae55'); break;
+    case 'meta': if(m.meta&&typeof m.meta==='object'){ const was=amDM(); meta=m.meta; applyRole(); if(mode==='invite'){ const y=pbody.scrollTop; showInvite(); pbody.scrollTop=y; } if(was!==amDM()) toast(amDM()?'You’re now a DM for this table.':'You’re now a player at this table.'); } break;
     case 'peers': peers=Array.isArray(m.peers)?m.peers:[];
       for(const [from,id] of dragFrom) if(!peers.some(p=>p.id===from)){ dragFrom.delete(from); remoteDrag.delete(id); }
       renderPeople(); updateStatus(); render(); break;
@@ -449,7 +467,7 @@ function undo(){
 function updateUndoBtn(){ const b=$('#bUndo'); if(b) b.classList.toggle('dim',!undoStack.length); }
 
 function saveToken(id,patch){ const t=tokens.get(id); if(!t) return; record({k:'tok',id,before:pick(t,Object.keys(patch))},'tok:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(t,patch); render(); send({t:'tok',id,patch}); }
-function createToken(data){ const id='t'+rid(); record({k:'tokadd',id}); tokens.set(id,{...data}); render(); send({t:'tok',id,patch:data}); return id; }
+function createToken(data){ data={...data,owner:amDM()?(data.owner||null):myPid}; const id='t'+rid(); record({k:'tokadd',id}); tokens.set(id,{...data}); render(); send({t:'tok',id,patch:data}); return id; }
 function deleteToken(id){ const t=tokens.get(id); if(t) record({k:'tokdel',id,data:{...t}}); tokens.delete(id); if(selected===id) select(null); render(); send({t:'tokdel',id}); }
 function saveMap(id,patch){ const m=maps.get(id); if(!m) return; record({k:'map',id,before:pick(m,Object.keys(patch))},'map:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(m,patch); render(); send({t:'map',id,patch}); }
 function createMap(data,id){ id=id||'m'+rid(); record({k:'mapadd',id}); maps.set(id,{...data}); render(); send({t:'map',id,patch:data}); return id; }
@@ -457,7 +475,7 @@ function deleteMap(id){ const m=maps.get(id); if(m) record({k:'mapdel',id,data:{
 function okMap(m){ return m&&Number.isFinite(+m.x)&&Number.isFinite(+m.y)&&+m.w>0&&+m.h>0; }
 // Tables made before the whiteboard had one map stored on the game itself: turn it into a map piece.
 function migrateLegacyMap(){
-  if(maps.size||!(game.map||game.preset)) return;
+  if(maps.size||!(game.map||game.preset)||!amDM()) return;
   undoOff++; try{ migrateLegacyMapNow(); } finally { undoOff--; }
 }
 function migrateLegacyMapNow(){
@@ -472,11 +490,21 @@ let dragOut=null, dragRaf=0;
 function sendDrag(id,x,y){ dragOut={t:'drag',id,x,y}; if(!dragRaf) dragRaf=requestAnimationFrame(()=>{ dragRaf=0; if(dragOut) sendLive(dragOut); dragOut=null; }); }
 function sendDragEnd(){ dragOut=null; sendLive({t:'dragend'}); }
 
+// Show or hide the DM-only tools for this viewer.
+function applyRole(){
+  const dm=amDM();
+  for(const b of ['#bMap','#bFog']) $(b).style.display=dm?'':'none';
+  $('#eMap').style.display=dm?'':'none';
+  $('#eHint').textContent=dm?'Pick a ready-made map or upload your own, then add tokens for your party.':'The DM is setting up the map. Add your character with + Token.';
+  if(!dm&&(mode==='map'||mode==='fog')) closePanel();
+  const mine=[...tokens.values()].some(t=>t.owner&&t.owner===myPid); $('#bMine').style.display=mine?'':'none';
+  render(); refreshPanels(); renderPeople();
+}
 function renderPeople(){
   const box=$('#avatars'); box.textContent='';
   for(const p of peers.slice(0,8)){
-    const me=p.id===myId, nm=me?'You':String(p.name||'Someone');
-    box.append(el('div',{class:'av',style:`background:${okColor(p.color)?p.color:'#666'}`,title:nm,text:(String(p.name||'?')[0]||'?').toUpperCase()}));
+    const me=p.id===myId, isdm=p.pid&&meta.dm.includes(p.pid), nm=(me?'You':String(p.name||'Someone'))+(isdm?' (DM)':'');
+    box.append(el('div',{class:'av'+(isdm?' dm':''),style:`background:${okColor(p.color)?p.color:'#666'}`,title:nm,text:(String(p.name||'?')[0]||'?').toUpperCase()}));
   }
 }
 function doPing(b){ if(!sendLive({t:'ping',x:b.x,y:b.y})) showPing(b.x,b.y,myColor); }
@@ -515,6 +543,18 @@ function showLobby(){
   $('#lobby').style.display='flex';
   if(!myName) setTimeout(()=>name.focus(),50);
 }
+function playersList(){
+  const box=el('div'); const online=new Set(peers.map(p=>p.pid));
+  const ids=Object.keys(meta.players||{}).sort((a,b)=>(meta.dm.includes(b)-meta.dm.includes(a))||playerName(a).localeCompare(playerName(b)));
+  box.append(el('p',{class:'hint',style:'margin:0 0 8px',text:amDM()?'You’re the DM: you control the maps, fog and turn order. Players control their own tokens.':'You’re a player: you control your own tokens. The DM controls the maps, fog and turns.'}));
+  for(const pid of ids){
+    const isdm=meta.dm.includes(pid), me=pid===myPid;
+    const kids=[el('span',{class:'on'+(online.has(pid)?' live':'')}),el('span',{class:'nm',text:playerName(pid)+(me?' (you)':'')}),isdm?el('span',{class:'tag',text:'DM'}):null];
+    if(amDM()&&!(me&&meta.dm.length<=1)) kids.push(el('button',{text:isdm?'Remove DM':'Make DM',onclick:()=>{ sendLive({t:'setdm',pid,on:!isdm}); }}));
+    box.append(el('div',{class:'prow'},kids));
+  }
+  return box;
+}
 function showInvite(){
   select(null); openPanel('invite','Invite players');
   const link=location.origin+'/#'+roomCode;
@@ -526,7 +566,8 @@ function showInvite(){
   name.addEventListener('change',saveMe);
   pbody.append(
     el('div',{class:'sec'},[el('label',{text:'Table code'}),el('div',{style:'font:700 22px Cinzel,serif;color:var(--gold2);letter-spacing:.03em',text:roomCode})]),
-    el('div',{class:'sec'},[el('label',{text:'Send this link to your friends'}),inp,copy,share,el('p',{class:'hint',text:'Anyone with the link can join and move things, so only share it with your party.'})]),
+    el('div',{class:'sec'},[el('label',{text:'Send this link to your friends'}),inp,copy,share,el('p',{class:'hint',text:'Anyone with the link can join. Players can only move their own tokens; you decide who’s DM below.'})]),
+    el('div',{class:'sec'},[el('label',{text:'Players'}),playersList()]),
     el('div',{class:'sec'},[el('label',{text:'Your name'}),name]),
     el('div',{class:'sec'},[el('label',{text:'Your color'}),swatchRow(saveMe)]),
     el('button',{class:'big',style:'width:100%',text:'Leave this table',onclick:()=>{ location.hash=''; location.reload(); }})
@@ -808,7 +849,7 @@ function paintFog(a,b,v){
 }
 function boxCells(a,b){ return [Math.floor(Math.min(a.x,b.x)),Math.floor(Math.min(a.y,b.y)),Math.floor(Math.max(a.x,b.x)),Math.floor(Math.max(a.y,b.y))]; }
 function fogFill(x0,y0,x1,y1,v){ if((x1-x0+1)*(y1-y0+1)>90000) return toast('That area is too big — try a smaller box.'); fogBegin(); for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) fogSet(x,y,v); fogEnd(); render(); queueFogSend(); }
-function isInFog(t,p){ if(!game.fog||t.kind==='pc') return false; const z=clamp(num(t.size,1),0.25,20); return !fogGet(Math.floor(p.x+z/2),Math.floor(p.y+z/2)); }
+function isInFog(t,p){ if(!game.fog||t.kind==='pc'||(myPid&&t.owner===myPid)) return false; const z=clamp(num(t.size,1),0.25,20); return !fogGet(Math.floor(p.x+z/2),Math.floor(p.y+z/2)); }
 const fogCv=$('#fog'); let fogPat=null;
 function fogPattern(g){
   if(fogPat) return fogPat;
@@ -825,7 +866,7 @@ function drawFog(){
   const r=vp.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
   const W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
   if(fogCv.width!==W||fogCv.height!==H){ fogCv.width=W; fogCv.height=H; }
-  fogCv.style.display='block'; fogCv.style.opacity=dmView?'0.55':'1';
+  fogCv.style.display='block'; fogCv.style.opacity=seeThrough()?'0.55':'1';
   const g=fogCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.clearRect(0,0,W,H);
   const cs=game.cell*view.s, ox=view.tx+game.offX*view.s, oy=view.ty+game.offY*view.s;
   const x0=Math.floor(-ox/cs)-1, y0=Math.floor(-oy/cs)-1, cols=Math.ceil(r.width/cs)+3, rows=Math.ceil(r.height/cs)+3;
@@ -974,9 +1015,11 @@ function doRender(){
     e.classList.toggle('img',!!img);
     e.style.zIndex=t.kind==='object'?1:(selected===id?6:3);
     const inFog=isInFog(t,p)&&!(localDrag&&localDrag.id===id);
-    e.style.display=inFog&&!dmView?'none':''; e.classList.toggle('infog',inFog&&dmView);
+    e.style.display=inFog&&!seeThrough()?'none':''; e.classList.toggle('infog',inFog&&seeThrough());
+    e.classList.toggle('mine',!!myPid&&t.owner===myPid);
   }
   for(const [id,e] of els) if(!tokens.has(id)){ e.remove(); els.delete(id); }
+  const hasMine=!!myPid&&[...tokens.values()].some(t=>t.owner===myPid), bm=$('#bMine'); if((bm.style.display!=='none')!==hasMine) bm.style.display=hasMine?'':'none';
   $('#empty').style.display=(tokens.size===0&&maps.size===0&&mode==null&&!emptyDismissed&&everConnected)?'block':'none';
 }
 
@@ -1009,11 +1052,11 @@ vp.addEventListener('pointerdown',e=>{
     }
   }
   if(ptrs.size===1){
-    if(tokEl&&canWrite!==false){
+    if(tokEl){
       const id=tokEl.dataset.id, t=tokens.get(id);
-      if(t){ const p=curPos(id,t); localDrag={id,pid:e.pointerId,sx:e.clientX,sy:e.clientY,ox:p.x,oy:p.y,x:p.x,y:p.y,moved:false}; gesture=null; return; }
+      if(t&&canEdit(t)){ const p=curPos(id,t); localDrag={id,pid:e.pointerId,sx:e.clientX,sy:e.clientY,ox:p.x,oy:p.y,x:p.x,y:p.y,moved:false}; gesture=null; return; }
+      if(t) select(id); // someone else's token: look, don't touch
     }
-    if(tokEl&&canWrite===false){ select(tokEl.dataset.id); }
     gesture={type:'pan',pid:e.pointerId,sx:e.clientX,sy:e.clientY,tx:view.tx,ty:view.ty,moved:false};
     clearTimeout(lpTimer);
     const cx=e.clientX, cy=e.clientY;
@@ -1128,11 +1171,17 @@ vp.addEventListener('wheel',e=>{
 vp.addEventListener('dblclick',e=>{ if(e.target.closest&&e.target.closest('.tok')) return; doPing(toBoard(e.clientX,e.clientY)); });
 document.addEventListener('gesturestart',e=>e.preventDefault());
 $('#bUndo').onclick=()=>undo();
+let mineIdx=0;
+$('#bMine').onclick=()=>{
+  const mine=[...tokens.entries()].filter(([,t])=>t.owner&&t.owner===myPid); if(!mine.length) return;
+  const [id,t]=mine[mineIdx++%mine.length]; const c=game.cell, z=num(t.size,1);
+  centerOn(game.offX+(num(t.x)+z/2)*c, game.offY+(num(t.y)+z/2)*c); select(id);
+};
 document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName)) return;
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); return; }
   if(e.key==='Escape'){ if(mode==='map'&&selMap){ selMap=null; fillMap(); render(); } else select(null); }
-  if((e.key==='Delete'||e.key==='Backspace')&&selected&&canWrite!==false) deleteToken(selected);
+  if((e.key==='Delete'||e.key==='Backspace')&&selected&&canEdit(tokens.get(selected))) deleteToken(selected);
 });
 window.addEventListener('resize',()=>{ if(!fitted) fit(); });
 
@@ -1188,7 +1237,9 @@ function showToken(){
   const id=selected; const t=tokens.get(id); if(!t) return;
   openPanel('token','Token');
   const fxList=el('div'), fxAdd=el('div',{class:'fxadd'});
-  const ro=canWrite===false;
+  const ro=!canEdit(t);
+  const ownerBox=el('div',{class:'ownerbox'});
+  const snapC=el('input',{type:'checkbox'}); snapC.checked=snap; snapC.addEventListener('change',()=>{snap=snapC.checked;ls.set('snap',snap);});
   const name=el('input',{class:'in',maxlength:'40',placeholder:'Name'});
   let nameT; name.addEventListener('input',()=>{clearTimeout(nameT);const v=name.value.slice(0,40);const t=tokens.get(selected);if(t){t.name=v;render();}nameT=setTimeout(()=>saveToken(id,{name:v}),350);});
   const kinds=el('div',{class:'chips'}); const kindBtns={};
@@ -1225,16 +1276,18 @@ function showToken(){
   const picPrev=el('div',{class:'pic'});
   const shapeHint=el('p',{class:'hint',text:'“Picture only” shows your image as-is — best with a character on a transparent background (PNG).'});
 
-  const dup=el('button',{class:'big',text:'⧉ Duplicate',onclick:()=>{const t=tokens.get(id);const m=/^(.*?)(\d+)$/.exec(t.name||'');const nm=m?m[1]+(+m[2]+1):(t.name||'Token')+' 2';const c={...t,name:nm,x:num(t.x)+num(t.size,1),init:'',createdBy:myId||null};const nid=createToken(c);select(nid);}});
+  const dup=el('button',{class:'big',text:'⧉ Duplicate',onclick:()=>{const t=tokens.get(id);const m=/^(.*?)(\d+)$/.exec(t.name||'');const nm=m?m[1]+(+m[2]+1):(t.name||'Token')+' 2';const c={...t,name:nm,x:num(t.x)+num(t.size,1),init:''};const nid=createToken(c);select(nid);}});
   let armed=false;
   const del=el('button',{class:'big red',text:'🗑 Delete',onclick:()=>{if(!armed){armed=true;del.textContent='Tap again to delete';setTimeout(()=>{armed=false;del.textContent='🗑 Delete';},2500);return;}deleteToken(id);}});
 
   pbody.append(
+    ownerBox,
     field('Name',name),
     el('div',{class:'sec'},[el('label',{text:'Character image'}),el('div',{class:'row'},[picPrev,picBtn,picRm,file])]),
     field('Type',kinds),
     field('Color',sws),
     field('Size',el('div',{},[sizes,el('div',{class:'row',style:'margin-top:8px'},[el('span',{class:'hint',style:'margin:0',text:'Squares wide'}),sizeIn])])),
+    el('div',{class:'sec'},[el('label',{class:'tog'},[el('span',{text:'Snap to squares when moving (just you)'}),snapC])]),
     field('Style',el('div',{},[shapes,shapeHint])),
     el('div',{class:'sec'},[el('label',{text:'Hit points'}),el('div',{class:'row'},[hpIn,el('span',{text:'/',style:'flex:none;color:var(--mute)'}),maxIn]),
       el('div',{class:'row',style:'margin-top:8px'},[el('button',{class:'big red',text:'− Damage',onclick:()=>adj(-1)}),amt,el('button',{class:'big green',text:'+ Heal',onclick:()=>adj(1)})])]),
@@ -1244,8 +1297,8 @@ function showToken(){
     field('Notes',notes),
     el('div',{class:'row'},[dup,del])
   );
-  if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>n.disabled=true);
-  tokUI={id,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,notes,picRm,picPrev,picBtn};
+  if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>{ if(n!==snapC) n.disabled=true; });
+  tokUI={id,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,notes,picRm,picPrev,picBtn};
   fillToken();
 }
 function setVal(inp,v){ if(document.activeElement!==inp) inp.value=v; }
@@ -1262,6 +1315,7 @@ function fillToken(){
   const cs=Array.isArray(t.conds)?t.conds:[]; for(const c in u.condBtns) u.condBtns[c].classList.toggle('on',cs.includes(c));
   setVal(u.notes,typeof t.notes==='string'?t.notes:'');
   fillFxList(u,t); if(!u.fxAdd.firstChild) buildFxAdd(u);
+  fillOwner(u,t);
   u.picRm.style.display=t.img?'':'none';
   u.picBtn.textContent=t.img?'🖼 Change image':'🖼 Upload image';
   u.picPrev.style.backgroundImage=okId(t.img)?`url("${imgUrl(t.img)}")`:'none';
@@ -1295,6 +1349,19 @@ async function upload(f,maxDim=600){
 }
 
 let fxDraft={k:'glow',c:'#ffd36a',r:10,n:3,name:''};
+function fillOwner(u,t){
+  const box=u.ownerBox; box.textContent='';
+  if(amDM()){
+    const chips=el('div',{class:'chips'});
+    const opts=[[null,'DM only']].concat(Object.keys(meta.players||{}).filter(p=>!meta.dm.includes(p)||p===t.owner).map(p=>[p,playerName(p)]).sort((a,b)=>a[1].localeCompare(b[1])));
+    for(const [p,l] of opts) chips.append(el('button',{class:'chip'+(((t.owner||null)===p)?' on':''),text:l,onclick:()=>{ saveToken(u.id,{owner:p}); fillToken(); }}));
+    box.append(el('span',{class:'lab',text:'Who controls this token'}),chips,el('p',{class:'hint',text:'Pick a player to let them move and edit it. Players only see the list once they’ve joined this table.'}));
+  } else {
+    const mine=t.owner&&t.owner===myPid;
+    box.append(el('div',{style:'font-weight:700;color:'+(mine?'var(--gold2)':'var(--text)'),text:mine?'★ Your token':(t.owner?`Belongs to ${playerName(t.owner)}`:'Controlled by the DM')}),
+      mine?null:el('p',{class:'hint',style:'margin:4px 0 0',text:'Only its owner or the DM can move or change it.'}));
+  }
+}
 function fillFxList(u,t){
   const list=cleanFx(t.fx); u.fxList.textContent='';
   if(!list.length){ u.fxList.append(el('p',{class:'hint',style:'margin:0 0 8px',text:'No effects yet. Add one below — it stays on this token and moves with it.'})); return; }
@@ -1302,7 +1369,7 @@ function fillFxList(u,t){
     const sub=FX_KINDS[f.k].label+(f.k==='aura'||f.k==='light'?` · ${clamp(num(f.r,10),0,120)} ft`:'')+(f.k==='orbs'?` · ${clamp(Math.round(num(f.n,3)),1,8)}`:'');
     u.fxList.append(el('div',{class:'fxrow'},[el('span',{text:FX_KINDS[f.k].icon}),el('span',{class:'cd',style:`width:14px;height:14px;border-radius:50%;flex:none;background:${f.c}`}),
       el('div',{class:'nm'},[document.createTextNode(String(f.name||FX_KINDS[f.k].label).slice(0,30)),el('small',{text:sub})]),
-      el('button',{text:'✕','aria-label':'Remove effect',onclick:()=>{ const cur=cleanFx(tokens.get(u.id).fx); cur.splice(i,1); saveToken(u.id,{fx:cur}); fillToken(); }})]));
+      el('button',{text:'✕','aria-label':'Remove effect',...(canEdit(t)?{}:{disabled:'disabled'}),onclick:()=>{ const cur=cleanFx(tokens.get(u.id).fx); cur.splice(i,1); saveToken(u.id,{fx:cur}); fillToken(); }})]));
   });
 }
 function buildFxAdd(u){
@@ -1329,7 +1396,7 @@ function buildFxAdd(u){
       const t=tokens.get(u.id); if(!t) return; const cur=cleanFx(t.fx); if(cur.length>=6) return toast('A token can have up to 6 effects.');
       const f={k:fxDraft.k,c:fxDraft.c}; if(f.k==='aura'||f.k==='light') f.r=fxDraft.r; if(f.k==='orbs') f.n=fxDraft.n; const nm=fxDraft.name.trim().slice(0,30); if(nm) f.name=nm;
       saveToken(u.id,{fx:[...cur,f]}); fxDraft.name=''; buildFxAdd(u); fillToken(); }}));
-  if(canWrite===false) box.querySelectorAll('button,input').forEach(n=>n.disabled=true);
+  if(!canEdit(tokens.get(u.id))) box.querySelectorAll('button,input').forEach(n=>n.disabled=true);
 }
 
 /* ---- map panel ---- */
@@ -1428,7 +1495,6 @@ function showMap(){
     addMapPiece({kind:'preset',preset:k,seed,name:PRESETS[k].label,w:pm.cols*U/game.cell,h:pm.rows*U/game.cell}); }},[el('img',{src:presetThumb(k),alt:''}),el('span',{text:'+ '+PRESETS[k].label})]));
   const selBox=el('div'), list=el('div');
   const showGrid=el('input',{type:'checkbox'}); showGrid.addEventListener('change',()=>saveGame({grid:showGrid.checked}));
-  const snapC=el('input',{type:'checkbox'}); snapC.checked=snap; snapC.addEventListener('change',()=>{snap=snapC.checked;ls.set('snap',snap);});
   const styles=el('div',{class:'chips'}); const styleBtns={};
   for(const [k,l] of [['auto','Auto'],['dark','Dark lines'],['light','Light lines']]){ styleBtns[k]=el('button',{class:'chip',text:l,onclick:()=>{saveGame({gridStyle:k});fillMap();}}); styles.append(styleBtns[k]); }
   const live=(k)=>(v,local)=>{ if(local){game[k]=v;sanitizeGame();render();} else saveGame({[k]:v}); };
@@ -1441,7 +1507,6 @@ function showMap(){
     el('label',{class:'lab',style:'margin-top:18px',text:'Grid'}),
     el('div',{class:'sec'},[
       el('label',{class:'tog'},[el('span',{text:'Show grid'}),showGrid]),
-      el('label',{class:'tog'},[el('span',{text:'Snap to squares (just you)'}),snapC]),
       styles,
     ]),
     alpha
@@ -1535,7 +1600,7 @@ function fillFog(){
   const sizes=el('div',{class:'chips'});
   for(const [n,l] of [[1,'1 square'],[2,'Small'],[4,'Medium'],[8,'Large']])
     sizes.append(el('button',{class:'chip'+(fogBrush===n?' on':''),text:l,onclick:()=>{ fogBrush=n; fillFog(); }}));
-  const dm=el('input',{type:'checkbox'}); dm.checked=dmView; dm.addEventListener('change',()=>{ dmView=dm.checked; ls.set('dm',dmView); render(); });
+  const dm=el('input',{type:'checkbox'}); dm.checked=seeThrough(); dm.addEventListener('change',()=>{ dmView=dm.checked; ls.set('dm',dmView); render(); });
   let armed=false;
   const cover=el('button',{class:'big',text:'☁ Cover everything again',onclick:()=>{ if(!armed){ armed=true; cover.textContent='Tap again to cover all'; setTimeout(()=>{armed=false;cover.textContent='☁ Cover everything again';},2500); return; } fogClearAll(); }});
   pbody.append(
@@ -1630,7 +1695,7 @@ function fillTurns(){
   const focused=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.tid;
   if(focused) return;
   pbody.textContent='';
-  const list=initList(); const ro=canWrite===false;
+  const list=initList(); const ro=!amDM();
   const head=el('div',{class:'sec row'},[
     el('div',{style:'flex:none'},[el('span',{class:'lab',text:'Round'}),el('div',{style:'font:700 28px Cinzel,serif;color:var(--gold2)',text:String(game.round)})]),
     el('button',{class:'big',text:'◀ Back',onclick:()=>step(-1)}),
@@ -1643,10 +1708,10 @@ function fillTurns(){
   pbody.append(el('div',{class:'row',style:'margin-top:14px'},[
     el('button',{class:'big',text:'🎲 Roll for monsters',onclick:()=>{for(const [id,t] of tokens) if(t.kind==='monster'){saveToken(id,{init:d(20)});} fillTurns();}}),
     el('button',{class:'big',text:'End combat',onclick:()=>{for(const [id,t] of tokens) if(t.init!==''&&t.init!=null) saveToken(id,{init:''}); saveGame({turn:null,round:1}); fillTurns();}})]));
-  if(ro) pbody.querySelectorAll('input,button').forEach(n=>n.disabled=true);
+  if(ro){ pbody.querySelectorAll('button').forEach(n=>n.disabled=true); pbody.append(el('p',{class:'hint',text:'The DM runs the turn order. You can set initiative for your own tokens.'})); }
 }
 function turnRow(id,t,inList){
-  const ini=el('input',{class:'in ini',type:'number',placeholder:'—','data-tid':id}); ini.value=inList?num(t.init):'';
+  const ini=el('input',{class:'in ini',type:'number',placeholder:'—','data-tid':id}); ini.value=inList?num(t.init):''; if(!canEdit(t)) ini.disabled=true;
   ini.addEventListener('change',()=>{saveToken(id,{init:ini.value===''?'':num(ini.value)});ini.blur();setTimeout(fillTurns,0);});
   ini.addEventListener('blur',()=>setTimeout(fillTurns,0));
   const row=el('div',{class:'turnrow'+(game.turn===id?' cur':'')},[
