@@ -1079,12 +1079,67 @@ function rangeRow(label,min,max,step,get,set){
   wrap._fill=()=>{const v=get();setVal(r,v);setVal(n,v);};
   return wrap;
 }
+/* ---- find the grid drawn in a map image ----
+   Looks for evenly spaced lines across and down the image and returns the
+   square size and where the first line sits, in the image's own pixels. */
+function gridSignal(s){
+  const n=s.length, w=6, t=new Float32Array(n);
+  let acc=0; const pre=new Float64Array(n+1); for(let i=0;i<n;i++){ acc+=s[i]; pre[i+1]=acc; }
+  for(let i=0;i<n;i++){ const a=Math.max(0,i-w), b=Math.min(n,i+w+1); t[i]=Math.max(0,s[i]-(pre[b]-pre[a])/(b-a)); }
+  t[0]=t[n-1]=0; return t;
+}
+function combScore(t,p,phi){ let sum=0,cnt=0; for(let x=phi;x<t.length-1;x+=p){ const i=Math.round(x); sum+=Math.max(t[i-1]||0,t[i],t[i+1]||0); cnt++; } return cnt>=3?sum/cnt:0; }
+function bestPhase(t,p){ let best=0,bp=0; for(let f=0;f<p;f+=0.5){ const sc=combScore(t,p,f); if(sc>best){best=sc;bp=f;} } return {phi:bp,score:best}; }
+function gridPeriod(t){
+  const n=t.length, minP=8, maxP=Math.floor(n/3); if(maxP<=minP+2) return null;
+  const acf=new Float32Array(maxP+2);
+  for(let lag=minP-1;lag<=maxP+1;lag++){ let s=0; for(let i=0;i+lag<n;i++) s+=t[i]*t[i+lag]; acf[lag]=s/(n-lag); }
+  let gmax=0; for(let l=minP;l<=maxP;l++) gmax=Math.max(gmax,acf[l]); if(gmax<=0) return null;
+  let cand=0; for(let l=minP;l<=maxP;l++){ if(acf[l]>=acf[l-1]&&acf[l]>=acf[l+1]&&acf[l]>=0.6*gmax){ cand=l; break; } }
+  if(!cand) return null;
+  let best={score:0};
+  for(let p=cand-1.5;p<=cand+1.5;p+=0.05){ const r=bestPhase(t,p); if(r.score>best.score) best={p,phi:r.phi,score:r.score}; }
+  let mean=0; for(let i=0;i<n;i++) mean+=t[i]; mean/=n;
+  return {...best,contrast:mean>0?best.score/mean:0};
+}
+function detectGrid(img){
+  const W0=img.naturalWidth||img.width, H0=img.naturalHeight||img.height; if(!W0||!H0) return null;
+  const sc=Math.min(1,1600/Math.max(W0,H0)), W=Math.max(1,Math.round(W0*sc)), H=Math.max(1,Math.round(H0*sc));
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(img,0,0,W,H);
+  let d; try{ d=g.getImageData(0,0,W,H).data; }catch(e){ return null; }
+  const L=new Float32Array(W*H); for(let i=0,j=0;i<L.length;i++,j+=4) L[i]=0.299*d[j]+0.587*d[j+1]+0.114*d[j+2];
+  const sx=new Float32Array(W), sy=new Float32Array(H);
+  for(let y=0;y<H;y++){ const r=y*W; for(let x=1;x<W;x++) sx[x]+=Math.abs(L[r+x]-L[r+x-1]); if(y>0) for(let x=0;x<W;x++) sy[y]+=Math.abs(L[r+x]-L[r+x-W]); }
+  const tx=gridSignal(sx), ty=gridSignal(sy);
+  const ax=gridPeriod(tx), ay=gridPeriod(ty);
+  // A drawn grid stands out strongly (score ~20+); ordinary map texture scores ~3.
+  const good=a=>a&&a.contrast>=6, strong=a=>a&&a.contrast>=10;
+  let p;
+  if(good(ax)&&good(ay)&&Math.abs(ax.p-ay.p)/Math.min(ax.p,ay.p)<0.05) p=(ax.p+ay.p)/2;
+  else if(good(ax)&&good(ay)){ // disagree: try each spacing on both directions, keep the one that fits both best
+    const fit=q=>bestPhase(tx,q).score+bestPhase(ty,q).score; p=fit(ax.p)>=fit(ay.p)?ax.p:ay.p; }
+  else if(strong(ax)) p=ax.p; else if(strong(ay)) p=ay.p; else return null;
+  const px=bestPhase(tx,p), py=bestPhase(ty,p);
+  const cell=p/sc, across=W0/cell, down=H0/cell;
+  if(across<3||down<3||across>250||down>250) return null;
+  return {cellPx:cell, offX:(px.phi%p)/sc, offY:(py.phi%p)/sc, across, down};
+}
+function loadImg(src){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; }); }
+async function detectGridIn(src){ try{ return detectGrid(await loadImg(src)); }catch(e){ return null; } }
+// Size and place a map so the grid in its picture sits exactly on the table's grid.
+function gridFit(gr){
+  const r3=v=>Math.round(v*1000)/1000;
+  return {w:r3(gr.across),h:r3(gr.down),fx:r3(gr.offX/gr.cellPx),fy:r3(gr.offY/gr.cellPx)};
+}
+
 function addMapPiece(data){
   const list=[...maps.values()].filter(okMap);
   let x=0,y=0;
   if(list.length){ x=Math.ceil(Math.max(...list.map(m=>+m.x+ +m.w)))+1; y=Math.floor(Math.min(...list.map(m=>+m.y))); }
   const z=list.length?Math.max(...list.map(m=>num(m.z)))+1:1;
-  const id=createMap({...data,x,y,z,locked:false});
+  const {fx=0,fy=0,...rest}=data; const r3=v=>Math.round(v*1000)/1000;
+  const id=createMap({...rest,x:r3(x-fx),y:r3(y-fy),z,locked:false});
   selMap=id; fillMap(); setTimeout(fit,40); return id;
 }
 function showMap(){
@@ -1092,10 +1147,16 @@ function showMap(){
   const file=el('input',{type:'file',accept:'image/*',style:'display:none'});
   file.addEventListener('change',async()=>{
     const f=file.files[0]; file.value=''; if(!f) return;
+    const local=URL.createObjectURL(f); const gr=await detectGridIn(local); URL.revokeObjectURL(local);
     const id=await upload(f,4096); if(!id) return; const {w,h}=upload.last;
-    const cw=Math.max(2,Math.round(w/U*10)/10);
-    addMapPiece({kind:'image',img:id,name:cleanName(f.name)||'Uploaded map',w:cw,h:Math.round(cw*h/w*1000)/1000});
-    toast('Map added. Drag the gold corner until its squares line up with the grid.');
+    const name=cleanName(f.name)||'Uploaded map';
+    if(gr){
+      addMapPiece({kind:'image',img:id,name,...gridFit(gr)});
+    } else {
+      const cw=Math.max(2,Math.round(w/U*10)/10);
+      addMapPiece({kind:'image',img:id,name,w:cw,h:Math.round(cw*h/w*1000)/1000});
+    }
+    toast(gr?`Found the map’s grid (${Math.round(gr.across)} × ${Math.round(gr.down)} squares) and lined it up.`:'No grid found in this picture. Drag the gold corner until its squares line up.');
   });
   const up=el('button',{class:'big gold',text:'⬆ Add a map from your device',style:'width:100%',onclick:()=>file.click()});
   const gal=el('div',{class:'gal'});
@@ -1153,9 +1214,20 @@ function fillMap(){
     el('label',{class:'lab',text:'Selected map'}),
     el('div',{class:'sec'},[name]),
     el('div',{class:'sec'},[el('span',{class:'lab',text:'Width in squares'}),el('div',{class:'row'},[stepB(m.kind==='preset'?-1:-0.1,'−'),wIn,stepB(m.kind==='preset'?1:0.1,'+')]),
-      m.kind==='image'?el('p',{class:'hint',text:'Adjust until the map’s own squares line up with the grid.'}):null]),
+      m.kind==='image'?el('p',{class:'hint',text:'If the picture has its own grid, tap “Line up grid”. Otherwise adjust until its squares match.'}):null]),
   ];
   if(m.kind==='preset'&&PRESETS[m.preset]&&PRESETS[m.preset].random) kids.push(el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:'🎲 Shuffle layout',onclick:()=>saveMap(id,{seed:Math.floor(Math.random()*1e9)+1})}));
+  if(m.kind==='image'&&okId(m.img)){
+    const lineUp=el('button',{class:'big gold',style:'width:100%;margin-bottom:8px',text:'▦ Line up grid automatically',onclick:async()=>{
+      lineUp.disabled=true; lineUp.textContent='Looking for the grid…';
+      const gr=await detectGridIn(imgUrl(m.img)); lineUp.disabled=false; lineUp.textContent='▦ Line up grid automatically';
+      if(!gr){ toast('Couldn’t find a grid in this picture. Adjust the width by hand instead.'); return; }
+      const f=gridFit(gr), r3=v=>Math.round(v*1000)/1000;
+      saveMap(id,{w:f.w,h:f.h,x:r3(Math.round(+m.x+f.fx)-f.fx),y:r3(Math.round(+m.y+f.fy)-f.fy)});
+      toast(`Lined up: ${Math.round(gr.across)} × ${Math.round(gr.down)} squares.`); fillMap();
+    }});
+    kids.push(lineUp);
+  }
   kids.push(el('div',{class:'row',style:'margin-bottom:8px'},[
     el('button',{class:'big',text:'⬆ Front',onclick:()=>{saveMap(id,{z:Math.max(...zs)+1});fillMap();}}),
     el('button',{class:'big',text:'⬇ Back',onclick:()=>{saveMap(id,{z:Math.min(...zs)-1});fillMap();}}),
