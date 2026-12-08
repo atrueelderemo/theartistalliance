@@ -36,6 +36,34 @@ button{font:inherit;color:inherit;cursor:pointer}
 #vp.arrange .mapitem.locked{cursor:default;outline-style:dotted}
 #vp.arrange .mapitem.locked .hdl{display:none}
 #vp.arrange #board{pointer-events:none}
+#fog{position:absolute;inset:0;pointer-events:none;display:none}
+#vp.fogmode #board{pointer-events:none}
+#vp.fogmode{cursor:crosshair}
+#vp.fogmode.fogpan{cursor:grab}
+.tok.infog{opacity:.5}
+.tok.infog .face{outline:2px dashed rgba(255,255,255,.7);outline-offset:2px}
+.fogbox{position:absolute;border:2px dashed var(--gold2);background:rgba(227,174,85,.18);pointer-events:none}
+.fogbox.hide{border-color:#9aa;background:rgba(10,8,12,.45)}
+.calibbox{position:absolute;border:3px solid #3ec6ff;background-color:rgba(62,198,255,.10);pointer-events:none;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+.calibbox span{position:absolute;left:0;top:0;transform:translateY(-100%);background:#3ec6ff;color:#04121a;font-weight:700;white-space:nowrap;padding:.1em .5em;border-radius:.3em .3em 0 0}
+.sec>label.tog{display:flex;font-size:14px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--text);margin:0}
+/* token effects: drawn behind the token and moving with it */
+.fxw{position:absolute;left:50%;top:50%;width:0;height:0;z-index:-1;pointer-events:none}
+.fxw>div{position:absolute;left:0;top:0;border-radius:50%;transform:translate(-50%,-50%)}
+.fx-glow{background:radial-gradient(circle,var(--fc) 0%,var(--fc2) 45%,transparent 70%);animation:fxpulse 2.4s ease-in-out infinite}
+@keyframes fxpulse{50%{opacity:.55;transform:translate(-50%,-50%) scale(1.1)}}
+.fx-aura{background:var(--fa);border:max(2px,calc(var(--u)*.04)) solid var(--fb);box-shadow:inset 0 0 calc(var(--u)*.6) var(--fb)}
+.fx-aura.dash{border-style:dashed;animation:fxspin 30s linear infinite}
+.fx-light{background:radial-gradient(circle closest-side,var(--fl1) 0%,var(--fl1) 48%,var(--fl2) 56%,transparent 100%)}
+.fx-orbs{animation:fxspin 5s linear infinite}
+.fx-orbs i{position:absolute;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff 0,var(--fc) 40%,transparent 72%)}
+@keyframes fxspin{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+.fxrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#16131a;border:1px solid #2a252e;margin-bottom:6px}
+.fxrow .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fxrow .nm small{display:block;font-weight:400;color:var(--mute)}
+.fxrow button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);flex:none}
+.fxadd{border:1px dashed var(--line);border-radius:14px;padding:12px}
+.calcard{border:1px solid #3ec6ff;border-radius:14px;padding:12px;background:#0f1d24;margin-bottom:16px}
 .tok.figure .face{inset:0;border:0;border-radius:0;background-color:transparent!important;background-size:contain;background-position:center bottom;
   box-shadow:none;filter:drop-shadow(0 4px 5px rgba(0,0,0,.65));overflow:visible}
 .tok.figure.sel .face{outline:none;filter:drop-shadow(0 0 3px var(--gold2)) drop-shadow(0 0 3px var(--gold2)) drop-shadow(0 4px 5px rgba(0,0,0,.6))}
@@ -211,6 +239,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div id="vp">
   <div id="maps"></div>
   <div id="grid"></div>
+  <canvas id="fog"></canvas>
   <div id="board">
     <div id="tokens"></div>
     <div id="fx"></div>
@@ -226,6 +255,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   <span class="btn brand">⚔ Battle Map</span>
   <button class="btn primary" id="bAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t">Token</span></button>
   <button class="btn" id="bMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span class="t">Map</span></button>
+  <button class="btn" id="bFog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h11a4 4 0 0 0 .5-7.97A6 6 0 0 0 7.1 8.6 3.5 3.5 0 0 0 7 15z"/><path d="M4 19h10M17 19h3"/></svg><span class="t">Fog</span></button>
   <button class="btn" id="bDice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M12 2v20M3 7l9 5 9-5"/></svg><span class="t">Dice</span></button>
   <button class="btn" id="bTurns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="t">Turns</span></button>
   <button class="btn" id="bInvite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span class="t">Invite</span></button>
@@ -275,6 +305,9 @@ let rolls=[];
 let view={tx:0,ty:0,s:1}, fitted=false;
 let selected=null, mode=null;
 let localDrag=null, mapDrag=null;
+const fog=new Map(), fogDirty=new Set(); const FOGC=16;
+let dmView=!!ls.get('dm',false), fogTool='reveal', fogBrush=2, fogStroke=null, fogBoxDrag=null;
+let calib=null, calibDrag=null;
 const remoteDrag=new Map(), dragFrom=new Map();
 let snap=ls.get('snap',true);
 let myColor=ls.get('color',null); if(!okColor(myColor)){myColor=COLORS[Math.floor(Math.random()*COLORS.length)];ls.set('color',myColor);}
@@ -329,6 +362,7 @@ function onMsg(m){
       game={...DEF_GAME,...(m.game||{})}; sanitizeGame();
       tokens.clear(); for(const id in (m.tokens||{})) tokens.set(id,{...m.tokens[id]});
       maps.clear(); for(const id in (m.maps||{})) maps.set(id,{...m.maps[id]});
+      fog.clear(); for(const k in (m.fog||{})) if(/^[0-9a-f]{64}$/.test(m.fog[k])) fog.set(k,fromHex(m.fog[k]));
       rolls=Array.isArray(m.rolls)?m.rolls:[];
       peers=Array.isArray(m.peers)?m.peers:[];
       remoteDrag.clear();
@@ -344,8 +378,10 @@ function onMsg(m){
     }
     case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); render(); if(mode==='token'&&selected===m.id) fillToken(); if(mode==='turns') fillTurns(); } break;
     case 'tokdel': tokens.delete(m.id); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
-    case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); render(); if(mode==='map') fillMap(); if(mode==='turns') fillTurns(); break; }
+    case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); break; }
     case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); render(); if(mode==='map') fillMap(); } break;
+    case 'fog': if(m.chunks&&typeof m.chunks==='object'){ for(const k in m.chunks){ const b=m.chunks[k]; if(b==null) fog.delete(k); else if(/^[0-9a-f]{64}$/.test(b)&&!fogDirty.has(k)) fog.set(k,fromHex(b)); } render(); } break;
+    case 'fogclear': fog.clear(); fogDirty.clear(); render(); break;
     case 'mapdel': maps.delete(m.id); if(selMap===m.id) selMap=null; render(); if(mode==='map') fillMap(); break;
     case 'roll': { const r=m.roll; if(!r||typeof r!=='object') break;
       if(myRolls>0&&r.name===myName){ myRolls--; r.mine=true; } else rollToast(r);
@@ -365,8 +401,10 @@ function applyLocal(p){
   else if(p.t==='game'){ Object.assign(game,p.patch); sanitizeGame(); }
   else if(p.t==='map'){ maps.set(p.id,{...(maps.get(p.id)||{}),...p.patch}); }
   else if(p.t==='mapdel'){ maps.delete(p.id); }
+  else if(p.t==='fog'){ for(const c of p.chunks||[]) fog.set(c.k,fromHex(c.b)); }
+  else if(p.t==='fogclear'){ fog.clear(); }
 }
-function refreshPanels(){ if(mode==='map') fillMap(); else if(mode==='turns') fillTurns(); else if(mode==='dice') renderLog(); else if(mode==='token') fillToken(); }
+function refreshPanels(){ if(mode==='fog') fillFog(); else if(mode==='map') fillMap(); else if(mode==='turns') fillTurns(); else if(mode==='dice') renderLog(); else if(mode==='token') fillToken(); }
 
 function sanitizeGame(){
   game.cell=clamp(num(game.cell,70),10,400); game.offX=num(game.offX); game.offY=num(game.offY);
@@ -375,6 +413,7 @@ function sanitizeGame(){
   if(game.map&&!okId(game.map)) game.map=null;
   if(game.preset&&!Object.prototype.hasOwnProperty.call(PRESETS,game.preset)) game.preset=null;
   game.seed=Math.abs(Math.round(num(game.seed,1)))||1;
+  game.fog=!!game.fog;
   if(!['auto','dark','light'].includes(game.gridStyle)) game.gridStyle=game.gridLight?'light':'auto';
 }
 
@@ -696,6 +735,94 @@ function presetThumb(key){
   const p=presetMap(key,1); thumbCache.set(key,p?p.url:''); return p?p.url:'';
 }
 
+/* ---------------- fog of war ----------------
+   Stored as 16×16-square chunks of bits (1 = revealed). With fog on, every
+   square that isn't revealed is covered. */
+const hexOf=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
+function fromHex(h){ const a=new Uint8Array(32); for(let i=0;i<32;i++) a[i]=parseInt(h.substr(i*2,2),16); return a; }
+function fogGet(x,y){ const cx=Math.floor(x/FOGC), cy=Math.floor(y/FOGC), a=fog.get(cx+','+cy); if(!a) return 0; const i=(y-cy*FOGC)*FOGC+(x-cx*FOGC); return (a[i>>3]>>(i&7))&1; }
+function fogSet(x,y,v){
+  const cx=Math.floor(x/FOGC), cy=Math.floor(y/FOGC), k=cx+','+cy; let a=fog.get(k);
+  if(!a){ if(!v) return; a=new Uint8Array(32); fog.set(k,a); }
+  const i=(y-cy*FOGC)*FOGC+(x-cx*FOGC), cur=(a[i>>3]>>(i&7))&1; if(cur===(v?1:0)) return;
+  if(v) a[i>>3]|=1<<(i&7); else a[i>>3]&=~(1<<(i&7)); fogDirty.add(k);
+}
+let fogSendT=0;
+function queueFogSend(){
+  if(fogSendT) return;
+  fogSendT=setTimeout(()=>{ fogSendT=0;
+    const chunks=[...fogDirty].slice(0,200).map(k=>({k,b:hexOf(fog.get(k)||new Uint8Array(32))}));
+    for(const c of chunks) fogDirty.delete(c.k);
+    if(chunks.length) send({t:'fog',chunks}); if(fogDirty.size) queueFogSend(); },150);
+}
+function toCells(cx,cy){ const b=toBoard(cx,cy); return {x:(b.x-game.offX)/game.cell,y:(b.y-game.offY)/game.cell}; }
+function brushAt(p,v){
+  if(fogBrush<=1){ fogSet(Math.floor(p.x),Math.floor(p.y),v); return; }
+  const r=fogBrush/2;
+  for(let y=Math.floor(p.y-r);y<=Math.floor(p.y+r);y++) for(let x=Math.floor(p.x-r);x<=Math.floor(p.x+r);x++)
+    if((x+0.5-p.x)**2+(y+0.5-p.y)**2<=r*r) fogSet(x,y,v);
+}
+function paintFog(a,b,v){
+  const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/0.35)+1;
+  for(let i=0;i<=n;i++) brushAt({x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n},v);
+  render(); queueFogSend();
+}
+function boxCells(a,b){ return [Math.floor(Math.min(a.x,b.x)),Math.floor(Math.min(a.y,b.y)),Math.floor(Math.max(a.x,b.x)),Math.floor(Math.max(a.y,b.y))]; }
+function fogFill(x0,y0,x1,y1,v){ if((x1-x0+1)*(y1-y0+1)>90000) return toast('That area is too big — try a smaller box.'); for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) fogSet(x,y,v); render(); queueFogSend(); }
+function isInFog(t,p){ if(!game.fog||t.kind==='pc') return false; const z=clamp(num(t.size,1),0.25,20); return !fogGet(Math.floor(p.x+z/2),Math.floor(p.y+z/2)); }
+const fogCv=$('#fog'); let fogPat=null;
+function fogPattern(g){
+  if(fogPat) return fogPat;
+  const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d');
+  x.fillStyle='#0f0d12'; x.fillRect(0,0,256,256);
+  const r=rng(42); for(let i=0;i<70;i++){ const cx=r()*256, cy=r()*256, rad=20+r()*60, gr=x.createRadialGradient(cx,cy,0,cx,cy,rad);
+    const c1=r()<.5?'rgba(46,40,56,.55)':'rgba(4,3,6,.6)'; gr.addColorStop(0,c1); gr.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=gr;
+    for(const [ox,oy] of [[0,0],[256,0],[-256,0],[0,256],[0,-256]]){ x.save(); x.translate(ox,oy); x.fillRect(cx-rad,cy-rad,rad*2,rad*2); x.restore(); } }
+  fogPat=g.createPattern(c,'repeat'); return fogPat;
+}
+let fogOff=null;
+function drawFog(){
+  if(!game.fog){ fogCv.style.display='none'; return; }
+  const r=vp.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
+  const W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
+  if(fogCv.width!==W||fogCv.height!==H){ fogCv.width=W; fogCv.height=H; }
+  fogCv.style.display='block'; fogCv.style.opacity=dmView?'0.55':'1';
+  const g=fogCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.clearRect(0,0,W,H);
+  const cs=game.cell*view.s, ox=view.tx+game.offX*view.s, oy=view.ty+game.offY*view.s;
+  const x0=Math.floor(-ox/cs)-1, y0=Math.floor(-oy/cs)-1, cols=Math.ceil(r.width/cs)+3, rows=Math.ceil(r.height/cs)+3;
+  if(cols*rows>700000){ g.fillStyle=fogPattern(g); g.fillRect(0,0,W,H); return; }
+  if(!fogOff) fogOff=document.createElement('canvas');
+  if(fogOff.width!==cols||fogOff.height!==rows){ fogOff.width=cols; fogOff.height=rows; }
+  const og=fogOff.getContext('2d'), im=og.createImageData(cols,rows), d=im.data;
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) if(!fogGet(x0+x,y0+y)) d[(y*cols+x)*4+3]=255;
+  og.putImageData(im,0,0);
+  g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  g.drawImage(fogOff,(x0*cs+ox)*dpr,(y0*cs+oy)*dpr,cols*cs*dpr,rows*cs*dpr);
+  g.globalCompositeOperation='source-in';
+  const pat=fogPattern(g); try{ pat.setTransform(new DOMMatrix().translate(ox*dpr,oy*dpr).scale(Math.max(.5,view.s)*dpr)); }catch(e){}
+  g.fillStyle=pat; g.fillRect(0,0,W,H); g.globalCompositeOperation='source-over';
+}
+window.addEventListener('resize',()=>drawFog());
+
+/* ---------------- token effects ---------------- */
+const FX_KINDS={glow:{icon:'✨',label:'Glow'},aura:{icon:'⭕',label:'Aura'},orbs:{icon:'🔮',label:'Orbiting orbs'},light:{icon:'🔥',label:'Light'}};
+const FX_COLORS=['#ffd36a','#ff8a3d','#ff4d5e','#ff6bd6','#a970ff','#4f8bff','#3ec6ff','#4fe39a','#b6ff5c','#ffffff'];
+function hexA(c,a){ const n=parseInt(c.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+function cleanFx(list){ return (Array.isArray(list)?list:[]).filter(f=>f&&FX_KINDS[f.k]&&okColor(f.c)).slice(0,6); }
+function drawFx(wrap,t,sz,c){
+  const list=cleanFx(t.fx), key=JSON.stringify(list)+'|'+sz+'|'+c;
+  if(wrap.dataset.key===key) return; wrap.dataset.key=key; wrap.textContent='';
+  for(const f of list){
+    const r=clamp(num(f.r,10),0,120)/5*c; let d;
+    if(f.k==='glow'){ d=el('div',{class:'fx-glow'}); const w=sz*1.7; d.style.width=d.style.height=w+'px'; d.style.setProperty('--fc',hexA(f.c,.95)); d.style.setProperty('--fc2',hexA(f.c,.45)); }
+    else if(f.k==='aura'){ d=el('div',{class:'fx-aura'+(f.s==='dash'?' dash':'')}); const w=sz+2*r; d.style.width=d.style.height=w+'px'; d.style.setProperty('--fa',hexA(f.c,.14)); d.style.setProperty('--fb',hexA(f.c,.75)); }
+    else if(f.k==='light'){ d=el('div',{class:'fx-light'}); const w=sz+4*r; d.style.width=d.style.height=w+'px'; d.style.setProperty('--fl1',hexA(f.c,.26)); d.style.setProperty('--fl2',hexA(f.c,.12)); }
+    else { d=el('div',{class:'fx-orbs'}); const n=clamp(Math.round(num(f.n,3)),1,8), w=sz*1.55, o=sz*.28; d.style.width=d.style.height=w+'px'; d.style.setProperty('--fc',hexA(f.c,.95));
+      for(let i=0;i<n;i++){ const a=i/n*Math.PI*2, b=el('i'); b.style.width=b.style.height=o+'px'; b.style.left=(w/2+Math.cos(a)*w/2)+'px'; b.style.top=(w/2+Math.sin(a)*w/2)+'px'; d.append(b); } }
+    d.title=f.name||FX_KINDS[f.k].label; wrap.append(d);
+  }
+}
+
 /* ---------------- view & render ---------------- */
 function contentBounds(){
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; const c=game.cell;
@@ -706,6 +833,7 @@ function contentBounds(){
 }
 function applyView(){
   const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=t; mapsLayer.style.transform=t;
+  drawFog();
   if(!game.grid){ gridEl.style.display='none'; return; }
   gridEl.style.display='block';
   const c=game.cell*view.s, a=game.gridAlpha, lw=c<18?1:Math.max(1,Math.min(2,c/45));
@@ -749,6 +877,8 @@ function doRender(){
   const c=game.cell;
   applyView();
   vp.classList.toggle('arrange',mode==='map');
+  if(calib) drawCalib();
+  vp.classList.toggle('fogmode',mode==='fog'&&!!game.fog); vp.classList.toggle('fogpan',fogTool==='pan');
   const order=[...maps.entries()].filter(([,m])=>okMap(m)).sort((a,b)=>num(a[1].z)-num(b[1].z));
   order.forEach(([id,m],i)=>{
     let e=mapEls.get(id);
@@ -765,12 +895,13 @@ function doRender(){
 
   for(const [id,t] of tokens){
     let e=els.get(id);
-    if(!e){ e=el('div',{class:'tok','data-id':id},[el('div',{class:'face'}),el('div',{class:'hp'},[el('i')]),el('div',{class:'badge'}),el('div',{class:'lbl'}),el('div',{class:'dist'})]); els.set(id,e); tokLayer.append(e); }
+    if(!e){ e=el('div',{class:'tok','data-id':id},[el('div',{class:'face'}),el('div',{class:'hp'},[el('i')]),el('div',{class:'badge'}),el('div',{class:'lbl'}),el('div',{class:'dist'}),el('div',{class:'fxw'})]); els.set(id,e); tokLayer.append(e); }
     const p=curPos(id,t), size=clamp(num(t.size,1),0.25,20), sz=size*c;
     e.style.width=e.style.height=sz+'px';
     e.style.left=(game.offX+p.x*c)+'px'; e.style.top=(game.offY+p.y*c)+'px';
     e.style.setProperty('--c',okColor(t.color)?t.color:'#7f8c8d'); e.style.setProperty('--u',sz+'px');
     const face=e.children[0], hp=e.children[1], badge=e.children[2], lbl=e.children[3], dist=e.children[4];
+    drawFx(e.children[5],t,sz,c);
     const img=okId(t.img)?t.img:null;
     const bg=img?`url("${imgUrl(img)}")`:'';
     if(face.dataset.bg!==bg){ face.dataset.bg=bg; face.style.backgroundImage=bg; }
@@ -793,6 +924,8 @@ function doRender(){
     e.classList.toggle('object',t.kind==='object');
     e.classList.toggle('img',!!img);
     e.style.zIndex=t.kind==='object'?1:(selected===id?6:3);
+    const inFog=isInFog(t,p)&&!(localDrag&&localDrag.id===id);
+    e.style.display=inFog&&!dmView?'none':''; e.classList.toggle('infog',inFog&&dmView);
   }
   for(const [id,e] of els) if(!tokens.has(id)){ e.remove(); els.delete(id); }
   $('#empty').style.display=(tokens.size===0&&maps.size===0&&mode==null&&!emptyDismissed&&everConnected)?'block':'none';
@@ -805,6 +938,17 @@ vp.addEventListener('pointerdown',e=>{
   if(localDrag&&e.pointerId!==localDrag.pid) return;
   try{vp.setPointerCapture(e.pointerId)}catch(_){}
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){ // a second finger means zoom/pan: drop whatever one-finger action was starting
+    fogStroke=null; if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
+  if(ptrs.size===1&&mode==='fog'&&game.fog&&fogTool!=='pan'&&canWrite!==false){
+    const c=toCells(e.clientX,e.clientY); gesture=null; clearTimeout(lpTimer);
+    if(fogTool==='reveal'||fogTool==='hide'){ fogStroke={pid:e.pointerId,last:c,v:fogTool==='reveal'}; paintFog(c,c,fogStroke.v); }
+    else { const v=fogTool==='boxreveal'; fogBoxDrag={pid:e.pointerId,a:c,b:c,v,el:el('div',{class:'fogbox'+(v?'':' hide')})}; fx.append(fogBoxDrag.el); placeBox(fogBoxDrag.el,boxCells(c,c)); }
+    return;
+  }
+  if(ptrs.size===1&&mode==='map'&&calib){
+    const c=toCells(e.clientX,e.clientY); calibDrag={pid:e.pointerId,a:c}; calib.rect={a:c,b:c}; drawCalib(); gesture=null; return;
+  }
   const tokEl=e.target.closest&&e.target.closest('.tok');
   const mapEl=mode==='map'&&e.target.closest&&e.target.closest('.mapitem');
   if(ptrs.size===1&&mapEl){
@@ -833,6 +977,9 @@ vp.addEventListener('pointerdown',e=>{
 vp.addEventListener('pointermove',e=>{
   if(!ptrs.has(e.pointerId)) return;
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(fogStroke&&fogStroke.pid===e.pointerId){ const c=toCells(e.clientX,e.clientY); paintFog(fogStroke.last,c,fogStroke.v); fogStroke.last=c; return; }
+  if(fogBoxDrag&&fogBoxDrag.pid===e.pointerId){ fogBoxDrag.b=toCells(e.clientX,e.clientY); placeBox(fogBoxDrag.el,boxCells(fogBoxDrag.a,fogBoxDrag.b)); return; }
+  if(calibDrag&&calibDrag.pid===e.pointerId){ calib.rect={a:calibDrag.a,b:toCells(e.clientX,e.clientY)}; drawCalib(); return; }
   if(mapDrag&&mapDrag.pid===e.pointerId){
     const dx=e.clientX-mapDrag.sx, dy=e.clientY-mapDrag.sy, k=view.s*game.cell, o=mapDrag.o;
     if(!mapDrag.moved&&Math.hypot(dx,dy)>5) mapDrag.moved=true;
@@ -871,6 +1018,9 @@ function pointerEnd(e){
   ptrs.delete(e.pointerId); clearTimeout(lpTimer);
   if(localDrag&&localDrag.pid===e.pointerId){ finishDrag(e.type==='pointercancel'); return; }
   if(mapDrag&&mapDrag.pid===e.pointerId){ finishMapDrag(e.type==='pointercancel'); return; }
+  if(fogStroke&&fogStroke.pid===e.pointerId){ fogStroke=null; return; }
+  if(fogBoxDrag&&fogBoxDrag.pid===e.pointerId){ const d=fogBoxDrag; fogBoxDrag=null; d.el.remove(); if(e.type==='pointerup'){ const [x0,y0,x1,y1]=boxCells(d.a,d.b); fogFill(x0,y0,x1,y1,d.v); } return; }
+  if(calibDrag&&calibDrag.pid===e.pointerId){ calibDrag=null; fillMap(); return; }
   if(!gesture) return;
   if(gesture.type==='pan'&&gesture.pid===e.pointerId){
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))){ if(mode==='map'){ if(selMap&&!(e.target.closest&&e.target.closest('.mapitem'))){ selMap=null; fillMap(); render(); } } else select(null); }
@@ -917,9 +1067,9 @@ window.addEventListener('resize',()=>{ if(!fitted) fit(); });
 /* ---------------- panels ---------------- */
 function openPanel(m,title){
   mode=m; render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
-  for(const [b,k] of [['#bMap','map'],['#bDice','dice'],['#bTurns','turns'],['#bInvite','invite']]) $(b).classList.toggle('on',k===m);
+  for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bDice','dice'],['#bTurns','turns'],['#bInvite','invite']]) $(b).classList.toggle('on',k===m);
 }
-function closePanel(){ mode=null; selMap=null; panel.classList.remove('open'); render(); for(const b of ['#bMap','#bDice','#bTurns','#bInvite']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
+function closePanel(){ mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bDice','#bTurns','#bInvite']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
 $('#pclose').onclick=closePanel;
 function select(id){
   selected=id&&tokens.has(id)?id:null; render();
@@ -931,6 +1081,7 @@ $('#eTok').onclick=e=>{emptyDismissed=true;render();$('#bAdd').onclick(e);};
 $('#bMap').onclick=()=>mode==='map'?closePanel():showMap();
 $('#bDice').onclick=()=>mode==='dice'?closePanel():showDice();
 $('#bTurns').onclick=()=>mode==='turns'?closePanel():showTurns();
+$('#bFog').onclick=()=>mode==='fog'?closePanel():showFog();
 $('#bInvite').onclick=()=>mode==='invite'?closePanel():(roomCode?showInvite():showLobby());
 function centerCell(sz=1){ const r=vp.getBoundingClientRect(); const b=toBoard(r.left+r.width/2,r.top+r.height/2); return {x:Math.round((b.x-game.offX)/game.cell-sz/2), y:Math.round((b.y-game.offY)/game.cell-sz/2)}; }
 function addBlankToken(){
@@ -964,6 +1115,7 @@ function field(label,node){ return el('div',{class:'sec'},[el('label',{text:labe
 function showToken(){
   const id=selected; const t=tokens.get(id); if(!t) return;
   openPanel('token','Token');
+  const fxList=el('div'), fxAdd=el('div',{class:'fxadd'});
   const ro=canWrite===false;
   const name=el('input',{class:'in',maxlength:'40',placeholder:'Name'});
   let nameT; name.addEventListener('input',()=>{clearTimeout(nameT);const v=name.value.slice(0,40);const t=tokens.get(selected);if(t){t.name=v;render();}nameT=setTimeout(()=>saveToken(id,{name:v}),350);});
@@ -1016,11 +1168,12 @@ function showToken(){
       el('div',{class:'row',style:'margin-top:8px'},[el('button',{class:'big red',text:'− Damage',onclick:()=>adj(-1)}),amt,el('button',{class:'big green',text:'+ Heal',onclick:()=>adj(1)})])]),
     el('div',{class:'sec'},[el('div',{class:'row'},[el('div',{},[el('span',{class:'lab',text:'Armor class'}),acIn]),el('div',{},[el('span',{class:'lab',text:'Initiative'}),el('div',{class:'row'},[initIn,rollInit])])])]),
     field('Conditions',conds),
+    el('div',{class:'sec'},[el('label',{text:'Effects (glows, auras, orbs, light)'}),fxList,fxAdd]),
     field('Notes',notes),
     el('div',{class:'row'},[dup,del])
   );
   if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>n.disabled=true);
-  tokUI={id,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,notes,picRm,picPrev,picBtn};
+  tokUI={id,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,notes,picRm,picPrev,picBtn};
   fillToken();
 }
 function setVal(inp,v){ if(document.activeElement!==inp) inp.value=v; }
@@ -1036,6 +1189,7 @@ function fillToken(){
   setVal(u.hpIn,num(t.hp)); setVal(u.maxIn,num(t.maxHp)); setVal(u.acIn,num(t.ac,10)); setVal(u.initIn,t.init===''||t.init==null?'':num(t.init));
   const cs=Array.isArray(t.conds)?t.conds:[]; for(const c in u.condBtns) u.condBtns[c].classList.toggle('on',cs.includes(c));
   setVal(u.notes,typeof t.notes==='string'?t.notes:'');
+  fillFxList(u,t); if(!u.fxAdd.firstChild) buildFxAdd(u);
   u.picRm.style.display=t.img?'':'none';
   u.picBtn.textContent=t.img?'🖼 Change image':'🖼 Upload image';
   u.picPrev.style.backgroundImage=okId(t.img)?`url("${imgUrl(t.img)}")`:'none';
@@ -1066,6 +1220,44 @@ async function upload(f,maxDim=600){
     if(!r.ok||!okId(j.id)){ toast(j.error||'Upload failed — try again.'); return null; }
     upload.last={w,h}; return j.id;
   }catch(e){ toast('Upload failed — check your connection and try again.'); return null; }
+}
+
+let fxDraft={k:'glow',c:'#ffd36a',r:10,n:3,name:''};
+function fillFxList(u,t){
+  const list=cleanFx(t.fx); u.fxList.textContent='';
+  if(!list.length){ u.fxList.append(el('p',{class:'hint',style:'margin:0 0 8px',text:'No effects yet. Add one below — it stays on this token and moves with it.'})); return; }
+  list.forEach((f,i)=>{
+    const sub=FX_KINDS[f.k].label+(f.k==='aura'||f.k==='light'?` · ${clamp(num(f.r,10),0,120)} ft`:'')+(f.k==='orbs'?` · ${clamp(Math.round(num(f.n,3)),1,8)}`:'');
+    u.fxList.append(el('div',{class:'fxrow'},[el('span',{text:FX_KINDS[f.k].icon}),el('span',{class:'cd',style:`width:14px;height:14px;border-radius:50%;flex:none;background:${f.c}`}),
+      el('div',{class:'nm'},[document.createTextNode(String(f.name||FX_KINDS[f.k].label).slice(0,30)),el('small',{text:sub})]),
+      el('button',{text:'✕','aria-label':'Remove effect',onclick:()=>{ const cur=cleanFx(tokens.get(u.id).fx); cur.splice(i,1); saveToken(u.id,{fx:cur}); fillToken(); }})]));
+  });
+}
+function buildFxAdd(u){
+  const box=u.fxAdd; box.textContent='';
+  const kinds=el('div',{class:'chips'});
+  for(const k in FX_KINDS) kinds.append(el('button',{class:'chip'+(fxDraft.k===k?' on':''),text:FX_KINDS[k].icon+' '+FX_KINDS[k].label,onclick:()=>{ fxDraft.k=k; buildFxAdd(u); }}));
+  const cols=el('div',{class:'chips'});
+  for(const c of FX_COLORS) cols.append(el('button',{class:'sw'+(fxDraft.c===c?' on':''),style:`background:${c};width:30px;height:30px`,'aria-label':'effect color',onclick:()=>{ fxDraft.c=c; buildFxAdd(u); }}));
+  const name=el('input',{class:'in',maxlength:'30',placeholder:'Name (optional) — e.g. Spirit Guardians'}); name.value=fxDraft.name; name.addEventListener('input',()=>fxDraft.name=name.value);
+  const extra=[];
+  if(fxDraft.k==='aura'||fxDraft.k==='light'){
+    const rs=el('div',{class:'chips'});
+    for(const r of [5,10,15,20,30,60]) rs.append(el('button',{class:'chip'+(fxDraft.r===r?' on':''),text:r+' ft',onclick:()=>{ fxDraft.r=r; buildFxAdd(u); }}));
+    extra.push(el('span',{class:'lab',style:'margin-top:10px',text:fxDraft.k==='aura'?'Reaches (from the token’s edge)':'Bright light (dim light reaches twice as far)'}),rs);
+  }
+  if(fxDraft.k==='orbs'){
+    const ns=el('div',{class:'chips'});
+    for(const n of [1,2,3,4,5,6]) ns.append(el('button',{class:'chip'+(fxDraft.n===n?' on':''),text:String(n),onclick:()=>{ fxDraft.n=n; buildFxAdd(u); }}));
+    extra.push(el('span',{class:'lab',style:'margin-top:10px',text:'How many orbs'}),ns);
+  }
+  box.append(el('span',{class:'lab',text:'Add an effect'}),kinds,el('span',{class:'lab',style:'margin-top:10px',text:'Color'}),cols,...extra,
+    el('div',{style:'margin-top:10px'},[name]),
+    el('button',{class:'big gold',style:'width:100%;margin-top:10px',text:'+ Add to token',onclick:()=>{
+      const t=tokens.get(u.id); if(!t) return; const cur=cleanFx(t.fx); if(cur.length>=6) return toast('A token can have up to 6 effects.');
+      const f={k:fxDraft.k,c:fxDraft.c}; if(f.k==='aura'||f.k==='light') f.r=fxDraft.r; if(f.k==='orbs') f.n=fxDraft.n; const nm=fxDraft.name.trim().slice(0,30); if(nm) f.name=nm;
+      saveToken(u.id,{fx:[...cur,f]}); fxDraft.name=''; buildFxAdd(u); fillToken(); }}));
+  if(canWrite===false) box.querySelectorAll('button,input').forEach(n=>n.disabled=true);
 }
 
 /* ---- map panel ---- */
@@ -1198,8 +1390,19 @@ function fillMap(){
     [el('img',{src:mapSrc(m),alt:''}),el('span',{text:(m.locked?'🔒 ':'')+String(m.name||'Map').slice(0,40)})]));
   // selected map controls (don't rebuild while typing in it)
   if(u.selBox.contains(document.activeElement)&&u.selBox.dataset.id===selMap) return;
-  u.selBox.textContent=''; u.selBox.dataset.id=selMap||'';
-  const m=selMap&&maps.get(selMap); if(!m) return;
+  u.selBox.textContent=''; u.selBox.className=''; u.selBox.dataset.id=selMap||'';
+  const m=selMap&&maps.get(selMap); if(!m){ endCalib(); return; }
+  if(calib&&calib.id!==selMap) endCalib();
+  if(calib){
+    const ns=el('div',{class:'chips'});
+    for(const n of [1,2,3,4,5,6,8]) ns.append(el('button',{class:'chip'+(calib.n===n?' on':''),text:n+'×'+n,onclick:()=>{ calib.n=n; drawCalib(); fillMap(); }}));
+    u.selBox.className='calcard';
+    u.selBox.append(el('label',{class:'lab',style:'color:#8fdcff',text:'Set the grid by hand'}),
+      el('p',{class:'hint',style:'margin:0 0 10px;color:#cfeefa',text:`Drag a box over exactly ${calib.n} × ${calib.n} of the map’s own squares, from line to line. Zoom in for a more exact fit; you can redraw it as often as you like.`}),
+      el('div',{class:'sec'},[el('span',{class:'lab',text:'Squares in your box'}),ns]),
+      el('div',{class:'row'},[el('button',{class:'big gold',text:'✓ Apply',onclick:applyCalib,...(calib.rect?{}:{disabled:'disabled',style:'opacity:.5'})}),el('button',{class:'big',text:'Cancel',onclick:()=>{ endCalib(); fillMap(); }})]));
+    return;
+  }
   const id=selMap, ratio=(+m.h)/(+m.w);
   const name=el('input',{class:'in',maxlength:'40'}); name.value=String(m.name||'');
   name.addEventListener('change',()=>{ saveMap(id,{name:name.value.trim().slice(0,40)||'Map'}); fillMap(); });
@@ -1227,6 +1430,7 @@ function fillMap(){
       toast(`Lined up: ${Math.round(gr.across)} × ${Math.round(gr.down)} squares.`); fillMap();
     }});
     kids.push(lineUp);
+    kids.push(el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:'✎ Set grid by hand (draw a box)',onclick:()=>{ calib={id,n:4,rect:null}; fillMap(); toast('Drag a box over a 4 × 4 block of the map’s squares.'); }}));
   }
   kids.push(el('div',{class:'row',style:'margin-bottom:8px'},[
     el('button',{class:'big',text:'⬆ Front',onclick:()=>{saveMap(id,{z:Math.max(...zs)+1});fillMap();}}),
@@ -1236,6 +1440,57 @@ function fillMap(){
     el('button',{class:'big',text:'⧉ Duplicate',onclick:()=>{ const c={...m}; const nid=createMap({...c,x:+m.x+ +m.w+1,z:Math.max(...zs)+1,locked:false}); selMap=nid; fillMap(); setTimeout(fit,40); }}),
     del]));
   u.selBox.className='selcard'; u.selBox.append(...kids);
+}
+
+/* ---- fog panel ---- */
+function placeBox(e,[x0,y0,x1,y1]){ const c=game.cell; e.style.left=(game.offX+x0*c)+'px'; e.style.top=(game.offY+y0*c)+'px'; e.style.width=(x1-x0+1)*c+'px'; e.style.height=(y1-y0+1)*c+'px'; }
+function showFog(){ select(null); openPanel('fog','Fog of war'); render(); fillFog(); }
+function fillFog(){
+  if(mode!=='fog') return; pbody.textContent='';
+  if(!game.fog){
+    pbody.append(
+      el('p',{class:'hint',style:'margin:0 0 12px',text:'Cover the whole table in fog, then paint away the fog wherever the party can see. Players see solid fog; monsters, NPCs and objects hidden in it are invisible to them.'}),
+      el('button',{class:'big gold',style:'width:100%',text:'☁ Cover the table in fog',onclick:()=>{ fog.clear(); fogDirty.clear(); send({t:'fogclear'}); dmView=true; ls.set('dm',true); fogTool='reveal'; saveGame({fog:true}); fillFog(); }}));
+    return;
+  }
+  const tools=el('div',{class:'chips'});
+  for(const [k,l] of [['reveal','🖌 Reveal'],['hide','🖌 Cover'],['boxreveal','▭ Reveal area'],['boxhide','▭ Cover area'],['pan','✋ Move map']])
+    tools.append(el('button',{class:'chip'+(fogTool===k?' on':''),text:l,onclick:()=>{ fogTool=k; render(); fillFog(); }}));
+  const sizes=el('div',{class:'chips'});
+  for(const [n,l] of [[1,'1 square'],[2,'Small'],[4,'Medium'],[8,'Large']])
+    sizes.append(el('button',{class:'chip'+(fogBrush===n?' on':''),text:l,onclick:()=>{ fogBrush=n; fillFog(); }}));
+  const dm=el('input',{type:'checkbox'}); dm.checked=dmView; dm.addEventListener('change',()=>{ dmView=dm.checked; ls.set('dm',dmView); render(); });
+  let armed=false;
+  const cover=el('button',{class:'big',text:'☁ Cover everything again',onclick:()=>{ if(!armed){ armed=true; cover.textContent='Tap again to cover all'; setTimeout(()=>{armed=false;cover.textContent='☁ Cover everything again';},2500); return; } fog.clear(); fogDirty.clear(); send({t:'fogclear'}); render(); }});
+  pbody.append(
+    el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:(fogTool==='pan'?'Drag to move around the map.':fogTool.startsWith('box')?'Drag a box over the area.':'Drag on the map to paint.')+' Two fingers (or the mouse wheel) always zoom and move.'})]),
+    (fogTool==='reveal'||fogTool==='hide')?el('div',{class:'sec'},[el('label',{text:'Brush size'}),sizes]):null,
+    el('div',{class:'sec'},[el('label',{class:'tog'},[el('span',{text:'See through the fog (DM view — just you)'}),dm]),
+      el('p',{class:'hint',text:'With DM view on, fog is see-through for you and hidden tokens show faded. Turn it off to check what your players see.'})]),
+    el('div',{class:'row'},[cover,el('button',{class:'big',text:'Turn fog off',onclick:()=>{ saveGame({fog:false}); fillFog(); }})])
+  );
+}
+
+/* ---- set a map's grid by drawing a box over N×N of its squares ---- */
+let calibEl=null;
+function drawCalib(){
+  if(!calib||!calib.rect){ if(calibEl){ calibEl.remove(); calibEl=null; } return; }
+  if(!calibEl){ calibEl=el('div',{class:'calibbox'},[el('span')]); fx.append(calibEl); }
+  const {a,b}=calib.rect, c=game.cell, x=Math.min(a.x,b.x), y=Math.min(a.y,b.y), w=Math.abs(b.x-a.x), h=Math.abs(b.y-a.y), n=calib.n;
+  calibEl.style.left=(game.offX+x*c)+'px'; calibEl.style.top=(game.offY+y*c)+'px'; calibEl.style.width=w*c+'px'; calibEl.style.height=h*c+'px';
+  const lw=Math.max(1,2/view.s);
+  calibEl.style.backgroundImage=`linear-gradient(to right,#3ec6ff ${lw}px,transparent ${lw}px),linear-gradient(to bottom,#3ec6ff ${lw}px,transparent ${lw}px)`;
+  calibEl.style.backgroundSize=`${100/n}% ${100/n}%`;
+  const sp=calibEl.firstChild; sp.textContent=`${n} × ${n}`; sp.style.fontSize=Math.max(12,14/view.s)+'px';
+}
+function endCalib(){ calib=null; calibDrag=null; drawCalib(); }
+function applyCalib(){
+  const m=calib&&maps.get(calib.id); if(!m||!calib.rect) return;
+  const {a,b}=calib.rect, rx=Math.min(a.x,b.x), ry=Math.min(a.y,b.y), rw=Math.abs(b.x-a.x), rh=Math.abs(b.y-a.y);
+  if(rw<0.2||rh<0.2){ toast('Drag a bigger box first.'); return; }
+  const k=calib.n/((rw+rh)/2), w=+m.w*k, h=+m.h*k, fx0=(rx-m.x)/m.w, fy0=(ry-m.y)/m.h, r3=v=>Math.round(v*1000)/1000;
+  saveMap(calib.id,{w:r3(w),h:r3(h),x:r3(Math.round(rx)-fx0*w),y:r3(Math.round(ry)-fy0*h)});
+  toast('Grid set — the map’s squares now match the table grid.'); endCalib(); fillMap();
 }
 
 /* ---- dice ---- */

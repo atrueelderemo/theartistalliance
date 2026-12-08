@@ -4,6 +4,9 @@
 
 const MAX_TOKENS = 400;
 const MAX_MAPS = 60;
+const MAX_FOG_CHUNKS = 3000;
+const FOG_KEY = /^-?\d{1,5},-?\d{1,5}$/;
+const FOG_BITS = /^[0-9a-f]{64}$/;
 const MAX_ROLLS = 40;
 const MAX_MSG = 32 * 1024;
 
@@ -19,10 +22,13 @@ async function snapshot(store) {
   for (const [k, v] of toks) tokens[k.slice(4)] = v;
   const maps = {};
   for (const [k, v] of await store.list("map:")) maps[k.slice(4)] = v;
+  const fog = {};
+  for (const [k, v] of await store.list("fog:")) fog[k.slice(4)] = v;
   return {
     game: (await store.get("game")) || {},
     tokens,
     maps,
+    fog,
     rolls: (await store.get("rolls")) || [],
   };
 }
@@ -100,6 +106,27 @@ export async function handleMessage(store, sockets, ws, raw) {
       if (!me.joined || !okId(m.id)) return;
       await store.delete("map:" + m.id);
       broadcast(sockets, { t: "mapdel", id: m.id }, ws);
+      return;
+    }
+    case "fog": {
+      // Fog is stored in 16×16-square chunks; each chunk is 256 bits (1 = revealed) as hex.
+      if (!me.joined || !Array.isArray(m.chunks)) return;
+      const out = {};
+      let n = (await store.list("fog:")).size;
+      for (const c of m.chunks.slice(0, 200)) {
+        if (!isObj(c) || !FOG_KEY.test(c.k) || !FOG_BITS.test(c.b)) continue;
+        const key = "fog:" + c.k;
+        if (/^0+$/.test(c.b)) { await store.delete(key); out[c.k] = null; continue; }
+        if (!(await store.get(key))) { if (n >= MAX_FOG_CHUNKS) continue; n++; }
+        await store.put(key, c.b); out[c.k] = c.b;
+      }
+      broadcast(sockets, { t: "fog", chunks: out }, ws);
+      return;
+    }
+    case "fogclear": {
+      if (!me.joined) return;
+      for (const k of (await store.list("fog:")).keys()) await store.delete(k);
+      broadcast(sockets, { t: "fogclear" }, ws);
       return;
     }
     case "game": {
