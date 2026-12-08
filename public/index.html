@@ -336,7 +336,9 @@ let bank=[], dmCode=null;
 let myKey=ls.get('key',null);
 if(!/^[0-9a-f]{32,64}$/.test(myKey||'')){ const a=new Uint8Array(20); crypto.getRandomValues(a); myKey=Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); ls.set('key',myKey); }
 const amDM=()=>!!myPid&&Array.isArray(meta.dm)&&meta.dm.includes(myPid);
-const canEdit=t=>amDM()||(!!t&&!!myPid&&t.owner===myPid);
+const ownersOf=t=>t?[...new Set([t.owner,...(Array.isArray(t.owners)?t.owners:[])].filter(Boolean))]:[];
+const isMine=t=>!!t&&!!myPid&&ownersOf(t).includes(myPid);
+const canEdit=t=>amDM()||isMine(t);
 const seeThrough=()=>dmView&&amDM();
 const playerName=pid=>String((meta.players&&meta.players[pid]&&meta.players[pid].name)||'a player').slice(0,24);
 let fogSoft=!!ls.get('fogsoft',false), fogSoftR=clamp(num(ls.get('fogsoftr',1.5),1.5),0.25,10);
@@ -411,7 +413,7 @@ function onMsg(m){
       if(!everConnected){ everConnected=true; fitted=false; setTimeout(fit,30); }
       break;
     }
-    case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); $('#bMine').style.display=[...tokens.values()].some(t=>t.owner&&t.owner===myPid)?'':'none'; render(); if(mode==='token'&&selected===m.id) fillToken(); if(mode==='turns') fillTurns(); } break;
+    case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); $('#bMine').style.display=[...tokens.values()].some(isMine)?'':'none'; render(); if(mode==='token'&&selected===m.id) fillToken(); if(mode==='turns') fillTurns(); } break;
     case 'tokdel': tokens.delete(m.id); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
     case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); upgradeFog(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); break; }
     case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); render(); if(mode==='map') fillMap(); } break;
@@ -487,7 +489,7 @@ function undo(){
 function updateUndoBtn(){ const b=$('#bUndo'); if(b) b.classList.toggle('dim',!undoStack.length); }
 
 function saveToken(id,patch){ const t=tokens.get(id); if(!t) return; record({k:'tok',id,before:pick(t,Object.keys(patch))},'tok:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(t,patch); render(); send({t:'tok',id,patch}); }
-function createToken(data){ data={...data,owner:amDM()?(data.owner||null):myPid}; const id='t'+rid(); record({k:'tokadd',id}); tokens.set(id,{...data}); render(); send({t:'tok',id,patch:data}); return id; }
+function createToken(data){ data=amDM()?{...data,owner:data.owner||null,owners:Array.isArray(data.owners)?data.owners:(data.owner?[data.owner]:[])}:{...data,owner:myPid,owners:[myPid]}; const id='t'+rid(); record({k:'tokadd',id}); tokens.set(id,{...data}); render(); send({t:'tok',id,patch:data}); return id; }
 function deleteToken(id){ const t=tokens.get(id); if(t) record({k:'tokdel',id,data:{...t}}); tokens.delete(id); if(selected===id) select(null); render(); send({t:'tokdel',id}); }
 function saveMap(id,patch){ const m=maps.get(id); if(!m) return; record({k:'map',id,before:pick(m,Object.keys(patch))},'map:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(m,patch); render(); send({t:'map',id,patch}); }
 function createMap(data,id){ id=id||'m'+rid(); record({k:'mapadd',id}); maps.set(id,{...data}); render(); send({t:'map',id,patch:data}); return id; }
@@ -523,7 +525,7 @@ function applyRole(){
   $('#eHint').textContent=dm?'Pick a ready-made map or upload your own, then add tokens for your party.':'The DM is setting up the map. Add your character with + Token.';
   if(!dm&&(mode==='map'||mode==='fog')) closePanel();
   if(dm) upgradeFog();
-  const mine=[...tokens.values()].some(t=>t.owner&&t.owner===myPid); $('#bMine').style.display=mine?'':'none';
+  const mine=[...tokens.values()].some(isMine); $('#bMine').style.display=mine?'':'none';
   render(); refreshPanels(); renderPeople();
 }
 function renderPeople(){
@@ -924,7 +926,7 @@ function paintFog(a,b,v){
 }
 function boxCells(a,b){ return [Math.floor(Math.min(a.x,b.x)),Math.floor(Math.min(a.y,b.y)),Math.floor(Math.max(a.x,b.x)),Math.floor(Math.max(a.y,b.y))]; }
 function fogFill(x0,y0,x1,y1,v){ if((x1-x0+1)*(y1-y0+1)>40000) return toast('That area is too big — try a smaller box.'); fogBegin(); for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) fogSetSquare(x,y,v); fogEnd(); render(); queueFogSend(); }
-function isInFog(t,p){ if(!game.fog||t.kind==='pc'||(myPid&&t.owner===myPid)) return false; const z=clamp(num(t.size,1),0.25,20); return !fogGet(Math.floor((p.x+z/2)*FOGR),Math.floor((p.y+z/2)*FOGR)); }
+function isInFog(t,p){ if(!game.fog||t.kind==='pc'||isMine(t)) return false; const z=clamp(num(t.size,1),0.25,20); return !fogGet(Math.floor((p.x+z/2)*FOGR),Math.floor((p.y+z/2)*FOGR)); }
 const fogCv=$('#fog'); let fogPat=null;
 function fogPattern(g){
   if(fogPat) return fogPat;
@@ -1100,10 +1102,10 @@ function doRender(){
     e.style.zIndex=t.kind==='object'?1:(selected===id?6:3);
     const inFog=isInFog(t,p)&&!(localDrag&&localDrag.id===id);
     e.style.display=inFog&&!seeThrough()?'none':''; e.classList.toggle('infog',inFog&&seeThrough());
-    e.classList.toggle('mine',!!myPid&&t.owner===myPid);
+    e.classList.toggle('mine',isMine(t));
   }
   for(const [id,e] of els) if(!tokens.has(id)){ e.remove(); els.delete(id); }
-  const hasMine=!!myPid&&[...tokens.values()].some(t=>t.owner===myPid), bm=$('#bMine'); if((bm.style.display!=='none')!==hasMine) bm.style.display=hasMine?'':'none';
+  const hasMine=[...tokens.values()].some(isMine), bm=$('#bMine'); if((bm.style.display!=='none')!==hasMine) bm.style.display=hasMine?'':'none';
   $('#empty').style.display=(tokens.size===0&&maps.size===0&&mode==null&&!emptyDismissed&&everConnected)?'block':'none';
 }
 
@@ -1257,7 +1259,7 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 $('#bUndo').onclick=()=>undo();
 let mineIdx=0;
 $('#bMine').onclick=()=>{
-  const mine=[...tokens.entries()].filter(([,t])=>t.owner&&t.owner===myPid); if(!mine.length) return;
+  const mine=[...tokens.entries()].filter(([,t])=>isMine(t)); if(!mine.length) return;
   const [id,t]=mine[mineIdx++%mine.length]; const c=game.cell, z=num(t.size,1);
   centerOn(game.offX+(num(t.x)+z/2)*c, game.offY+(num(t.y)+z/2)*c); select(id);
 };
@@ -1440,15 +1442,22 @@ async function upload(f,maxDim=600){
 let fxDraft={k:'glow',c:'#ffd36a',r:10,n:3,name:''};
 function fillOwner(u,t){
   const box=u.ownerBox; box.textContent='';
+  const owners=ownersOf(t);
+  const names=ps=>{ const n=ps.map(playerName); return n.length<=1?(n[0]||''):n.slice(0,-1).join(', ')+' & '+n[n.length-1]; };
   if(amDM()){
     const chips=el('div',{class:'chips'});
-    const opts=[[null,'DM only']].concat(Object.keys(meta.players||{}).filter(p=>!meta.dm.includes(p)||p===t.owner).map(p=>[p,playerName(p)]).sort((a,b)=>a[1].localeCompare(b[1])));
-    for(const [p,l] of opts) chips.append(el('button',{class:'chip'+(((t.owner||null)===p)?' on':''),text:l,onclick:()=>{ saveToken(u.id,{owner:p}); fillToken(); }}));
-    box.append(el('span',{class:'lab',text:'Who controls this token'}),chips,el('p',{class:'hint',text:'Pick a player to let them move and edit it. Players only see the list once they’ve joined this table.'}));
+    chips.append(el('button',{class:'chip on',text:'👑 DM',disabled:'disabled',title:'The DM can always move and change every token',style:'opacity:1'}));
+    const players=Object.keys(meta.players||{}).filter(p=>!meta.dm.includes(p)||owners.includes(p)).sort((a,b)=>playerName(a).localeCompare(playerName(b)));
+    for(const p of players) chips.append(el('button',{class:'chip'+(owners.includes(p)?' on':''),text:playerName(p),onclick:()=>{
+      const next=owners.includes(p)?owners.filter(x=>x!==p):[...owners,p];
+      saveToken(u.id,{owners:next,owner:next[0]||null}); fillToken(); }}));
+    box.append(el('span',{class:'lab',text:'Who controls this token'}),chips,
+      el('p',{class:'hint',text:players.length?'The DM always controls every token. Tap players to let them control it too — you can pick more than one.':'The DM always controls every token. Players show up here once they’ve joined this table.'}));
   } else {
-    const mine=t.owner&&t.owner===myPid;
-    box.append(el('div',{style:'font-weight:700;color:'+(mine?'var(--gold2)':'var(--text)'),text:mine?'★ Your token':(t.owner?`Belongs to ${playerName(t.owner)}`:'Controlled by the DM')}),
-      mine?null:el('p',{class:'hint',style:'margin:4px 0 0',text:'Only its owner or the DM can move or change it.'}));
+    const mine=owners.includes(myPid), others=owners.filter(p=>p!==myPid);
+    const text=mine?'★ Your token'+(others.length?` · shared with ${names(others)}`:''):(owners.length?`Belongs to ${names(owners)}`:'Controlled by the DM');
+    box.append(el('div',{style:'font-weight:700;color:'+(mine?'var(--gold2)':'var(--text)'),text}),
+      el('p',{class:'hint',style:'margin:4px 0 0',text:mine?'You and the DM can move and change it.':'Only its players or the DM can move or change it.'}));
   }
 }
 function fillFxList(u,t){

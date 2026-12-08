@@ -47,6 +47,8 @@ function sendCodeTo(sockets, meta) { // DMs (every device they've unlocked) get 
   for (const s of sockets()) if (s.info && s.info.joined && meta.dm.includes(s.info.pid)) { try { s.send(JSON.stringify({ t: "dmcode", code: meta.dmCode })); } catch (e) { /* closed */ } }
 }
 const isDM = (meta, me) => !!me.pid && meta.dm.includes(me.pid);
+// A token's players: `owners` (any number), plus the older single `owner`.
+const owns = (t, pid) => !!t && !!pid && (t.owner === pid || (Array.isArray(t.owners) && t.owners.includes(pid)));
 const send = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch (e) { /* closed */ } };
 const deny = (ws, msg) => send(ws, { t: "error", msg });
 
@@ -204,14 +206,17 @@ export async function handleMessage(store, sockets, ws, raw) {
       const meta = await getMeta(store);
       const patch = { ...m.patch };
       if (!isDM(meta, me)) {
-        if (cur && cur.owner !== me.pid) {
+        if (cur && !owns(cur, me.pid)) {
           send(ws, { t: "tok", id: m.id, data: cur });
           return deny(ws, "That isn't your token — only its owner or the DM can change it.");
         }
-        delete patch.owner;
-        if (!cur) patch.owner = me.pid; // a player's new token is theirs
-      } else if ("owner" in patch && patch.owner !== null && !okPid(patch.owner)) {
-        delete patch.owner;
+        delete patch.owner; delete patch.owners;
+        if (!cur) { patch.owner = me.pid; patch.owners = [me.pid]; } // a player's new token is theirs
+      } else {
+        if ("owners" in patch) {
+          patch.owners = Array.isArray(patch.owners) ? [...new Set(patch.owners.filter(okPid))].slice(0, 12) : [];
+          patch.owner = patch.owners[0] || null;
+        } else if ("owner" in patch && patch.owner !== null && !okPid(patch.owner)) delete patch.owner;
       }
       if (!cur) {
         const n = (await store.list("tok:")).size;
@@ -221,14 +226,14 @@ export async function handleMessage(store, sockets, ws, raw) {
       if (JSON.stringify(data).length > 8000) return;
       await store.put(key, data);
       broadcast(sockets, { t: "tok", id: m.id, data }, ws);
-      if (!cur && data.owner !== m.patch.owner) send(ws, { t: "tok", id: m.id, data });
+      if (!cur && data.owner !== m.patch.owner) send(ws, { t: "tok", id: m.id, data }); // tell a player their new token is theirs
       return;
     }
     case "tokdel": {
       if (!okId(m.id)) return;
       const cur = await store.get("tok:" + m.id);
       const meta = await getMeta(store);
-      if (cur && !isDM(meta, me) && cur.owner !== me.pid) {
+      if (cur && !isDM(meta, me) && !owns(cur, me.pid)) {
         send(ws, { t: "tok", id: m.id, data: cur });
         return deny(ws, "Only its owner or the DM can delete that token.");
       }
@@ -328,7 +333,7 @@ export async function handleMessage(store, sockets, ws, raw) {
     case "drag": {
       if (!okId(m.id) || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
       const cur = await store.get("tok:" + m.id);
-      if (cur && cur.owner !== me.pid && !isDM(await getMeta(store), me)) return;
+      if (cur && !owns(cur, me.pid) && !isDM(await getMeta(store), me)) return;
       broadcast(sockets, { t: "drag", from: me.id, id: m.id, x: m.x, y: m.y }, ws);
       return;
     }
