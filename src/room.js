@@ -33,11 +33,45 @@ async function pidOf(key) {
 
 async function getMeta(store) {
   const m = (await store.get("meta")) || {};
-  return { dm: Array.isArray(m.dm) ? m.dm.filter(okPid) : [], players: isObj(m.players) ? m.players : {}, dmLocked: !!m.dmLocked };
+  return {
+    dm: Array.isArray(m.dm) ? m.dm.filter(okPid) : [], players: isObj(m.players) ? m.players : {}, dmLocked: !!m.dmLocked,
+    v: m.v || 1, dmCode: typeof m.dmCode === "string" ? m.dmCode : null, exists: !!m.players,
+  };
+}
+// What everyone may see (never the DM code).
+const pub = (meta) => ({ dm: meta.dm, players: meta.players, dmLocked: meta.dmLocked });
+const WORDS = ["amber", "raven", "frost", "ember", "storm", "willow", "dragon", "iron", "silver", "thorn", "ash", "moon", "stone", "wolf", "flame", "mist"];
+const newCode = () => { const a = new Uint32Array(3); crypto.getRandomValues(a); return `${WORDS[a[0] % 16]}-${WORDS[a[1] % 16]}-${1000 + (a[2] % 9000)}`; };
+async function putMeta(store, meta) { const { exists, ...rest } = meta; await store.put("meta", rest); }
+function sendCodeTo(sockets, meta) { // DMs (every device they've unlocked) get the DM code
+  for (const s of sockets()) if (s.info && s.info.joined && meta.dm.includes(s.info.pid)) { try { s.send(JSON.stringify({ t: "dmcode", code: meta.dmCode })); } catch (e) { /* closed */ } }
 }
 const isDM = (meta, me) => !!me.pid && meta.dm.includes(me.pid);
 const send = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch (e) { /* closed */ } };
 const deny = (ws, msg) => send(ws, { t: "error", msg });
+
+// A saved token look in a player's bank: appearance, effects and stats (no position or owner).
+const BANK_KINDS = new Set(["pc", "npc", "monster", "object"]);
+const BANK_SHAPES = new Set(["circle", "square", "figure"]);
+const numOr = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+function cleanBankItem(t) {
+  const fx = Array.isArray(t.fx) ? t.fx.filter(isObj).slice(0, 6).map((f) => ({
+    k: clean(f.k, 8), c: okColor(f.c) ? f.c : "#ffd36a", r: numOr(f.r, 10, 0, 120), n: numOr(f.n, 3, 1, 8),
+    ...(f.name ? { name: clean(f.name, 30) } : {}), ...(f.s ? { s: clean(f.s, 8) } : {}),
+  })) : [];
+  return {
+    id: okId(t.id) ? t.id : rid(),
+    name: clean(t.name, 40) || "Token",
+    kind: BANK_KINDS.has(t.kind) ? t.kind : "pc",
+    color: okColor(t.color) ? t.color : "#2980b9",
+    size: numOr(t.size, 1, 0.25, 20),
+    shape: BANK_SHAPES.has(t.shape) ? t.shape : "circle",
+    img: okId(t.img) ? t.img : null,
+    hp: numOr(t.hp, 10, -9999, 99999), maxHp: numOr(t.maxHp, 10, 0, 99999), ac: numOr(t.ac, 10, 0, 99),
+    fx,
+    notes: clean(t.notes, 2000),
+  };
+}
 
 async function snapshot(store) {
   const tokens = {};
@@ -81,7 +115,7 @@ async function remember(store, meta, me) {
     ids.sort((a, b) => (meta.players[a].seen || 0) - (meta.players[b].seen || 0));
     for (const id of ids.slice(0, ids.length - MAX_PLAYERS)) if (!meta.dm.includes(id)) delete meta.players[id];
   }
-  await store.put("meta", meta);
+  await putMeta(store, meta);
 }
 
 export async function handleMessage(store, sockets, ws, raw) {
@@ -100,11 +134,14 @@ export async function handleMessage(store, sockets, ws, raw) {
       me.pid = await pidOf(key);
       me.joined = true;
       const meta = await getMeta(store);
-      if (!meta.dm.length) meta.dm = [me.pid]; // first one here runs the table
+      if (!meta.exists) { meta.dm = [me.pid]; meta.v = 2; meta.dmCode = newCode(); } // brand-new table: its creator is DM
+      else if (meta.v !== 2) { meta.dm = []; meta.dmLocked = false; meta.v = 2; } // tables from before roles: someone claims DM
       await remember(store, meta, me);
       const snap = await snapshot(store);
-      send(ws, { t: "state", you: me.id, pid: me.pid, ...snap, peers: peersOf(sockets) });
-      broadcast(sockets, { t: "meta", meta }, ws);
+      snap.meta = pub(meta);
+      const bank = (await store.get("bank:" + me.pid)) || [];
+      send(ws, { t: "state", you: me.id, pid: me.pid, ...snap, bank, peers: peersOf(sockets), ...(isDM(meta, me) ? { dmCode: meta.dmCode } : {}) });
+      broadcast(sockets, { t: "meta", meta: pub(meta) }, ws);
       sendPeers(sockets);
       return "info";
     }
@@ -113,9 +150,39 @@ export async function handleMessage(store, sockets, ws, raw) {
       if (okColor(m.color)) me.color = m.color;
       const meta = await getMeta(store);
       await remember(store, meta, me);
-      broadcast(sockets, { t: "meta", meta });
+      broadcast(sockets, { t: "meta", meta: pub(meta) });
       sendPeers(sockets);
       return "info";
+    }
+    case "claimdm": {
+      const meta = await getMeta(store);
+      if (meta.dm.length) return deny(ws, "This table already has a DM.");
+      meta.dm = [me.pid]; meta.dmCode = newCode();
+      await putMeta(store, meta);
+      broadcast(sockets, { t: "meta", meta: pub(meta) });
+      sendCodeTo(sockets, meta);
+      return;
+    }
+    case "dmcode": {
+      // The DM unlocking another device or browser with their secret DM code.
+      me.codeTries = (me.codeTries || 0) + 1;
+      if (me.codeTries > 8) return deny(ws, "Too many tries. Reload the page to try again.");
+      const meta = await getMeta(store);
+      if (!meta.dmCode || typeof m.code !== "string" || m.code.trim().toLowerCase() !== meta.dmCode) return deny(ws, "That DM code isn't right.");
+      if (!meta.dm.includes(me.pid)) meta.dm.push(me.pid);
+      await putMeta(store, meta);
+      broadcast(sockets, { t: "meta", meta: pub(meta) });
+      sendCodeTo(sockets, meta);
+      return "info";
+    }
+    case "bank": {
+      // Each player's own saved tokens; only they ever see or change it.
+      if (!Array.isArray(m.items)) return;
+      const items = m.items.filter(isObj).slice(0, 40).map(cleanBankItem);
+      if (JSON.stringify(items).length > 100000) return deny(ws, "Your token bank is full. Remove some saved tokens first.");
+      await store.put("bank:" + me.pid, items);
+      for (const s of sockets()) if (s !== ws && s.info && s.info.joined && s.info.pid === me.pid) { try { s.send(JSON.stringify({ t: "bank", items })); } catch (e) { /* closed */ } }
+      return;
     }
     case "handdm": {
       const meta = await getMeta(store);
@@ -124,8 +191,10 @@ export async function handleMessage(store, sockets, ws, raw) {
       if (!okPid(m.pid) || !meta.players[m.pid] || m.pid === me.pid) return;
       meta.dm = [m.pid];
       meta.dmLocked = true;
-      await store.put("meta", meta);
-      broadcast(sockets, { t: "meta", meta });
+      meta.dmCode = newCode(); // the old DM's code stops working
+      await putMeta(store, meta);
+      broadcast(sockets, { t: "meta", meta: pub(meta) });
+      sendCodeTo(sockets, meta);
       return;
     }
     case "tok": {
