@@ -35,9 +35,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #vp.arrange .mapitem.msel .hdl,#vp.arrange .mapitem.msel .mlbl{display:block}
 #vp.arrange .mapitem.locked{cursor:default;outline-style:dotted}
 #vp.arrange .mapitem.locked .hdl{display:none}
-#vp.arrange #board{pointer-events:none}
 #fog{position:absolute;inset:0;pointer-events:none;display:none}
-#vp.fogmode #board{pointer-events:none}
 #vp.fogmode{cursor:crosshair}
 #vp.fogmode.fogpan{cursor:grab}
 .tok.infog{opacity:.5}
@@ -309,7 +307,7 @@ let selected=null, mode=null;
 let localDrag=null, mapDrag=null;
 const fog=new Map(), fogDirty=new Set(); const FOGC=16;
 let dmView=!!ls.get('dm',false), fogTool='reveal', fogBrush=2, fogStroke=null, fogBoxDrag=null;
-let calib=null, calibDrag=null;
+let calib=null, calibDrag=null, fogPending=null;
 const remoteDrag=new Map(), dragFrom=new Map();
 let snap=ls.get('snap',true);
 let myColor=ls.get('color',null); if(!okColor(myColor)){myColor=COLORS[Math.floor(Math.random()*COLORS.length)];ls.set('color',myColor);}
@@ -984,11 +982,12 @@ vp.addEventListener('pointerdown',e=>{
   try{vp.setPointerCapture(e.pointerId)}catch(_){}
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){ // a second finger means zoom/pan: drop whatever one-finger action was starting
-    if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
+    fogPending=null; if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
   if(ptrs.size===1&&mode==='fog'&&game.fog&&fogTool!=='pan'&&canWrite!==false){
     const c=toCells(e.clientX,e.clientY); gesture=null; clearTimeout(lpTimer);
-    if(fogTool==='reveal'||fogTool==='hide'){ fogBegin(); fogStroke={pid:e.pointerId,last:c,v:fogTool==='reveal'}; paintFog(c,c,fogStroke.v); }
-    else { const v=fogTool==='boxreveal'; fogBoxDrag={pid:e.pointerId,a:c,b:c,v,el:el('div',{class:'fogbox'+(v?'':' hide')})}; fx.append(fogBoxDrag.el); placeBox(fogBoxDrag.el,boxCells(c,c)); }
+    const onTok=e.target.closest&&e.target.closest('.tok');
+    if(onTok){ fogPending={pid:e.pointerId,c,sx:e.clientX,sy:e.clientY,tokId:onTok.dataset.id}; return; }
+    startFogAction(e.pointerId,c);
     return;
   }
   if(ptrs.size===1&&mode==='map'&&calib){
@@ -1022,6 +1021,7 @@ vp.addEventListener('pointerdown',e=>{
 vp.addEventListener('pointermove',e=>{
   if(!ptrs.has(e.pointerId)) return;
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(fogPending&&fogPending.pid===e.pointerId){ if(Math.hypot(e.clientX-fogPending.sx,e.clientY-fogPending.sy)<=6) return; const fp=fogPending; fogPending=null; startFogAction(fp.pid,fp.c); }
   if(fogStroke&&fogStroke.pid===e.pointerId){ const c=toCells(e.clientX,e.clientY); paintFog(fogStroke.last,c,fogStroke.v); fogStroke.last=c; return; }
   if(fogBoxDrag&&fogBoxDrag.pid===e.pointerId){ fogBoxDrag.b=toCells(e.clientX,e.clientY); placeBox(fogBoxDrag.el,boxCells(fogBoxDrag.a,fogBoxDrag.b)); return; }
   if(calibDrag&&calibDrag.pid===e.pointerId){ calib.rect={a:calibDrag.a,b:toCells(e.clientX,e.clientY)}; drawCalib(); return; }
@@ -1063,6 +1063,7 @@ function pointerEnd(e){
   ptrs.delete(e.pointerId); clearTimeout(lpTimer);
   if(localDrag&&localDrag.pid===e.pointerId){ finishDrag(e.type==='pointercancel'); return; }
   if(mapDrag&&mapDrag.pid===e.pointerId){ finishMapDrag(e.type==='pointercancel'); return; }
+  if(fogPending&&fogPending.pid===e.pointerId){ const fp=fogPending; fogPending=null; if(e.type==='pointerup') select(fp.tokId); return; }
   if(fogStroke&&fogStroke.pid===e.pointerId){ fogStroke=null; fogEnd(); return; }
   if(fogBoxDrag&&fogBoxDrag.pid===e.pointerId){ const d=fogBoxDrag; fogBoxDrag=null; d.el.remove(); if(e.type==='pointerup'){ const [x0,y0,x1,y1]=boxCells(d.a,d.b); fogFill(x0,y0,x1,y1,d.v); } return; }
   if(calibDrag&&calibDrag.pid===e.pointerId){ calibDrag=null; fillMap(); return; }
@@ -1508,6 +1509,10 @@ function fillMap(){
 }
 
 /* ---- fog panel ---- */
+function startFogAction(pid,c){
+  if(fogTool==='reveal'||fogTool==='hide'){ fogBegin(); fogStroke={pid,last:c,v:fogTool==='reveal'}; paintFog(c,c,fogStroke.v); }
+  else { const v=fogTool==='boxreveal'; fogBoxDrag={pid,a:c,b:c,v,el:el('div',{class:'fogbox'+(v?'':' hide')})}; fx.append(fogBoxDrag.el); placeBox(fogBoxDrag.el,boxCells(c,c)); }
+}
 function placeBox(e,[x0,y0,x1,y1]){ const c=game.cell; e.style.left=(game.offX+x0*c)+'px'; e.style.top=(game.offY+y0*c)+'px'; e.style.width=(x1-x0+1)*c+'px'; e.style.height=(y1-y0+1)*c+'px'; }
 function showFog(){ select(null); openPanel('fog','Fog of war'); render(); fillFog(); }
 function fillFog(){
