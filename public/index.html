@@ -25,7 +25,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   background:radial-gradient(1200px 800px at 50% 40%,#1d1920 0%,#0c0a0d 70%)}
 #board,#maps{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
 #vp{background:#16131a}
-#grid{position:absolute;inset:0;pointer-events:none}
+#grid{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .mapitem{position:absolute;box-shadow:0 14px 50px rgba(0,0,0,.6);touch-action:none}
 .mapitem img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}
 .mapitem .hdl{display:none;position:absolute;right:-14px;bottom:-14px;width:28px;height:28px;border-radius:50%;background:var(--gold);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.6);cursor:nwse-resize}
@@ -35,7 +35,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #vp.arrange .mapitem.msel .hdl,#vp.arrange .mapitem.msel .mlbl{display:block}
 #vp.arrange .mapitem.locked{cursor:default;outline-style:dotted}
 #vp.arrange .mapitem.locked .hdl{display:none}
-#fog{position:absolute;inset:0;pointer-events:none;display:none}
+#fog{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none}
 #vp.fogmode{cursor:crosshair}
 #vp.fogmode.fogpan{cursor:grab}
 .tok.infog{opacity:.5}
@@ -237,7 +237,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <body>
 <div id="vp">
   <div id="maps"></div>
-  <div id="grid"></div>
+  <canvas id="grid"></canvas>
   <canvas id="fog"></canvas>
   <div id="board">
     <div id="tokens"></div>
@@ -835,7 +835,7 @@ function drawFog(){
   const og=fogOff.getContext('2d'), im=og.createImageData(cols,rows), d=im.data;
   for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) if(!fogGet(x0+x,y0+y)) d[(y*cols+x)*4+3]=255;
   og.putImageData(im,0,0);
-  g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  g.imageSmoothingEnabled=false;
   g.drawImage(fogOff,(x0*cs+ox)*dpr,(y0*cs+oy)*dpr,cols*cs*dpr,rows*cs*dpr);
   g.globalCompositeOperation='source-in';
   const pat=fogPattern(g); try{ pat.setTransform(new DOMMatrix().translate(ox*dpr,oy*dpr).scale(Math.max(.5,view.s)*dpr)); }catch(e){}
@@ -872,20 +872,26 @@ function contentBounds(){
 }
 function applyView(){
   const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=t; mapsLayer.style.transform=t;
-  drawFog();
-  if(!game.grid){ gridEl.style.display='none'; return; }
+  drawGrid(); drawFog();
+}
+// The grid is drawn line by line at the exact same spots the maps use, so it can't drift at any zoom.
+function drawGrid(){
+  const r=vp.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
+  const W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
+  if(gridEl.width!==W||gridEl.height!==H){ gridEl.width=W; gridEl.height=H; }
+  const g=gridEl.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H);
+  const cs=game.cell*view.s; if(!game.grid||cs<6){ gridEl.style.display='none'; return; }
   gridEl.style.display='block';
-  const c=game.cell*view.s, a=game.gridAlpha, lw=c<18?1:Math.max(1,Math.min(2,c/45));
-  if(c<6){ gridEl.style.display='none'; return; }
+  const a=game.gridAlpha, lw=(cs<18?1:Math.max(1,Math.min(2,cs/45)))*dpr;
+  const ox=(view.tx+game.offX*view.s)*dpr, oy=(view.ty+game.offY*view.s)*dpr, step=cs*dpr;
+  const xs=[], ys=[];
+  for(let x=ox-Math.ceil(ox/step)*step;x<=W;x+=step) xs.push(x);
+  for(let y=oy-Math.ceil(oy/step)*step;y<=H;y+=step) ys.push(y);
+  const lines=(col,off)=>{ g.fillStyle=col; for(const x of xs) g.fillRect(x-lw/2+off,0,lw,H); for(const y of ys) g.fillRect(0,y-lw/2+off,W,lw); };
   const dark=`rgba(0,0,0,${a})`, light=`rgba(255,255,255,${(a*0.75).toFixed(2)})`;
-  let imgs;
-  if(game.gridStyle==='dark') imgs=[`linear-gradient(to right,${dark} ${lw}px,transparent ${lw}px)`,`linear-gradient(to bottom,${dark} ${lw}px,transparent ${lw}px)`];
-  else if(game.gridStyle==='light') imgs=[`linear-gradient(to right,${light} ${lw}px,transparent ${lw}px)`,`linear-gradient(to bottom,${light} ${lw}px,transparent ${lw}px)`];
-  else imgs=[`linear-gradient(to right,${dark} ${lw}px,${light} ${lw}px,${light} ${lw*2}px,transparent ${lw*2}px)`,`linear-gradient(to bottom,${dark} ${lw}px,${light} ${lw}px,${light} ${lw*2}px,transparent ${lw*2}px)`];
-  gridEl.style.backgroundImage=imgs.join(',');
-  gridEl.style.backgroundSize=`${c}px ${c}px`;
-  const ox=game.offX*view.s+view.tx, oy=game.offY*view.s+view.ty;
-  gridEl.style.backgroundPosition=`${ox-lw/2}px ${oy-lw/2}px`;
+  if(game.gridStyle==='dark') lines(dark,0);
+  else if(game.gridStyle==='light') lines(light,0);
+  else { lines(dark,0); lines(light,lw); }
 }
 function fit(){
   const [X,Y,W,H]=contentBounds(); const r=vp.getBoundingClientRect(); const side=(mode&&innerWidth>720)?362:0;
