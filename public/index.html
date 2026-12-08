@@ -130,6 +130,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn svg{width:18px;height:18px;flex:none}
 .btn:active{transform:translateY(1px)}
 .btn.on{border-color:var(--gold);color:var(--gold2)}
+.btn.dim{opacity:.45}
 .btn.primary{background:linear-gradient(180deg,#e9b45c,#c98d34);color:#1a1205;border-color:#f0c47a}
 .brand{font-family:Cinzel,serif;font-weight:700;letter-spacing:.06em;color:var(--gold2);padding:0 12px 0 10px}
 #people{top:12px;right:12px;display:flex;align-items:center;gap:8px;height:42px;padding:0 10px 0 12px;border-radius:12px;
@@ -253,6 +254,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
 <div id="bar" class="ui">
   <span class="btn brand">⚔ Battle Map</span>
+  <button class="btn dim" id="bUndo" title="Undo (Ctrl/⌘+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="t">Undo</span></button>
   <button class="btn primary" id="bAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t">Token</span></button>
   <button class="btn" id="bMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span class="t">Map</span></button>
   <button class="btn" id="bFog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h11a4 4 0 0 0 .5-7.97A6 6 0 0 0 7.1 8.6 3.5 3.5 0 0 0 7 15z"/><path d="M4 19h10M17 19h3"/></svg><span class="t">Fog</span></button>
@@ -417,22 +419,56 @@ function sanitizeGame(){
   if(!['auto','dark','light'].includes(game.gridStyle)) game.gridStyle=game.gridLight?'light':'auto';
 }
 
-function saveToken(id,patch){ const t=tokens.get(id); if(!t) return; Object.assign(t,patch); render(); send({t:'tok',id,patch}); }
-function createToken(data){ const id='t'+rid(); tokens.set(id,{...data}); render(); send({t:'tok',id,patch:data}); return id; }
-function deleteToken(id){ tokens.delete(id); if(selected===id) select(null); render(); send({t:'tokdel',id}); }
-function saveMap(id,patch){ const m=maps.get(id); if(!m) return; Object.assign(m,patch); render(); send({t:'map',id,patch}); }
-function createMap(data,id){ id=id||'m'+rid(); maps.set(id,{...data}); render(); send({t:'map',id,patch:data}); return id; }
-function deleteMap(id){ maps.delete(id); if(selMap===id) selMap=null; render(); send({t:'mapdel',id}); }
+/* ---- undo: your own changes, newest first ---- */
+const undoStack=[]; let undoGroup=null, undoOff=0, lastRec=null;
+function record(op,mergeKey){
+  if(undoOff) return;
+  if(undoGroup){ undoGroup.push(op); return; }
+  const now=Date.now();
+  if(mergeKey&&lastRec&&lastRec.key===mergeKey&&now-lastRec.t<1500&&undoStack.length){ lastRec.t=now; return; } // typing etc. counts as one step
+  lastRec=mergeKey?{key:mergeKey,t:now}:null;
+  undoStack.push([op]); if(undoStack.length>60) undoStack.shift(); updateUndoBtn();
+}
+function grouped(fn){ if(undoGroup||undoOff){ fn(); return; } undoGroup=[]; try{ fn(); } finally { const g=undoGroup; undoGroup=null; if(g.length){ undoStack.push(g); if(undoStack.length>60) undoStack.shift(); lastRec=null; updateUndoBtn(); } } }
+const pick=(o,keys)=>{ const b={}; for(const k of keys) b[k]=o&&o[k]!==undefined?o[k]:null; return b; };
+function undo(){
+  const g=undoStack.pop(); updateUndoBtn(); lastRec=null; if(!g){ toast('Nothing to undo.'); return; }
+  undoOff++;
+  try{
+    for(const op of g.slice().reverse()){
+      if(op.k==='tok'){ if(tokens.has(op.id)) saveToken(op.id,op.before); }
+      else if(op.k==='tokadd'){ if(tokens.has(op.id)) deleteToken(op.id); }
+      else if(op.k==='tokdel'){ tokens.set(op.id,{...op.data}); send({t:'tok',id:op.id,patch:op.data}); }
+      else if(op.k==='map'){ if(maps.has(op.id)) saveMap(op.id,op.before); }
+      else if(op.k==='mapadd'){ if(maps.has(op.id)) deleteMap(op.id); }
+      else if(op.k==='mapdel'){ maps.set(op.id,{...op.data}); send({t:'map',id:op.id,patch:op.data}); }
+      else if(op.k==='game'){ saveGame(op.before); }
+      else if(op.k==='fog'){ for(const [k,a] of op.chunks){ fog.set(k,a?a.slice():new Uint8Array(32)); fogDirty.add(k); } queueFogSend(); }
+    }
+  } finally { undoOff--; }
+  render(); refreshPanels(); if(selected&&!tokens.has(selected)) select(null);
+}
+function updateUndoBtn(){ const b=$('#bUndo'); if(b) b.classList.toggle('dim',!undoStack.length); }
+
+function saveToken(id,patch){ const t=tokens.get(id); if(!t) return; record({k:'tok',id,before:pick(t,Object.keys(patch))},'tok:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(t,patch); render(); send({t:'tok',id,patch}); }
+function createToken(data){ const id='t'+rid(); record({k:'tokadd',id}); tokens.set(id,{...data}); render(); send({t:'tok',id,patch:data}); return id; }
+function deleteToken(id){ const t=tokens.get(id); if(t) record({k:'tokdel',id,data:{...t}}); tokens.delete(id); if(selected===id) select(null); render(); send({t:'tokdel',id}); }
+function saveMap(id,patch){ const m=maps.get(id); if(!m) return; record({k:'map',id,before:pick(m,Object.keys(patch))},'map:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(m,patch); render(); send({t:'map',id,patch}); }
+function createMap(data,id){ id=id||'m'+rid(); record({k:'mapadd',id}); maps.set(id,{...data}); render(); send({t:'map',id,patch:data}); return id; }
+function deleteMap(id){ const m=maps.get(id); if(m) record({k:'mapdel',id,data:{...m}}); maps.delete(id); if(selMap===id) selMap=null; render(); send({t:'mapdel',id}); }
 function okMap(m){ return m&&Number.isFinite(+m.x)&&Number.isFinite(+m.y)&&+m.w>0&&+m.h>0; }
 // Tables made before the whiteboard had one map stored on the game itself: turn it into a map piece.
 function migrateLegacyMap(){
   if(maps.size||!(game.map||game.preset)) return;
+  undoOff++; try{ migrateLegacyMapNow(); } finally { undoOff--; }
+}
+function migrateLegacyMapNow(){
   const x=-num(game.offX)/game.cell, y=-num(game.offY)/game.cell;
   if(game.map){ const w=(num(game.mapW)||1400)/game.cell, h=(num(game.mapH)||1000)/game.cell; createMap({kind:'image',img:game.map,name:'Uploaded map',x,y,w,h,z:1},'legacy'); }
   else { const pm=presetMap(game.preset,game.seed); if(pm) createMap({kind:'preset',preset:game.preset,seed:game.seed,name:PRESETS[game.preset].label,x:0,y:0,w:pm.cols*U/game.cell,h:pm.rows*U/game.cell,z:1},'legacy'); }
   saveGame({map:null,preset:null,offX:0,offY:0});
 }
-function saveGame(patch){ Object.assign(game,patch); sanitizeGame(); render(); const p={}; for(const k in patch) p[k]=game[k]; send({t:'game',patch:p}); }
+function saveGame(patch){ record({k:'game',before:pick(game,Object.keys(patch))},'game:'+Object.keys(patch).sort().join(',')); Object.assign(game,patch); sanitizeGame(); render(); const p={}; for(const k in patch) p[k]=game[k]; send({t:'game',patch:p}); }
 
 let dragOut=null, dragRaf=0;
 function sendDrag(id,x,y){ dragOut={t:'drag',id,x,y}; if(!dragRaf) dragRaf=requestAnimationFrame(()=>{ dragRaf=0; if(dragOut) sendLive(dragOut); dragOut=null; }); }
@@ -741,8 +777,13 @@ function presetThumb(key){
 const hexOf=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
 function fromHex(h){ const a=new Uint8Array(32); for(let i=0;i<32;i++) a[i]=parseInt(h.substr(i*2,2),16); return a; }
 function fogGet(x,y){ const cx=Math.floor(x/FOGC), cy=Math.floor(y/FOGC), a=fog.get(cx+','+cy); if(!a) return 0; const i=(y-cy*FOGC)*FOGC+(x-cx*FOGC); return (a[i>>3]>>(i&7))&1; }
+let fogBatch=null;
+function fogBegin(){ if(!fogBatch) fogBatch=new Map(); }
+function fogEnd(){ const b=fogBatch; fogBatch=null; if(b&&b.size) record({k:'fog',chunks:b}); }
+function fogClearAll(){ fogBegin(); for(const [k,a] of fog) fogBatch.set(k,a.slice()); fogEnd(); fog.clear(); fogDirty.clear(); send({t:'fogclear'}); render(); }
 function fogSet(x,y,v){
   const cx=Math.floor(x/FOGC), cy=Math.floor(y/FOGC), k=cx+','+cy; let a=fog.get(k);
+  if(fogBatch&&!fogBatch.has(k)) fogBatch.set(k,a?a.slice():null);
   if(!a){ if(!v) return; a=new Uint8Array(32); fog.set(k,a); }
   const i=(y-cy*FOGC)*FOGC+(x-cx*FOGC), cur=(a[i>>3]>>(i&7))&1; if(cur===(v?1:0)) return;
   if(v) a[i>>3]|=1<<(i&7); else a[i>>3]&=~(1<<(i&7)); fogDirty.add(k);
@@ -768,7 +809,7 @@ function paintFog(a,b,v){
   render(); queueFogSend();
 }
 function boxCells(a,b){ return [Math.floor(Math.min(a.x,b.x)),Math.floor(Math.min(a.y,b.y)),Math.floor(Math.max(a.x,b.x)),Math.floor(Math.max(a.y,b.y))]; }
-function fogFill(x0,y0,x1,y1,v){ if((x1-x0+1)*(y1-y0+1)>90000) return toast('That area is too big — try a smaller box.'); for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) fogSet(x,y,v); render(); queueFogSend(); }
+function fogFill(x0,y0,x1,y1,v){ if((x1-x0+1)*(y1-y0+1)>90000) return toast('That area is too big — try a smaller box.'); fogBegin(); for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) fogSet(x,y,v); fogEnd(); render(); queueFogSend(); }
 function isInFog(t,p){ if(!game.fog||t.kind==='pc') return false; const z=clamp(num(t.size,1),0.25,20); return !fogGet(Math.floor(p.x+z/2),Math.floor(p.y+z/2)); }
 const fogCv=$('#fog'); let fogPat=null;
 function fogPattern(g){
@@ -865,8 +906,12 @@ let raf=0; function render(){ if(!raf) raf=requestAnimationFrame(doRender); }
 const els=new Map(), mapEls=new Map();
 function mapSrc(m){ if(m.kind==='image'&&okId(m.img)) return imgUrl(m.img); if(m.kind==='preset'){ const pm=presetMap(m.preset,Math.abs(Math.round(num(m.seed,1)))||1); return pm?pm.url:''; } return ''; }
 function mapGeom(id,m){ if(mapDrag&&mapDrag.id===id) return mapDrag.cur; return {x:+m.x,y:+m.y,w:+m.w,h:+m.h}; }
+// The top-most map under a square "owns" whatever stands on it.
+function topMapAt(x,y){ let best=null,bz=-Infinity; for(const [id,m] of maps){ if(!okMap(m)) continue; if(x>=+m.x&&x<+m.x+ +m.w&&y>=+m.y&&y<+m.y+ +m.h&&num(m.z)>=bz){ bz=num(m.z); best=id; } } return best; }
+function tokensOnMap(mid){ const out=[]; for(const [id,t] of tokens){ const z=clamp(num(t.size,1),0.25,20); if(topMapAt(num(t.x)+z/2,num(t.y)+z/2)===mid) out.push(id); } return out; }
 function curPos(id,t){
   if(localDrag&&localDrag.id===id) return {x:localDrag.x,y:localDrag.y};
+  if(mapDrag&&mapDrag.moved&&mapDrag.carry.includes(id)){ const d=mapMoveDelta(mapDrag); return {x:num(t.x)+d.x,y:num(t.y)+d.y}; }
   const r=remoteDrag.get(id);
   if(r){ if(r.live||r.until>Date.now()) return r; remoteDrag.delete(id); }
   return {x:num(t.x),y:num(t.y)};
@@ -939,10 +984,10 @@ vp.addEventListener('pointerdown',e=>{
   try{vp.setPointerCapture(e.pointerId)}catch(_){}
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){ // a second finger means zoom/pan: drop whatever one-finger action was starting
-    fogStroke=null; if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
+    if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
   if(ptrs.size===1&&mode==='fog'&&game.fog&&fogTool!=='pan'&&canWrite!==false){
     const c=toCells(e.clientX,e.clientY); gesture=null; clearTimeout(lpTimer);
-    if(fogTool==='reveal'||fogTool==='hide'){ fogStroke={pid:e.pointerId,last:c,v:fogTool==='reveal'}; paintFog(c,c,fogStroke.v); }
+    if(fogTool==='reveal'||fogTool==='hide'){ fogBegin(); fogStroke={pid:e.pointerId,last:c,v:fogTool==='reveal'}; paintFog(c,c,fogStroke.v); }
     else { const v=fogTool==='boxreveal'; fogBoxDrag={pid:e.pointerId,a:c,b:c,v,el:el('div',{class:'fogbox'+(v?'':' hide')})}; fx.append(fogBoxDrag.el); placeBox(fogBoxDrag.el,boxCells(c,c)); }
     return;
   }
@@ -955,7 +1000,7 @@ vp.addEventListener('pointerdown',e=>{
     const id=mapEl.dataset.mid, m=maps.get(id);
     if(m){
       if(selMap!==id){ selMap=id; fillMap(); render(); }
-      if(!m.locked){ const o={x:+m.x,y:+m.y,w:+m.w,h:+m.h}; mapDrag={id,pid:e.pointerId,type:e.target.classList.contains('hdl')?'resize':'move',sx:e.clientX,sy:e.clientY,o,cur:{...o},moved:false}; gesture=null; return; }
+      if(!m.locked){ const o={x:+m.x,y:+m.y,w:+m.w,h:+m.h}; const type=e.target.classList.contains('hdl')?'resize':'move'; mapDrag={id,pid:e.pointerId,type,sx:e.clientX,sy:e.clientY,o,cur:{...o},moved:false,carry:type==='move'?tokensOnMap(id):[]}; gesture=null; return; }
     }
   }
   if(ptrs.size===1){
@@ -1018,7 +1063,7 @@ function pointerEnd(e){
   ptrs.delete(e.pointerId); clearTimeout(lpTimer);
   if(localDrag&&localDrag.pid===e.pointerId){ finishDrag(e.type==='pointercancel'); return; }
   if(mapDrag&&mapDrag.pid===e.pointerId){ finishMapDrag(e.type==='pointercancel'); return; }
-  if(fogStroke&&fogStroke.pid===e.pointerId){ fogStroke=null; return; }
+  if(fogStroke&&fogStroke.pid===e.pointerId){ fogStroke=null; fogEnd(); return; }
   if(fogBoxDrag&&fogBoxDrag.pid===e.pointerId){ const d=fogBoxDrag; fogBoxDrag=null; d.el.remove(); if(e.type==='pointerup'){ const [x0,y0,x1,y1]=boxCells(d.a,d.b); fogFill(x0,y0,x1,y1,d.v); } return; }
   if(calibDrag&&calibDrag.pid===e.pointerId){ calibDrag=null; fillMap(); return; }
   if(!gesture) return;
@@ -1032,11 +1077,29 @@ function pointerEnd(e){
 }
 vp.addEventListener('pointerup',pointerEnd);
 vp.addEventListener('pointercancel',pointerEnd);
+// How far the map moves, matching where it will land when dropped (whole squares when snapping).
+function mapMoveDelta(d){ let dx=d.cur.x-d.o.x, dy=d.cur.y-d.o.y; if(snap){ dx=Math.round(d.cur.x)-d.o.x; dy=Math.round(d.cur.y)-d.o.y; } return {x:dx,y:dy}; }
+// Move revealed fog inside the map's area along with it (by whole squares).
+function shiftFog(o,dx,dy){
+  if(!fog.size||(!dx&&!dy)) return;
+  const x0=Math.floor(o.x), y0=Math.floor(o.y), x1=Math.ceil(o.x+o.w)-1, y1=Math.ceil(o.y+o.h)-1;
+  if((x1-x0+1)*(y1-y0+1)>90000) return;
+  fogBegin();
+  const vals=[]; for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){ vals.push(fogGet(x,y)); fogSet(x,y,0); }
+  let i=0; for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) fogSet(x+dx,y+dy,vals[i++]);
+  fogEnd();
+  queueFogSend();
+}
 function finishMapDrag(cancel){
   const d=mapDrag; mapDrag=null;
   if(!d.moved||cancel||!maps.has(d.id)){ render(); return; }
   let {x,y,w,h}=d.cur; const m=maps.get(d.id), r3=v=>Math.round(v*1000)/1000;
-  if(d.type==='move'){ if(snap){ x=Math.round(x); y=Math.round(y); } saveMap(d.id,{x:r3(x),y:r3(y)}); }
+  if(d.type==='move') grouped(()=>{
+    const dl=mapMoveDelta(d); x=d.o.x+dl.x; y=d.o.y+dl.y;
+    saveMap(d.id,{x:r3(x),y:r3(y)});
+    for(const tid of d.carry){ const t=tokens.get(tid); if(t) saveToken(tid,{x:r3(num(t.x)+dl.x),y:r3(num(t.y)+dl.y)}); }
+    shiftFog(d.o,Math.round(dl.x),Math.round(dl.y));
+  });
   else { w=m.kind==='preset'&&snap?Math.max(1,Math.round(w)):Math.max(1,Math.round(w*10)/10); h=w*d.o.h/d.o.w; saveMap(d.id,{w:r3(w),h:r3(h)}); }
   fillMap();
 }
@@ -1057,8 +1120,10 @@ vp.addEventListener('wheel',e=>{
 },{passive:false});
 vp.addEventListener('dblclick',e=>{ if(e.target.closest&&e.target.closest('.tok')) return; doPing(toBoard(e.clientX,e.clientY)); });
 document.addEventListener('gesturestart',e=>e.preventDefault());
+$('#bUndo').onclick=()=>undo();
 document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName)) return;
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); return; }
   if(e.key==='Escape'){ if(mode==='map'&&selMap){ selMap=null; fillMap(); render(); } else select(null); }
   if((e.key==='Delete'||e.key==='Backspace')&&selected&&canWrite!==false) deleteToken(selected);
 });
@@ -1450,7 +1515,7 @@ function fillFog(){
   if(!game.fog){
     pbody.append(
       el('p',{class:'hint',style:'margin:0 0 12px',text:'Cover the whole table in fog, then paint away the fog wherever the party can see. Players see solid fog; monsters, NPCs and objects hidden in it are invisible to them.'}),
-      el('button',{class:'big gold',style:'width:100%',text:'☁ Cover the table in fog',onclick:()=>{ fog.clear(); fogDirty.clear(); send({t:'fogclear'}); dmView=true; ls.set('dm',true); fogTool='reveal'; saveGame({fog:true}); fillFog(); }}));
+      el('button',{class:'big gold',style:'width:100%',text:'☁ Cover the table in fog',onclick:()=>{ grouped(()=>{ fogClearAll(); saveGame({fog:true}); }); dmView=true; ls.set('dm',true); fogTool='reveal'; fillFog(); }}));
     return;
   }
   const tools=el('div',{class:'chips'});
@@ -1461,7 +1526,7 @@ function fillFog(){
     sizes.append(el('button',{class:'chip'+(fogBrush===n?' on':''),text:l,onclick:()=>{ fogBrush=n; fillFog(); }}));
   const dm=el('input',{type:'checkbox'}); dm.checked=dmView; dm.addEventListener('change',()=>{ dmView=dm.checked; ls.set('dm',dmView); render(); });
   let armed=false;
-  const cover=el('button',{class:'big',text:'☁ Cover everything again',onclick:()=>{ if(!armed){ armed=true; cover.textContent='Tap again to cover all'; setTimeout(()=>{armed=false;cover.textContent='☁ Cover everything again';},2500); return; } fog.clear(); fogDirty.clear(); send({t:'fogclear'}); render(); }});
+  const cover=el('button',{class:'big',text:'☁ Cover everything again',onclick:()=>{ if(!armed){ armed=true; cover.textContent='Tap again to cover all'; setTimeout(()=>{armed=false;cover.textContent='☁ Cover everything again';},2500); return; } fogClearAll(); }});
   pbody.append(
     el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:(fogTool==='pan'?'Drag to move around the map.':fogTool.startsWith('box')?'Drag a box over the area.':'Drag on the map to paint.')+' Two fingers (or the mouse wheel) always zoom and move.'})]),
     (fogTool==='reveal'||fogTool==='hide')?el('div',{class:'sec'},[el('label',{text:'Brush size'}),sizes]):null,
