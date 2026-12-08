@@ -323,6 +323,7 @@ const amDM=()=>!!myPid&&Array.isArray(meta.dm)&&meta.dm.includes(myPid);
 const canEdit=t=>amDM()||(!!t&&!!myPid&&t.owner===myPid);
 const seeThrough=()=>dmView&&amDM();
 const playerName=pid=>String((meta.players&&meta.players[pid]&&meta.players[pid].name)||'a player').slice(0,24);
+let fogSoft=!!ls.get('fogsoft',false), fogSoftR=clamp(num(ls.get('fogsoftr',1.5),1.5),0.25,10);
 let dmView=!!ls.get('dm',false), fogTool='reveal', fogBrush=2, fogStroke=null, fogBoxDrag=null;
 let calib=null, calibDrag=null, fogPending=null;
 const remoteDrag=new Map(), dragFrom=new Map();
@@ -389,13 +390,13 @@ function onMsg(m){
       if(selected&&!tokens.has(selected)) select(null);
       if(selMap&&!maps.has(selMap)) selMap=null;
       migrateLegacyMap();
-      applyRole(); render(); refreshPanels(); renderPeople(); updateStatus();
+      applyRole(); upgradeFog(); render(); refreshPanels(); renderPeople(); updateStatus();
       if(!everConnected){ everConnected=true; fitted=false; setTimeout(fit,30); }
       break;
     }
     case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); $('#bMine').style.display=[...tokens.values()].some(t=>t.owner&&t.owner===myPid)?'':'none'; render(); if(mode==='token'&&selected===m.id) fillToken(); if(mode==='turns') fillTurns(); } break;
     case 'tokdel': tokens.delete(m.id); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
-    case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); break; }
+    case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); upgradeFog(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); break; }
     case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); render(); if(mode==='map') fillMap(); } break;
     case 'fog': if(m.chunks&&typeof m.chunks==='object'){ for(const k in m.chunks){ const b=m.chunks[k]; if(b==null) fog.delete(k); else if(/^[0-9a-f]{64}$/.test(b)&&!fogDirty.has(k)) fog.set(k,fromHex(b)); } render(); } break;
     case 'fogclear': fog.clear(); fogDirty.clear(); render(); break;
@@ -497,6 +498,7 @@ function applyRole(){
   $('#eMap').style.display=dm?'':'none';
   $('#eHint').textContent=dm?'Pick a ready-made map or upload your own, then add tokens for your party.':'The DM is setting up the map. Add your character with + Token.';
   if(!dm&&(mode==='map'||mode==='fog')) closePanel();
+  if(dm) upgradeFog();
   const mine=[...tokens.values()].some(t=>t.owner&&t.owner===myPid); $('#bMine').style.display=mine?'':'none';
   render(); refreshPanels(); renderPeople();
 }
@@ -550,9 +552,16 @@ function playersList(){
   for(const pid of ids){
     const isdm=meta.dm.includes(pid), me=pid===myPid;
     const kids=[el('span',{class:'on'+(online.has(pid)?' live':'')}),el('span',{class:'nm',text:playerName(pid)+(me?' (you)':'')}),isdm?el('span',{class:'tag',text:'DM'}):null];
-    if(amDM()&&!(me&&meta.dm.length<=1)) kids.push(el('button',{text:isdm?'Remove DM':'Make DM',onclick:()=>{ sendLive({t:'setdm',pid,on:!isdm}); }}));
+    if(amDM()&&!meta.dmLocked&&!isdm){
+      let armed=false;
+      const btn=el('button',{text:'Make DM',onclick:()=>{
+        if(!armed){ armed=true; btn.textContent='Tap again — permanent'; btn.style.borderColor='#7a3030'; btn.style.color='#ffb3ad'; setTimeout(()=>{ armed=false; btn.textContent='Make DM'; btn.style.borderColor=''; btn.style.color=''; },3500); return; }
+        sendLive({t:'handdm',pid}); }});
+      kids.push(btn);
+    }
     box.append(el('div',{class:'prow'},kids));
   }
+  box.append(el('p',{class:'hint',text:meta.dmLocked?'The DM role was handed over and is now permanent.':amDM()?'You can hand the DM role to another player once. It’s permanent: you’ll become a player and it can’t be changed again.':'The table’s creator is DM unless they hand it to someone.'}));
   return box;
 }
 function showInvite(){
@@ -567,7 +576,7 @@ function showInvite(){
   pbody.append(
     el('div',{class:'sec'},[el('label',{text:'Table code'}),el('div',{style:'font:700 22px Cinzel,serif;color:var(--gold2);letter-spacing:.03em',text:roomCode})]),
     el('div',{class:'sec'},[el('label',{text:'Send this link to your friends'}),inp,copy,share,el('p',{class:'hint',text:'Anyone with the link can join. Players can only move their own tokens; you decide who’s DM below.'})]),
-    el('div',{class:'sec'},[el('label',{text:'Players'}),playersList()]),
+    el('div',{class:'sec'},[el('label',{text:'Players & DM'}),playersList()]),
     el('div',{class:'sec'},[el('label',{text:'Your name'}),name]),
     el('div',{class:'sec'},[el('label',{text:'Your color'}),swatchRow(saveMe)]),
     el('button',{class:'big',style:'width:100%',text:'Leave this table',onclick:()=>{ location.hash=''; location.reload(); }})
@@ -811,8 +820,11 @@ function presetThumb(key){
 }
 
 /* ---------------- fog of war ----------------
-   Stored as 16×16-square chunks of bits (1 = revealed). With fog on, every
-   square that isn't revealed is covered. */
+   Each square is split into FOGR×FOGR fine cells so the soft brush can reveal
+   round, smooth areas; the grid brush still works square by square. Stored as
+   chunks of 16×16 fine cells (256 bits, 1 = revealed). With fog on, everything
+   that isn't revealed is covered. */
+const FOGR=4;
 const hexOf=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
 function fromHex(h){ const a=new Uint8Array(32); for(let i=0;i<32;i++) a[i]=parseInt(h.substr(i*2,2),16); return a; }
 function fogGet(x,y){ const cx=Math.floor(x/FOGC), cy=Math.floor(y/FOGC), a=fog.get(cx+','+cy); if(!a) return 0; const i=(y-cy*FOGC)*FOGC+(x-cx*FOGC); return (a[i>>3]>>(i&7))&1; }
@@ -827,6 +839,8 @@ function fogSet(x,y,v){
   const i=(y-cy*FOGC)*FOGC+(x-cx*FOGC), cur=(a[i>>3]>>(i&7))&1; if(cur===(v?1:0)) return;
   if(v) a[i>>3]|=1<<(i&7); else a[i>>3]&=~(1<<(i&7)); fogDirty.add(k);
 }
+function fogSetSquare(x,y,v){ for(let j=0;j<FOGR;j++) for(let i=0;i<FOGR;i++) fogSet(x*FOGR+i,y*FOGR+j,v); }
+const fogSquareOpen=(x,y)=>fogGet(x*FOGR+(FOGR>>1),y*FOGR+(FOGR>>1)); // a square counts as revealed if its middle is
 let fogSendT=0;
 function queueFogSend(){
   if(fogSendT) return;
@@ -835,21 +849,43 @@ function queueFogSend(){
     for(const c of chunks) fogDirty.delete(c.k);
     if(chunks.length) send({t:'fog',chunks}); if(fogDirty.size) queueFogSend(); },150);
 }
+// Fog painted before the soft brush existed was stored one bit per square: upgrade it once (DM only).
+let fogUpgrading=false;
+function upgradeFog(){
+  if(fogUpgrading||!amDM()||num(game.fogRes,1)===FOGR) return;
+  fogUpgrading=true; undoOff++;
+  try{
+    const old=[...fog.entries()]; fog.clear(); fogDirty.clear();
+    if(old.length){ send({t:'fogclear'});
+      for(const [k,a] of old){ const [cx,cy]=k.split(',').map(Number);
+        for(let i=0;i<256;i++) if((a[i>>3]>>(i&7))&1) fogSetSquare(cx*FOGC+(i%FOGC),cy*FOGC+Math.floor(i/FOGC),1); }
+      queueFogSend(); }
+    saveGame({fogRes:FOGR});
+  } finally { undoOff--; fogUpgrading=false; }
+  render();
+}
 function toCells(cx,cy){ const b=toBoard(cx,cy); return {x:(b.x-game.offX)/game.cell,y:(b.y-game.offY)/game.cell}; }
 function brushAt(p,v){
-  if(fogBrush<=1){ fogSet(Math.floor(p.x),Math.floor(p.y),v); return; }
+  if(fogSoft){ // round brush in fine cells; radius in squares
+    const r=fogSoftR*FOGR, px=p.x*FOGR, py=p.y*FOGR;
+    for(let y=Math.floor(py-r);y<=Math.floor(py+r);y++) for(let x=Math.floor(px-r);x<=Math.floor(px+r);x++)
+      if((x+0.5-px)**2+(y+0.5-py)**2<=r*r) fogSet(x,y,v);
+    return;
+  }
+  if(fogBrush<=1){ fogSetSquare(Math.floor(p.x),Math.floor(p.y),v); return; }
   const r=fogBrush/2;
   for(let y=Math.floor(p.y-r);y<=Math.floor(p.y+r);y++) for(let x=Math.floor(p.x-r);x<=Math.floor(p.x+r);x++)
-    if((x+0.5-p.x)**2+(y+0.5-p.y)**2<=r*r) fogSet(x,y,v);
+    if((x+0.5-p.x)**2+(y+0.5-p.y)**2<=r*r) fogSetSquare(x,y,v);
 }
 function paintFog(a,b,v){
-  const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/0.35)+1;
+  const stepLen=fogSoft?Math.max(0.1,fogSoftR/3):0.35;
+  const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/stepLen)+1;
   for(let i=0;i<=n;i++) brushAt({x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n},v);
   render(); queueFogSend();
 }
 function boxCells(a,b){ return [Math.floor(Math.min(a.x,b.x)),Math.floor(Math.min(a.y,b.y)),Math.floor(Math.max(a.x,b.x)),Math.floor(Math.max(a.y,b.y))]; }
-function fogFill(x0,y0,x1,y1,v){ if((x1-x0+1)*(y1-y0+1)>90000) return toast('That area is too big — try a smaller box.'); fogBegin(); for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) fogSet(x,y,v); fogEnd(); render(); queueFogSend(); }
-function isInFog(t,p){ if(!game.fog||t.kind==='pc'||(myPid&&t.owner===myPid)) return false; const z=clamp(num(t.size,1),0.25,20); return !fogGet(Math.floor(p.x+z/2),Math.floor(p.y+z/2)); }
+function fogFill(x0,y0,x1,y1,v){ if((x1-x0+1)*(y1-y0+1)>40000) return toast('That area is too big — try a smaller box.'); fogBegin(); for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) fogSetSquare(x,y,v); fogEnd(); render(); queueFogSend(); }
+function isInFog(t,p){ if(!game.fog||t.kind==='pc'||(myPid&&t.owner===myPid)) return false; const z=clamp(num(t.size,1),0.25,20); return !fogGet(Math.floor((p.x+z/2)*FOGR),Math.floor((p.y+z/2)*FOGR)); }
 const fogCv=$('#fog'); let fogPat=null;
 function fogPattern(g){
   if(fogPat) return fogPat;
@@ -868,16 +904,25 @@ function drawFog(){
   if(fogCv.width!==W||fogCv.height!==H){ fogCv.width=W; fogCv.height=H; }
   fogCv.style.display='block'; fogCv.style.opacity=seeThrough()?'0.55':'1';
   const g=fogCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.clearRect(0,0,W,H);
-  const cs=game.cell*view.s, ox=view.tx+game.offX*view.s, oy=view.ty+game.offY*view.s;
-  const x0=Math.floor(-ox/cs)-1, y0=Math.floor(-oy/cs)-1, cols=Math.ceil(r.width/cs)+3, rows=Math.ceil(r.height/cs)+3;
-  if(cols*rows>700000){ g.fillStyle=fogPattern(g); g.fillRect(0,0,W,H); return; }
+  const fs=game.cell*view.s/FOGR, ox=view.tx+game.offX*view.s, oy=view.ty+game.offY*view.s; // fs = screen size of one fine cell
+  const x0=Math.floor(-ox/fs)-2, y0=Math.floor(-oy/fs)-2, cols=Math.ceil(r.width/fs)+5, rows=Math.ceil(r.height/fs)+5;
+  if(cols*rows>3000000){ g.fillStyle=fogPattern(g); g.fillRect(0,0,W,H); return; }
   if(!fogOff) fogOff=document.createElement('canvas');
   if(fogOff.width!==cols||fogOff.height!==rows){ fogOff.width=cols; fogOff.height=rows; }
-  const og=fogOff.getContext('2d'), im=og.createImageData(cols,rows), d=im.data;
-  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) if(!fogGet(x0+x,y0+y)) d[(y*cols+x)*4+3]=255;
+  const og=fogOff.getContext('2d'), im=og.createImageData(cols,rows), px=new Uint32Array(im.data.buffer);
+  px.fill(0xff000000); // fogged everywhere…
+  const c0x=Math.floor(x0/FOGC), c1x=Math.floor((x0+cols-1)/FOGC), c0y=Math.floor(y0/FOGC), c1y=Math.floor((y0+rows-1)/FOGC);
+  for(const [k,a] of fog){ // …except revealed fine cells in chunks on screen
+    const ci=k.indexOf(','), cx=+k.slice(0,ci), cy=+k.slice(ci+1);
+    if(cx<c0x||cx>c1x||cy<c0y||cy>c1y) continue;
+    for(let i=0;i<256;i++){ if(!((a[i>>3]>>(i&7))&1)) continue;
+      const x=cx*FOGC+(i&15)-x0, y=cy*FOGC+(i>>4)-y0; if(x>=0&&x<cols&&y>=0&&y<rows) px[y*cols+x]=0; }
+  }
   og.putImageData(im,0,0);
-  g.imageSmoothingEnabled=false;
-  g.drawImage(fogOff,(x0*cs+ox)*dpr,(y0*cs+oy)*dpr,cols*cs*dpr,rows*cs*dpr);
+  g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  try{ g.filter=`blur(${Math.max(0.5,fs*0.45*dpr).toFixed(1)}px)`; }catch(e){}
+  g.drawImage(fogOff,(x0*fs+ox)*dpr,(y0*fs+oy)*dpr,cols*fs*dpr,rows*fs*dpr);
+  try{ g.filter='none'; }catch(e){}
   g.globalCompositeOperation='source-in';
   const pat=fogPattern(g); try{ pat.setTransform(new DOMMatrix().translate(ox*dpr,oy*dpr).scale(Math.max(.5,view.s)*dpr)); }catch(e){}
   g.fillStyle=pat; g.fillRect(0,0,W,H); g.globalCompositeOperation='source-over';
@@ -1132,8 +1177,8 @@ function mapMoveDelta(d){ let dx=d.cur.x-d.o.x, dy=d.cur.y-d.o.y; if(snap){ dx=M
 // Move revealed fog inside the map's area along with it (by whole squares).
 function shiftFog(o,dx,dy){
   if(!fog.size||(!dx&&!dy)) return;
-  const x0=Math.floor(o.x), y0=Math.floor(o.y), x1=Math.ceil(o.x+o.w)-1, y1=Math.ceil(o.y+o.h)-1;
-  if((x1-x0+1)*(y1-y0+1)>90000) return;
+  const x0=Math.floor(o.x*FOGR), y0=Math.floor(o.y*FOGR), x1=Math.ceil((o.x+o.w)*FOGR)-1, y1=Math.ceil((o.y+o.h)*FOGR)-1; dx*=FOGR; dy*=FOGR;
+  if((x1-x0+1)*(y1-y0+1)>1500000) return;
   fogBegin();
   const vals=[]; for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){ vals.push(fogGet(x,y)); fogSet(x,y,0); }
   let i=0; for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) fogSet(x+dx,y+dy,vals[i++]);
@@ -1591,21 +1636,32 @@ function fillFog(){
   if(!game.fog){
     pbody.append(
       el('p',{class:'hint',style:'margin:0 0 12px',text:'Cover the whole table in fog, then paint away the fog wherever the party can see. Players see solid fog; monsters, NPCs and objects hidden in it are invisible to them.'}),
-      el('button',{class:'big gold',style:'width:100%',text:'☁ Cover the table in fog',onclick:()=>{ grouped(()=>{ fogClearAll(); saveGame({fog:true}); }); dmView=true; ls.set('dm',true); fogTool='reveal'; fillFog(); }}));
+      el('button',{class:'big gold',style:'width:100%',text:'☁ Cover the table in fog',onclick:()=>{ grouped(()=>{ fogClearAll(); saveGame({fog:true,fogRes:FOGR}); }); dmView=true; ls.set('dm',true); fogTool='reveal'; fillFog(); }}));
     return;
   }
   const tools=el('div',{class:'chips'});
   for(const [k,l] of [['reveal','🖌 Reveal'],['hide','🖌 Cover'],['boxreveal','▭ Reveal area'],['boxhide','▭ Cover area'],['pan','✋ Move map']])
     tools.append(el('button',{class:'chip'+(fogTool===k?' on':''),text:l,onclick:()=>{ fogTool=k; render(); fillFog(); }}));
+  const styleSw=el('div',{class:'chips'});
+  for(const [soft,l] of [[false,'▦ Grid squares'],[true,'● Soft brush']])
+    styleSw.append(el('button',{class:'chip'+(fogSoft===soft?' on':''),text:l,onclick:()=>{ fogSoft=soft; ls.set('fogsoft',soft); fillFog(); }}));
   const sizes=el('div',{class:'chips'});
-  for(const [n,l] of [[1,'1 square'],[2,'Small'],[4,'Medium'],[8,'Large']])
-    sizes.append(el('button',{class:'chip'+(fogBrush===n?' on':''),text:l,onclick:()=>{ fogBrush=n; fillFog(); }}));
+  if(!fogSoft){
+    for(const [n,l] of [[1,'1 square'],[2,'Small'],[4,'Medium'],[8,'Large']])
+      sizes.append(el('button',{class:'chip'+(fogBrush===n?' on':''),text:l,onclick:()=>{ fogBrush=n; fillFog(); }}));
+  } else {
+    const fmt=v=>`${(v*2).toFixed(v*2%1?1:0)} squares across (${Math.round(v*2*5)} ft)`;
+    const lab=el('span',{class:'hint',style:'margin:6px 0 0',text:fmt(fogSoftR)});
+    const sl=el('input',{type:'range',min:'0.25',max:'10',step:'0.25'}); sl.value=fogSoftR;
+    sl.addEventListener('input',()=>{ fogSoftR=clamp(num(sl.value,1.5),0.25,10); lab.textContent=fmt(fogSoftR); ls.set('fogsoftr',fogSoftR); });
+    sizes.style.display='block'; sizes.append(sl,lab);
+  }
   const dm=el('input',{type:'checkbox'}); dm.checked=seeThrough(); dm.addEventListener('change',()=>{ dmView=dm.checked; ls.set('dm',dmView); render(); });
   let armed=false;
   const cover=el('button',{class:'big',text:'☁ Cover everything again',onclick:()=>{ if(!armed){ armed=true; cover.textContent='Tap again to cover all'; setTimeout(()=>{armed=false;cover.textContent='☁ Cover everything again';},2500); return; } fogClearAll(); }});
   pbody.append(
     el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:(fogTool==='pan'?'Drag to move around the map.':fogTool.startsWith('box')?'Drag a box over the area.':'Drag on the map to paint.')+' Two fingers (or the mouse wheel) always zoom and move.'})]),
-    (fogTool==='reveal'||fogTool==='hide')?el('div',{class:'sec'},[el('label',{text:'Brush size'}),sizes]):null,
+    (fogTool==='reveal'||fogTool==='hide')?el('div',{class:'sec'},[el('label',{text:'Brush'}),styleSw,el('div',{style:'margin-top:10px'},[sizes])]):null,
     el('div',{class:'sec'},[el('label',{class:'tog'},[el('span',{text:'See through the fog (DM view — just you)'}),dm]),
       el('p',{class:'hint',text:'With DM view on, fog is see-through for you and hidden tokens show faded. Turn it off to check what your players see.'})]),
     el('div',{class:'row'},[cover,el('button',{class:'big',text:'Turn fog off',onclick:()=>{ saveGame({fog:false}); fillFog(); }})])

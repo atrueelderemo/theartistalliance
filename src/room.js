@@ -4,7 +4,8 @@
 //
 // Who can do what:
 //  - Each browser has a secret player key; the server turns it into a player id (pid).
-//  - The first player at a table becomes its DM. A DM can make others DM too.
+//  - The first player at a table becomes its DM. The DM can hand the role to
+//    another player once; after that it's permanent and can't change again.
 //  - The DM controls maps, fog, turn order and every token.
 //  - Players control only tokens they own (and new tokens they add are theirs).
 //  - Everyone can roll dice and ping.
@@ -32,7 +33,7 @@ async function pidOf(key) {
 
 async function getMeta(store) {
   const m = (await store.get("meta")) || {};
-  return { dm: Array.isArray(m.dm) ? m.dm.filter(okPid) : [], players: isObj(m.players) ? m.players : {} };
+  return { dm: Array.isArray(m.dm) ? m.dm.filter(okPid) : [], players: isObj(m.players) ? m.players : {}, dmLocked: !!m.dmLocked };
 }
 const isDM = (meta, me) => !!me.pid && meta.dm.includes(me.pid);
 const send = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch (e) { /* closed */ } };
@@ -116,15 +117,13 @@ export async function handleMessage(store, sockets, ws, raw) {
       sendPeers(sockets);
       return "info";
     }
-    case "setdm": {
+    case "handdm": {
       const meta = await getMeta(store);
-      if (!isDM(meta, me)) return deny(ws, "Only the DM can change who's DM.");
-      if (!okPid(m.pid) || !meta.players[m.pid]) return;
-      if (m.on) { if (!meta.dm.includes(m.pid)) meta.dm.push(m.pid); }
-      else {
-        if (meta.dm.length <= 1 && meta.dm.includes(m.pid)) return deny(ws, "The table needs at least one DM. Make someone else DM first.");
-        meta.dm = meta.dm.filter((p) => p !== m.pid);
-      }
+      if (!isDM(meta, me)) return deny(ws, "Only the DM can hand over the DM role.");
+      if (meta.dmLocked) return deny(ws, "The DM for this table is set for good and can't be changed.");
+      if (!okPid(m.pid) || !meta.players[m.pid] || m.pid === me.pid) return;
+      meta.dm = [m.pid];
+      meta.dmLocked = true;
       await store.put("meta", meta);
       broadcast(sockets, { t: "meta", meta });
       return;
