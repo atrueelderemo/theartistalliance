@@ -16,7 +16,9 @@ const MAX_FOG_CHUNKS = 3000;
 const MAX_PLAYERS = 100;
 const FOG_KEY = /^-?\d{1,5},-?\d{1,5}$/;
 const FOG_BITS = /^[0-9a-f]{64}$/;
-const ENV_TYPES = new Set(["fire", "ice", "snow", "smoke", "poison"]);
+const ENV_TYPES = new Set(["fire", "ice", "snow", "smoke", "poison", "lightning"]);
+const CAST_SHAPES = new Set(["ray", "line", "cone", "burst", "self"]);
+const CAST_DMG = new Set(["fire", "cold", "lightning", "thunder", "poison", "acid", "radiant", "necrotic", "force", "psychic"]);
 const MAX_ENV_CHUNKS = 4000;
 const MAX_ROLLS = 40;
 const MAX_MSG = 32 * 1024;
@@ -211,7 +213,8 @@ export async function handleMessage(store, sockets, ws, raw) {
       const meta = await getMeta(store);
       const patch = { ...m.patch };
       if (!isDM(meta, me)) {
-        if (cur && !owns(cur, me.pid)) {
+        const onlyFx = cur && Object.keys(patch).length === 1 && Array.isArray(patch.fx) && patch.fx.length <= 8;
+        if (cur && !owns(cur, me.pid) && !onlyFx) { // anyone may put a spell effect on any token (Bless an ally)
           send(ws, { t: "tok", id: m.id, data: cur });
           return deny(ws, "That isn't your token — only its owner or the DM can change it.");
         }
@@ -367,6 +370,15 @@ export async function handleMessage(store, sockets, ws, raw) {
     }
     case "dragend": {
       broadcast(sockets, { t: "dragend", from: me.id }, ws);
+      return;
+    }
+    case "cast": {
+      // A spell someone cast: everyone else plays the same animation. Nothing is stored.
+      const pt = (p) => isObj(p) && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5;
+      if (!CAST_SHAPES.has(m.s) || !CAST_DMG.has(m.d) || !pt(m.o) || !pt(m.a)) return;
+      const z = Number(m.z), ts = Number(m.ts);
+      broadcast(sockets, { t: "cast", s: m.s, d: m.d, z: Number.isFinite(z) ? Math.max(0, Math.min(300, z)) : 0, ts: Number.isFinite(ts) ? Math.max(0.25, Math.min(10, ts)) : 1,
+        o: { x: m.o.x, y: m.o.y }, a: { x: m.a.x, y: m.a.y }, n: clean(m.n, 40) || "a spell", by: clean(m.by, 30) || me.name, color: me.color }, ws);
       return;
     }
     case "ping": {
