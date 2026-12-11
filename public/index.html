@@ -583,6 +583,7 @@ function showLobby(){
     const recent=(ls.get('recent',[])||[]).filter(r=>r&&/^[a-z0-9-]{3,40}$/.test(r.code));
     if(recent.length){ const list=el('div',{class:'chips'}); for(const r of recent) list.append(el('button',{class:'chip',text:r.code,onclick:()=>{ if(!needName())return; roomCode=r.code; ignoreHash=true; location.hash=r.code; start(); }})); box.append(el('div',{class:'sec',style:'margin-top:16px'},[el('label',{text:'Your recent tables'}),list])); }
   }
+  box.append(el('p',{class:'hint',style:'text-align:center;margin:18px 0 0'},[document.createTextNode('By playing you agree to the '),el('a',{href:'/terms.html',target:'_blank',rel:'noopener',style:'color:var(--gold2)',text:'Terms'}),document.createTextNode(' and '),el('a',{href:'/privacy.html',target:'_blank',rel:'noopener',style:'color:var(--gold2)',text:'Privacy Policy'}),document.createTextNode('.')]));
   $('#lobby').style.display='flex';
   if(!myName) setTimeout(()=>name.focus(),50);
 }
@@ -672,6 +673,7 @@ function showInvite(){
     backupBox(),
     el('div',{class:'sec'},[el('label',{text:'Your name'}),name]),
     el('div',{class:'sec'},[el('label',{text:'Your color'}),swatchRow(saveMe)]),
+    el('p',{class:'hint',style:'text-align:center'},[el('a',{href:'/privacy.html',target:'_blank',rel:'noopener',style:'color:var(--gold2)',text:'Privacy Policy'}),document.createTextNode(' · '),el('a',{href:'/terms.html',target:'_blank',rel:'noopener',style:'color:var(--gold2)',text:'Terms of Service'})]),
     el('button',{class:'big',style:'width:100%',text:'Leave this table',onclick:()=>{ location.hash=''; location.reload(); }})
   );
 }

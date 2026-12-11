@@ -1,0 +1,16 @@
+:root{--bg:#110f12;--panel:#1c191e;--line:#3a343f;--text:#efe8dc;--mute:#a39b90;--gold:#e3ae55;--gold2:#f5cf86}
+*{box-sizing:border-box}
+html,body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#241d18 0%,var(--bg) 60%) fixed,var(--bg);color:var(--text);font:16px/1.65 Inter,system-ui,-apple-system,sans-serif}
+main{max-width:760px;margin:0 auto;padding:48px 22px 80px}
+a{color:var(--gold2)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:34px}
+.brand{font:700 18px Cinzel,Georgia,serif;letter-spacing:.06em;color:var(--gold2);text-decoration:none}
+.back{font-weight:600;font-size:14px;text-decoration:none;border:1px solid var(--line);padding:8px 14px;border-radius:10px;background:rgba(28,25,30,.9);color:var(--text)}
+h1{font:700 40px/1.1 Cinzel,Georgia,serif;color:var(--gold2);margin:0 0 8px}
+.updated{color:var(--mute);margin:0 0 30px;font-size:14px}
+h2{font:700 21px Cinzel,Georgia,serif;color:var(--gold2);margin:36px 0 10px;letter-spacing:.02em}
+p,li{color:#ddd5c9}
+ul{padding-left:22px}
+li{margin:6px 0}
+.box{border:1px solid var(--line);background:rgba(28,25,30,.85);border-radius:14px;padding:16px 18px;margin:18px 0}
+.foot{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;gap:16px;flex-wrap:wrap}
