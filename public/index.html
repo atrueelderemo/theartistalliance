@@ -294,10 +294,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   <button class="btn primary" id="bAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t">Token</span></button>
   <button class="btn" id="bMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span class="t">Map</span></button>
   <button class="btn" id="bFog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h11a4 4 0 0 0 .5-7.97A6 6 0 0 0 7.1 8.6 3.5 3.5 0 0 0 7 15z"/><path d="M4 19h10M17 19h3"/></svg><span class="t">Fog</span></button>
-  <button class="btn" id="bBank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="t">Bank</span></button>
+  <button class="btn" id="bBank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="t">Library</span></button>
   <button class="btn" id="bDice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M12 2v20M3 7l9 5 9-5"/></svg><span class="t">Dice</span></button>
   <button class="btn" id="bTurns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="t">Turns</span></button>
   <button class="btn" id="bInvite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span class="t">Invite</span></button>
+  <button class="btn" id="bAcct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="t">Sign in</span></button>
   <button class="btn" id="bFit" title="Fit map to screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
 
@@ -347,7 +348,9 @@ let localDrag=null, mapDrag=null;
 const fog=new Map(), fogDirty=new Set(); const FOGC=16;
 let myPid=null, meta={dm:[],players:{}};
 let bank=[], dmCode=null;
-let myKey=ls.get('key',null);
+let session=ls.get('session',null), account=null, library=[];
+if(!/^[0-9a-f]{64}$/.test(session||'')) session=null;
+let myKey=ls.get('key',null); // replaced by your account's key when you sign in
 if(!/^[0-9a-f]{32,64}$/.test(myKey||'')){ const a=new Uint8Array(20); crypto.getRandomValues(a); myKey=Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); ls.set('key',myKey); }
 const amDM=()=>!!myPid&&Array.isArray(meta.dm)&&meta.dm.includes(myPid);
 const ownersOf=t=>t?[...new Set([t.owner,...(Array.isArray(t.owners)?t.owners:[])].filter(Boolean))]:[];
@@ -375,7 +378,8 @@ function newCode(){ const p=a=>a[Math.floor(Math.random()*a.length)]; return `${
 function remember(code){ const r=(ls.get('recent',[])||[]).filter(x=>x&&x.code!==code); r.unshift({code,at:Date.now()}); ls.set('recent',r.slice(0,6)); }
 
 function init(){
-  fit(); render();
+  fit(); render(); loadAccount();
+  const pr=ls.get('pendingRecovery',null); if(pr){ ls.set('pendingRecovery',null); pendingRecovery=pr; setTimeout(showAccount,1500); }
   roomCode=roomFromHash();
   if(!roomCode||!myName) showLobby(); else start();
 }
@@ -442,7 +446,7 @@ function onMsg(m){
     case 'ping': if(Number.isFinite(m.x)&&Number.isFinite(m.y)) showPing(m.x,m.y,okColor(m.color)?m.color:'#e3ae55'); break;
     case 'reload': toast('The DM restored a backup — reloading…'); setTimeout(()=>location.reload(),900); break;
     case 'dmcode': if(typeof m.code==='string'){ dmCode=m.code; if(mode==='invite'){ const y=pbody.scrollTop; showInvite(); pbody.scrollTop=y; } } break;
-    case 'bank': if(Array.isArray(m.items)){ bank=m.items; if(mode==='bank') fillBank(); if(mode==='token') fillToken(); } break;
+    case 'bank': if(Array.isArray(m.items)){ bank=m.items; refreshLibViews(); } break;
     case 'meta': if(m.meta&&typeof m.meta==='object'){ const was=amDM(); meta=m.meta; applyRole(); if(mode==='invite'){ const y=pbody.scrollTop; showInvite(); pbody.scrollTop=y; } if(was!==amDM()) toast(amDM()?'You’re now a DM for this table.':'You’re now a player at this table.'); } break;
     case 'peers': peers=Array.isArray(m.peers)?m.peers:[];
       for(const [from,id] of dragFrom) if(!peers.some(p=>p.id===from)){ dragFrom.delete(from); remoteDrag.delete(id); }
@@ -459,7 +463,7 @@ function applyLocal(p){
   else if(p.t==='fog'){ for(const c of p.chunks||[]) fog.set(c.k,fromHex(c.b)); }
   else if(p.t==='fogclear'){ fog.clear(); }
 }
-function refreshPanels(){ if(mode==='bank') fillBank(); else if(mode==='fog') fillFog(); else if(mode==='map') fillMap(); else if(mode==='turns') fillTurns(); else if(mode==='dice') renderLog(); else if(mode==='token') fillToken(); }
+function refreshPanels(){ if(mode==='lib') fillLibrary(); else if(mode==='account') fillAccount(); else if(mode==='fog') fillFog(); else if(mode==='map') fillMap(); else if(mode==='turns') fillTurns(); else if(mode==='dice') renderLog(); else if(mode==='token') fillToken(); }
 
 function sanitizeGame(){
   game.cell=clamp(num(game.cell,70),10,400); game.offX=num(game.offX); game.offY=num(game.offY);
@@ -571,7 +575,11 @@ function showLobby(){
   const err=el('p',{class:'hint',style:'color:#ffb3ad;display:none'});
   const needName=()=>{ const v=name.value.trim().slice(0,24); if(!v){ err.textContent='Enter a name first.'; err.style.display='block'; name.focus(); return false; } myName=v; ls.set('name',v); return true; };
   const hashCode=roomFromHash();
-  box.append(el('h1',{text:'⚔ Battle Map'}),el('p',{class:'sub',text:'A shared tabletop for you and your party.'}),
+  const acctLine=account?el('p',{class:'hint',style:'text-align:center;margin:-12px 0 16px',text:'Signed in as '+account.username}):
+    el('p',{class:'hint',style:'text-align:center;margin:-12px 0 16px'},[document.createTextNode('Have an account? '),el('a',{href:'#',style:'color:var(--gold2)',text:'Sign in',onclick:e=>{ e.preventDefault();
+      const f=authForms(j=>{ box.textContent=''; if(j.recoveryCode) box.append(el('h1',{text:'⚔ Welcome'}),recoveryCard(j.recoveryCode,showLobby)); else showLobby(); });
+      box.textContent=''; box.append(el('h1',{text:'⚔ Sign in'}),f,el('button',{class:'big',style:'width:100%;margin-top:10px',text:'Back',onclick:showLobby})); }})]);
+  box.append(el('h1',{text:'⚔ Battle Map'}),el('p',{class:'sub',text:'A shared tabletop for you and your party.'}),acctLine,
     el('div',{class:'sec'},[el('label',{text:'Your name'}),name]),
     el('div',{class:'sec'},[el('label',{text:'Your color'}),swatchRow()]), err);
   if(hashCode){
@@ -1328,9 +1336,9 @@ window.addEventListener('resize',()=>{ if(!fitted) fit(); });
 /* ---------------- panels ---------------- */
 function openPanel(m,title){
   mode=m; render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
-  for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bBank','bank'],['#bDice','dice'],['#bTurns','turns'],['#bInvite','invite']]) $(b).classList.toggle('on',k===m);
+  for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bInvite','invite'],['#bAcct','account']]) $(b).classList.toggle('on',k===m);
 }
-function closePanel(){ mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bBank','#bDice','#bTurns','#bInvite']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
+function closePanel(){ mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bBank','#bDice','#bTurns','#bInvite','#bAcct']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
 $('#pclose').onclick=closePanel;
 function select(id){
   selected=id&&tokens.has(id)?id:null; render();
@@ -1343,7 +1351,8 @@ $('#bMap').onclick=()=>mode==='map'?closePanel():showMap();
 $('#bDice').onclick=()=>mode==='dice'?closePanel():showDice();
 $('#bTurns').onclick=()=>mode==='turns'?closePanel():showTurns();
 $('#bFog').onclick=()=>mode==='fog'?closePanel():showFog();
-$('#bBank').onclick=()=>mode==='bank'?closePanel():showBank();
+$('#bBank').onclick=()=>mode==='lib'?closePanel():showLibrary();
+$('#bAcct').onclick=()=>mode==='account'?closePanel():showAccount();
 $('#bInvite').onclick=()=>mode==='invite'?closePanel():(roomCode?showInvite():showLobby());
 function centerCell(sz=1){ const r=vp.getBoundingClientRect(); const b=toBoard(r.left+r.width/2,r.top+r.height/2); return {x:Math.round((b.x-game.offX)/game.cell-sz/2), y:Math.round((b.y-game.offY)/game.cell-sz/2)}; }
 function addBlankToken(){
@@ -1381,7 +1390,7 @@ function showToken(){
   const ro=!canEdit(t);
   const ownerBox=el('div',{class:'ownerbox'});
   const swapBox=el('div');
-  const saveBtn=el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:'★ Save this look to my bank',onclick:()=>{ const t=tokens.get(id); if(t) saveToBank(t); }});
+  const saveBtn=el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:account?'★ Save to my library':'★ Save to this table’s bank',onclick:()=>{ const t=tokens.get(id); if(t) saveToLibrary(t); }});
   const snapC=el('input',{type:'checkbox'}); snapC.checked=snap; snapC.addEventListener('change',()=>{snap=snapC.checked;ls.set('snap',snap);});
   const name=el('input',{class:'in',maxlength:'40',placeholder:'Name'});
   let nameT; name.addEventListener('input',()=>{clearTimeout(nameT);const v=name.value.slice(0,40);const t=tokens.get(selected);if(t){t.name=v;render();}nameT=setTimeout(()=>saveToken(id,{name:v}),350);});
@@ -1518,7 +1527,7 @@ function fillFxList(u,t){
   const list=cleanFx(t.fx); u.fxList.textContent='';
   if(!list.length){ u.fxList.append(el('p',{class:'hint',style:'margin:0 0 8px',text:'No effects yet. Add one below — it stays on this token and moves with it.'})); return; }
   list.forEach((f,i)=>{
-    const sub=FX_KINDS[f.k].label+(f.k==='aura'||f.k==='light'?` · ${clamp(num(f.r,10),0,120)} ft`:'')+(f.k==='orbs'?` · ${clamp(Math.round(num(f.n,3)),1,8)}`:'');
+    const sub=FX_KINDS[f.k].label+(f.k==='aura'||f.k==='light'?` · ${clamp(num(f.r,10),0,120)} ft`:'')+(f.k==='orbs'?` · ${clamp(Math.round(num(f.n,3)),1,8)}`:'')+(num(f.left,0)>0?` · ${num(f.left)} round${num(f.left)===1?'':'s'} left`:'')+(f.conc?' · Concentration':'');
     u.fxList.append(el('div',{class:'fxrow'},[el('span',{text:FX_KINDS[f.k].icon}),el('span',{class:'cd',style:`width:14px;height:14px;border-radius:50%;flex:none;background:${f.c}`}),
       el('div',{class:'nm'},[document.createTextNode(String(f.name||FX_KINDS[f.k].label).slice(0,30)),el('small',{text:sub})]),
       el('button',{text:'✕','aria-label':'Remove effect',...(canEdit(t)?{}:{disabled:'disabled'}),onclick:()=>{ const cur=cleanFx(tokens.get(u.id).fx); cur.splice(i,1); saveToken(u.id,{fx:cur}); fillToken(); }})]));
@@ -1551,57 +1560,311 @@ function buildFxAdd(u){
   if(!canEdit(tokens.get(u.id))) box.querySelectorAll('button,input').forEach(n=>n.disabled=true);
 }
 
-/* ---- token bank: your saved looks ---- */
+/* ---- your library (account) + this table's bank ----
+   Looks (characters and tokens) can come from your account library, which follows you to
+   every table, or from the older per-table bank. Spells live only in the library. */
 const LOOK=['name','img','shape','color','size','fx','kind'];              // what Swap changes
 const SAVED=[...LOOK,'hp','maxHp','ac','notes'];                          // what Save keeps
-function bankPic(item){
-  const img=okId(item.img)?item.img:null, sh=item.shape==='figure'&&img?'figure':item.shape==='square'?'square':'';
-  const d=el('div',{class:'bpic'+(sh?' '+sh:'')}); d.style.setProperty('--c',okColor(item.color)?item.color:'#7f8c8d');
-  if(img) d.style.backgroundImage=`url("${imgUrl(img)}")`; else d.textContent=initials(item.name);
-  const fxl=cleanFx(item.fx); if(fxl.length){ const g=el('div',{class:'glow'}); g.style.setProperty('--g',hexA(fxl[0].c,.85)); d.append(g); }
-  return d;
+const libImgUrl=id=>'/api/lib/img/'+id;
+function lookImgUrl(look){ const d=look.data; if(look.src==='lib') return /^[A-Za-z0-9]{16,64}$/.test(d.libImg||'')?libImgUrl(d.libImg):null; return okId(d.img)?imgUrl(d.img):null; }
+function lookPic(look){
+  const d=look.data, url=lookImgUrl(look), sh=d.shape==='figure'&&url?'figure':d.shape==='square'?'square':'';
+  const e=el('div',{class:'bpic'+(sh?' '+sh:'')}); e.style.setProperty('--c',okColor(d.color)?d.color:'#7f8c8d');
+  if(url) e.style.backgroundImage=`url("${url}")`; else e.textContent=initials(d.name);
+  const fxl=cleanFx(d.fx); if(fxl.length){ const g=el('div',{class:'glow'}); g.style.setProperty('--g',hexA(fxl[0].c,.85)); e.append(g); }
+  return e;
 }
-function bankSummary(item){
-  const fxl=cleanFx(item.fx), parts=[];
-  parts.push({pc:'Player',npc:'NPC',monster:'Monster',object:'Object'}[item.kind]||'Token');
-  const z=num(item.size,1); if(z!==1) parts.push(z+' squares');
+function lookSummary(d){
+  const fxl=cleanFx(d.fx), parts=[];
+  parts.push({pc:'Player',npc:'NPC',monster:'Monster',object:'Object'}[d.kind]||'Token');
+  const z=num(d.size,1); if(z!==1) parts.push(z+' squares');
   if(fxl.length) parts.push(fxl.map(f=>FX_KINDS[f.k].icon+' '+(f.name||FX_KINDS[f.k].label)).join(', '));
   return parts.join(' · ');
 }
-function saveBank(items){ bank=items.slice(0,40); send({t:'bank',items:bank}); if(mode==='bank') fillBank(); if(mode==='token') fillToken(); }
+const libLooks=()=>account?library.filter(i=>i.kind==='character'||i.kind==='token').map(i=>({src:'lib',id:i.id,kind:i.kind,data:i.data})):[];
+const bankLooks=()=>bank.map(b=>({src:'bank',id:b.id,data:b}));
+const allLooks=()=>[...libLooks(),...bankLooks()];
+const spells=()=>account?library.filter(i=>i.kind==='spell'):[];
+
+// Pictures: tables and the library keep their own copies, so backups and libraries stay complete.
+async function tableImgFor(look){
+  const d=look.data;
+  if(look.src==='bank') return okId(d.img)?d.img:null;
+  if(!/^[A-Za-z0-9]{16,64}$/.test(d.libImg||'')) return null;
+  const cacheKey='imgmap:'+roomCode, cache=ls.get(cacheKey,{})||{};
+  if(okId(cache[d.libImg])) return cache[d.libImg];
+  try{
+    const blob=await (await fetch(libImgUrl(d.libImg))).blob();
+    const r=await fetch('/api/r/'+roomCode+'/img',{method:'POST',headers:{'Content-Type':blob.type||'image/png'},body:blob});
+    const j=await r.json(); if(!r.ok||!okId(j.id)) return null;
+    cache[d.libImg]=j.id; ls.set(cacheKey,cache); return j.id;
+  }catch(e){ return null; }
+}
+async function libImgFor(t){
+  if(!okId(t.img)) return null;
+  try{
+    const blob=await (await fetch(imgUrl(t.img))).blob();
+    const r=await api('/api/lib/img',{raw:blob}); return r.id||null;
+  }catch(e){ return null; }
+}
+
+// ---- bank (per table, kept for older saves) ----
+function saveBank(items){ bank=items.slice(0,40); send({t:'bank',items:bank}); refreshLibViews(); }
 function saveToBank(t){
-  if(bank.length>=40) return toast('Your bank is full (40). Remove a saved token first.');
+  if(bank.length>=40) return toast('This table’s bank is full (40). Remove a saved token first.');
   const item={id:'b'+rid()}; for(const k of SAVED) item[k]=k==='fx'?cleanFx(t.fx):(t[k]===undefined?null:t[k]);
-  saveBank([...bank,item]); toast(`Saved “${String(t.name||'Token').slice(0,30)}” to your bank.`);
+  saveBank([...bank,item]); toast(`Saved “${String(t.name||'Token').slice(0,30)}” to this table’s bank.`);
 }
-function addFromBank(item){
-  const {x,y}=centerCell(num(item.size,1)); const d={x,y,init:'',conds:[]};
-  for(const k of SAVED) d[k]=k==='fx'?cleanFx(item.fx):(item[k]===undefined?null:item[k]);
-  const id=createToken(d); closePanel(); select(id); toast(`Added ${String(item.name||'token').slice(0,30)} to the map.`);
+
+// ---- library actions ----
+async function saveToLibrary(t){
+  if(!account) return saveToBank(t);
+  toast('Saving to your library…');
+  const data={}; for(const k of SAVED) if(k!=='img') data[k]=k==='fx'?cleanFx(t.fx):(t[k]===undefined?null:t[k]);
+  data.libImg=await libImgFor(t);
+  try{ await libPut(t.kind==='pc'?'character':'token','l'+rid(),data); toast(`Saved “${String(t.name||'Token').slice(0,30)}” to your library.`); }
+  catch(e){ toast(e.message); }
 }
-function swapLook(id,item){
+async function addLook(look){
+  const d=look.data, {x,y}=centerCell(num(d.size,1)), t={x,y,init:'',conds:[]};
+  for(const k of SAVED) t[k]=k==='fx'?cleanFx(d.fx):(d[k]===undefined?null:d[k]);
+  t.img=await tableImgFor(look);
+  const id=createToken(t); closePanel(); select(id); toast(`Added ${String(d.name||'token').slice(0,30)} to the map.`);
+}
+async function swapLook(id,look){
   const t=tokens.get(id); if(!t||!canEdit(t)) return;
-  const patch={}; for(const k of LOOK) patch[k]=k==='fx'?cleanFx(item.fx):(item[k]===undefined?null:item[k]);
-  grouped(()=>saveToken(id,patch)); fillToken(); toast(`Swapped to ${String(item.name||'saved look').slice(0,30)}. Undo switches back.`);
+  const d=look.data, patch={}; for(const k of LOOK) patch[k]=k==='fx'?cleanFx(d.fx):(d[k]===undefined?null:d[k]);
+  patch.img=await tableImgFor(look);
+  grouped(()=>saveToken(id,patch)); fillToken(); toast(`Swapped to ${String(d.name||'saved look').slice(0,30)}. Undo switches back.`);
 }
+async function moveBankToLibrary(item,i){
+  const data={}; for(const k of SAVED) if(k!=='img') data[k]=k==='fx'?cleanFx(item.fx):(item[k]===undefined?null:item[k]);
+  data.libImg=await libImgFor(item);
+  try{ await libPut(item.kind==='pc'?'character':'token','l'+rid(),data); const b=bank.slice(); b.splice(i,1); saveBank(b); toast('Moved to your library.'); }
+  catch(e){ toast(e.message); }
+}
+
+// ---- spells ----
+const SPELL_DUR=[[0,'Until removed'],[1,'1 round'],[10,'1 minute'],[100,'10 minutes'],[600,'1 hour']];
+const LEVELS=['Cantrip','1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
+const STARTER_SPELLS=[
+  {name:'Bless',level:1,fx:{k:'glow',c:'#ffd36a'},rounds:10,conc:true},
+  {name:'Faerie Fire',level:1,fx:{k:'glow',c:'#a970ff'},rounds:10,conc:true},
+  {name:'Shield of Faith',level:1,fx:{k:'glow',c:'#4f8bff'},rounds:100,conc:true},
+  {name:'Haste',level:3,fx:{k:'orbs',c:'#3ec6ff',n:3},rounds:10,conc:true},
+  {name:'Spirit Guardians',level:3,fx:{k:'aura',c:'#ffd36a',r:15},rounds:100,conc:true},
+  {name:'Light',level:0,fx:{k:'light',c:'#ffffff',r:20},rounds:600,conc:false},
+];
+function spellFx(sp){ const f=sp.fx||{}; const out={k:FX_KINDS[f.k]?f.k:'glow',c:okColor(f.c)?f.c:'#ffd36a',name:String(sp.name||'Spell').slice(0,30),spell:1};
+  if(out.k==='aura'||out.k==='light') out.r=clamp(num(f.r,10),0,120); if(out.k==='orbs') out.n=clamp(Math.round(num(f.n,3)),1,8);
+  const r=Math.round(num(sp.rounds,0)); if(r>0) out.left=r; if(sp.conc) out.conc=1; return out; }
+function spellSummary(sp){ const f=spellFx(sp); const dur=(SPELL_DUR.find(d=>d[0]===num(sp.rounds,0))||[0,`${num(sp.rounds,0)} rounds`])[1];
+  return `${LEVELS[clamp(Math.round(num(sp.level,0)),0,9)]}${num(sp.level,0)?' level':''} · ${FX_KINDS[f.k].icon} ${FX_KINDS[f.k].label}${f.r?` ${f.r} ft`:''} · ${dur}${sp.conc?' · Concentration':''}`; }
+function castSpell(id,sp){
+  const t=tokens.get(id); if(!t||!canEdit(t)) return;
+  const cur=cleanFx(t.fx).filter(f=>!(f.spell&&f.name===String(sp.name||'').slice(0,30))); // recasting refreshes it
+  if(cur.length>=6) return toast('A token can have up to 6 effects. Remove one first.');
+  saveToken(id,{fx:[...cur,spellFx(sp)]}); fillToken(); toast(`${String(sp.name).slice(0,30)} on ${String(t.name||'token').slice(0,30)}.`);
+}
+// When the DM starts a new round, timed spells count down and end at zero.
+function tickSpells(){
+  const ended=[];
+  for(const [id,t] of tokens){
+    const fx=cleanFx(t.fx); if(!fx.some(f=>num(f.left,0)>0)) continue;
+    const next=[]; for(const f of fx){ if(num(f.left,0)>0){ const left=num(f.left)-1; if(left<=0){ ended.push(`${f.name||FX_KINDS[f.k].label} on ${t.name||'a token'}`); continue; } next.push({...f,left}); } else next.push(f); }
+    saveToken(id,{fx:next});
+  }
+  if(ended.length) toast('Ended: '+ended.slice(0,4).join(', ')+(ended.length>4?'…':''));
+}
+
+// ---- account API ----
+async function api(path,{method,body,raw}={}){
+  const h={}; if(session) h.Authorization='Bearer '+session;
+  let b; if(raw){ h['Content-Type']=raw.type||'image/png'; b=raw; } else if(body){ h['Content-Type']='application/json'; b=JSON.stringify(body); }
+  const r=await fetch(path,{method:method||(b?'POST':'GET'),headers:h,body:b});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&session&&!/\/api\/auth\/(login|signup|recover)$/.test(path)){ setSignedOut(); }
+  if(!r.ok) throw new Error(j.error||'Something went wrong. Try again.');
+  return j;
+}
+async function libPut(kind,id,data){ const j=await api('/api/lib/item',{method:'PUT',body:{kind,id,data}}); const i=library.findIndex(x=>x.id===id); if(i>=0) library[i]=j.item; else library.push(j.item); refreshLibViews(); return j.item; }
+async function libDel(id){ await api('/api/lib/item',{method:'DELETE',body:{id}}); library=library.filter(x=>x.id!==id); refreshLibViews(); }
+async function loadAccount(){
+  if(!session) return;
+  try{ const me=await api('/api/auth/me'); account={username:me.username}; adoptKey(me.playerKey);
+    const lib=await api('/api/lib'); library=lib.items||[]; }
+  catch(e){ /* signed out or offline */ }
+  updateAccountBtn(); refreshLibViews();
+  if(account&&$('#lobby').style.display==='flex') showLobby();
+}
+function setSignedOut(){ session=null; account=null; library=[]; ls.set('session',null); updateAccountBtn(); refreshLibViews(); }
+// Your account carries your player identity, so you're the same player on every device.
+function adoptKey(k){
+  if(!/^[0-9a-f]{32,64}$/.test(k||'')||k===myKey) return false;
+  myKey=k; ls.set('key',k);
+  if(roomCode){ toast('Signed in — reconnecting as you…'); setTimeout(()=>location.reload(),800); }
+  return true;
+}
+async function signedIn(j){
+  session=j.token; ls.set('session',session); account={username:j.username};
+  if(!myName||myName==='Adventurer'){ myName=j.username; ls.set('name',myName); }
+  const switching=adoptKey(j.playerKey);
+  try{ const lib=await api('/api/lib'); library=lib.items||[]; }catch(e){}
+  updateAccountBtn(); refreshLibViews(); return switching;
+}
+function updateAccountBtn(){ const b=$('#bAcct'); if(!b) return; b.querySelector('.t').textContent=account?account.username:'Sign in'; }
+function refreshLibViews(){ if(mode==='lib') fillLibrary(); if(mode==='token') fillToken(); if(mode==='account') fillAccount(); }
+
+// ---- token panel pieces ----
 function fillSwaps(u,t){
-  const box=u.swapBox; box.textContent='';
-  if(!canEdit(t)||!bank.length) return;
-  const row=el('div',{class:'swaps'});
-  for(const item of bank) row.append(el('button',{class:'swapcard',title:'Swap to this look',onclick:()=>swapLook(u.id,item)},[bankPic(item),el('span',{text:String(item.name||'Token').slice(0,20)})]));
-  box.className='sec'; box.append(el('label',{text:'Swap to a saved look'}),row,el('p',{class:'hint',style:'margin:4px 0 0',text:'Changes the picture, style, size, color and effects. Position, HP, initiative and conditions stay.'}));
+  const box=u.swapBox; box.textContent=''; box.className='';
+  if(!canEdit(t)) return;
+  const looks=allLooks(), sp=spells();
+  if(looks.length){
+    const row=el('div',{class:'swaps'});
+    for(const look of looks) row.append(el('button',{class:'swapcard',title:'Swap to this look',onclick:()=>swapLook(u.id,look)},[lookPic(look),el('span',{text:String(look.data.name||'Token').slice(0,20)})]));
+    box.append(el('div',{class:'sec'},[el('label',{text:'Swap to a saved look'}),row,el('p',{class:'hint',style:'margin:4px 0 0',text:'Changes the picture, style, size, color and effects. Position, HP, initiative and conditions stay.'})]));
+  }
+  if(sp.length){
+    const row=el('div',{class:'chips'});
+    for(const s of sp){ const f=spellFx(s.data); const b=el('button',{class:'chip',title:spellSummary(s.data),onclick:()=>castSpell(u.id,s.data)},[el('span',{text:FX_KINDS[f.k].icon+' '}),document.createTextNode(String(s.data.name).slice(0,24))]); b.style.borderColor=hexA(f.c,.7); row.append(b); }
+    box.append(el('div',{class:'sec'},[el('label',{text:'Cast a spell on this token'}),row,el('p',{class:'hint',style:'margin:4px 0 0',text:'Timed spells count down each time the DM starts a new round, and end on their own.'})]));
+  }
 }
-function showBank(){ select(null); openPanel('bank','Your token bank'); fillBank(); }
-function fillBank(){
-  if(mode!=='bank') return; pbody.textContent='';
-  pbody.append(el('p',{class:'hint',style:'margin:0 0 12px',text:'Tokens you’ve saved at this table — only you see your bank. Save one from any token’s panel (★ Save this look), then add it to the map any time, or swap your own token into it.'}));
-  if(!bank.length){ pbody.append(el('p',{class:'hint',text:'Nothing saved yet.'})); return; }
-  bank.forEach((item,i)=>{
-    let armed=false;
-    const del=el('button',{text:'✕','aria-label':'Remove from bank',onclick:()=>{ if(!armed){ armed=true; del.textContent='Remove?'; setTimeout(()=>{armed=false;del.textContent='✕';},2500); return; } const b=bank.slice(); b.splice(i,1); saveBank(b); }});
-    pbody.append(el('div',{class:'bankrow'},[bankPic(item),el('div',{class:'nm'},[el('b',{text:String(item.name||'Token').slice(0,40)}),el('small',{text:bankSummary(item)})]),
-      el('button',{class:'go',text:'+ Add',onclick:()=>addFromBank(item)}),del]));
-  });
+
+// ---- Library panel ----
+let libTab='looks', spellDraft=null;
+function showLibrary(){ select(null); openPanel('lib','Your library'); fillLibrary(); }
+function fillLibrary(){
+  if(mode!=='lib') return; pbody.textContent='';
+  if(!account){
+    pbody.append(el('p',{class:'hint',style:'margin:0 0 12px',text:'Sign in to keep a library of your characters, tokens and spells that follows you to every table and device.'}),
+      el('button',{class:'big gold',style:'width:100%;margin-bottom:16px',text:'Sign in or create an account',onclick:()=>showAccount()}));
+  } else {
+    const tabs=el('div',{class:'chips',style:'margin-bottom:14px'});
+    for(const [k,l] of [['looks','Characters & tokens'],['spells','Spells']]) tabs.append(el('button',{class:'chip'+(libTab===k?' on':''),text:l,onclick:()=>{ libTab=k; spellDraft=null; fillLibrary(); }}));
+    pbody.append(tabs);
+    if(libTab==='spells') return fillSpellsTab();
+    const looks=libLooks();
+    if(!looks.length) pbody.append(el('p',{class:'hint',text:'Nothing saved yet. Open any token and tap ★ Save to my library.'}));
+    for(const look of looks) pbody.append(lookRow(look,()=>libDel(look.id)));
+  }
+  if(bank.length){
+    pbody.append(el('label',{class:'lab',style:'margin-top:18px',text:'This table’s bank (older saves)'}));
+    bank.forEach((item,i)=>{ const look={src:'bank',id:item.id,data:item};
+      pbody.append(lookRow(look,()=>{ const b=bank.slice(); b.splice(i,1); saveBank(b); },account?el('button',{text:'→ Library',title:'Move into your library',onclick:()=>moveBankToLibrary(item,i)}):null)); });
+  }
+}
+function lookRow(look,onDelete,extra){
+  let armed=false;
+  const del=el('button',{text:'✕','aria-label':'Remove',onclick:()=>{ if(!armed){ armed=true; del.textContent='Remove?'; setTimeout(()=>{armed=false;del.textContent='✕';},2500); return; } onDelete(); }});
+  return el('div',{class:'bankrow'},[lookPic(look),el('div',{class:'nm'},[el('b',{text:String(look.data.name||'Token').slice(0,40)}),el('small',{text:(look.kind==='character'?'Character · ':'')+lookSummary(look.data)})]),
+    el('button',{class:'go',text:'+ Add',onclick:()=>addLook(look)}),extra,del]);
+}
+function fillSpellsTab(){
+  if(spellDraft) return spellEditor();
+  const sp=spells();
+  pbody.append(el('button',{class:'big gold',style:'width:100%;margin-bottom:10px',text:'+ New spell',onclick:()=>{ spellDraft={id:null,name:'',level:1,fx:{k:'glow',c:'#ffd36a',r:10,n:3},rounds:10,conc:false,desc:''}; fillLibrary(); }}));
+  if(!sp.length) pbody.append(el('button',{class:'big',style:'width:100%;margin-bottom:12px',text:'✨ Add 6 starter spells',onclick:async e=>{ e.target.disabled=true; for(const s of STARTER_SPELLS){ try{ await libPut('spell','s'+rid(),s); }catch(err){ toast(err.message); break; } } }}),
+    el('p',{class:'hint',text:'Make your own spells, then cast them on tokens from the token panel. Bless, Spirit Guardians, Haste and a few others are ready to add as a start.'}));
+  for(const s of sp){
+    const f=spellFx(s.data), dot=el('div',{class:'bpic',style:`width:40px;height:40px;font-size:18px`,text:FX_KINDS[f.k].icon}); dot.style.setProperty('--c',hexA(f.c,.9));
+    let armed=false; const del=el('button',{text:'✕','aria-label':'Delete spell',onclick:()=>{ if(!armed){ armed=true; del.textContent='Delete?'; setTimeout(()=>{armed=false;del.textContent='✕';},2500); return; } libDel(s.id); }});
+    pbody.append(el('div',{class:'bankrow'},[dot,el('div',{class:'nm'},[el('b',{text:String(s.data.name).slice(0,40)}),el('small',{text:spellSummary(s.data)})]),
+      el('button',{text:'Edit',onclick:()=>{ spellDraft={id:s.id,...JSON.parse(JSON.stringify(s.data))}; spellDraft.fx={k:'glow',c:'#ffd36a',r:10,n:3,...(spellDraft.fx||{})}; fillLibrary(); }}),del]));
+  }
+}
+function spellEditor(){
+  const d=spellDraft, f=d.fx;
+  const name=el('input',{class:'in',maxlength:'40',placeholder:'Spell name — e.g. Hunter’s Mark'}); name.value=d.name||''; name.addEventListener('input',()=>d.name=name.value);
+  const chipRow=(opts,cur,set)=>{ const r=el('div',{class:'chips'}); for(const [v,l] of opts) r.append(el('button',{class:'chip'+(cur===v?' on':''),text:l,onclick:()=>{ set(v); fillLibrary(); }})); return r; };
+  const cols=el('div',{class:'chips'}); for(const c of FX_COLORS) cols.append(el('button',{class:'sw'+(f.c===c?' on':''),style:`background:${c};width:30px;height:30px`,'aria-label':'color',onclick:()=>{ f.c=c; fillLibrary(); }}));
+  const conc=el('input',{type:'checkbox'}); conc.checked=!!d.conc; conc.addEventListener('change',()=>d.conc=conc.checked);
+  const desc=el('textarea',{class:'in',maxlength:'2000',placeholder:'Notes (optional) — what it does, saving throw, damage…'}); desc.value=d.desc||''; desc.addEventListener('input',()=>d.desc=desc.value);
+  const kids=[
+    el('label',{class:'lab',text:d.id?'Edit spell':'New spell'}),
+    el('div',{class:'sec'},[name]),
+    el('div',{class:'sec'},[el('span',{class:'lab',text:'Level'}),chipRow(LEVELS.map((l,i)=>[i,l]),clamp(Math.round(num(d.level,0)),0,9),v=>d.level=v)]),
+    el('div',{class:'sec'},[el('span',{class:'lab',text:'Effect on the token'}),chipRow(Object.keys(FX_KINDS).map(k=>[k,FX_KINDS[k].icon+' '+FX_KINDS[k].label]),f.k,v=>f.k=v)]),
+    el('div',{class:'sec'},[el('span',{class:'lab',text:'Color'}),cols]),
+  ];
+  if(f.k==='aura'||f.k==='light') kids.push(el('div',{class:'sec'},[el('span',{class:'lab',text:f.k==='aura'?'Reaches (from the token’s edge)':'Bright light (dim reaches twice as far)'}),chipRow([5,10,15,20,30,60].map(r=>[r,r+' ft']),num(f.r,10),v=>f.r=v)]));
+  if(f.k==='orbs') kids.push(el('div',{class:'sec'},[el('span',{class:'lab',text:'How many orbs'}),chipRow([1,2,3,4,5,6].map(n=>[n,String(n)]),num(f.n,3),v=>f.n=v)]));
+  kids.push(el('div',{class:'sec'},[el('span',{class:'lab',text:'How long it lasts'}),chipRow(SPELL_DUR,num(d.rounds,0),v=>d.rounds=v)]),
+    el('div',{class:'sec'},[el('label',{class:'tog'},[el('span',{text:'Concentration'}),conc])]),
+    el('div',{class:'sec'},[desc]),
+    el('div',{class:'row'},[el('button',{class:'big gold',text:'Save spell',onclick:async e=>{
+      if(!String(d.name||'').trim()) return toast('Give the spell a name.');
+      e.target.disabled=true; const {id,...data}=d; data.name=String(data.name).trim().slice(0,40);
+      try{ await libPut('spell',id||'s'+rid(),data); spellDraft=null; fillLibrary(); toast(`Saved ${data.name}.`); }catch(err){ toast(err.message); e.target.disabled=false; } }}),
+      el('button',{class:'big',text:'Cancel',onclick:()=>{ spellDraft=null; fillLibrary(); }})]));
+  pbody.append(...kids);
+}
+
+// ---- account panel and forms ----
+function authForms(onDone){
+  const box=el('div'); let tab='in';
+  const draw=()=>{
+    box.textContent='';
+    const tabs=el('div',{class:'chips',style:'margin-bottom:12px'});
+    for(const [k,l] of [['in','Sign in'],['up','Create account'],['forgot','Forgot password']]) tabs.append(el('button',{class:'chip'+(tab===k?' on':''),text:l,onclick:()=>{ tab=k; draw(); }}));
+    const user=el('input',{class:'in',placeholder:'Username',autocapitalize:'off',autocorrect:'off',autocomplete:'username',maxlength:'20'});
+    const pass=el('input',{class:'in',type:'password',placeholder:tab==='forgot'?'New password (8+ characters)':'Password'+(tab==='up'?' (8+ characters)':''),autocomplete:tab==='in'?'current-password':'new-password',maxlength:'200'});
+    const code=el('input',{class:'in',placeholder:'Recovery code — XXXX-XXXX-XXXX-XXXX',autocapitalize:'characters',autocorrect:'off'});
+    const msg=el('p',{class:'hint',style:'color:#ffb3ad;min-height:1em'});
+    const go=el('button',{class:'big gold',style:'width:100%',text:{in:'Sign in',up:'Create account',forgot:'Set new password'}[tab],onclick:async()=>{
+      msg.textContent=''; go.disabled=true;
+      try{
+        const body={username:user.value.trim(),password:pass.value};
+        let j;
+        if(tab==='in') j=await api('/api/auth/login',{body});
+        else if(tab==='up') j=await api('/api/auth/signup',{body:{...body,playerKey:myKey}});
+        else j=await api('/api/auth/recover',{body:{...body,recoveryCode:code.value}});
+        const switching=await signedIn(j);
+        onDone&&onDone(j,switching);
+      }catch(e){ msg.textContent=e.message; go.disabled=false; }
+    }});
+    const enter=e=>{ if(e.key==='Enter') go.click(); }; [user,pass,code].forEach(i=>i.addEventListener('keydown',enter));
+    box.append(tabs,el('div',{class:'sec'},[user]),tab==='forgot'?el('div',{class:'sec'},[code]):null,el('div',{class:'sec'},[pass]),msg,go,
+      el('p',{class:'hint',text:tab==='up'?'No email needed. You’ll get a recovery code — save it; it’s the only way back in if you forget your password.':tab==='forgot'?'Use the recovery code you saved when you made your account.':'Your account keeps your characters, tokens and spells, and makes you the same player on every device.'}));
+  };
+  draw(); return box;
+}
+function recoveryCard(code,then){
+  const copy=el('button',{class:'big',text:'Copy code',onclick:async()=>{ try{ await navigator.clipboard.writeText(code); copy.textContent='Copied!'; }catch(e){} }});
+  return el('div',{class:'selcard'},[el('label',{class:'lab',text:'Your recovery code'}),
+    el('div',{style:'font:700 22px ui-monospace,Menlo,monospace;color:var(--gold2);letter-spacing:.06em;margin:6px 0 10px;user-select:text;-webkit-user-select:text',text:code}),
+    el('p',{class:'hint',style:'margin:0 0 10px',text:'Save this somewhere safe (a note, a password manager or a screenshot). There’s no email, so this code is the only way back in if you forget your password. You won’t see it again.'}),
+    el('div',{class:'row'},[copy,el('button',{class:'big gold',text:'I saved it',onclick:then})])]);
+}
+function showAccount(){ select(null); openPanel('account',account?'Your account':'Sign in'); fillAccount(); }
+let pendingRecovery=null;
+function fillAccount(){
+  if(mode!=='account') return; pbody.textContent=''; ptitle.textContent=account?'Your account':'Sign in';
+  if(pendingRecovery){ pbody.append(recoveryCard(pendingRecovery,()=>{ pendingRecovery=null; fillAccount(); })); return; }
+  if(!account){ pbody.append(authForms((j,switching)=>{ if(j.recoveryCode&&!switching){ pendingRecovery=j.recoveryCode; } else if(j.recoveryCode) ls.set('pendingRecovery',j.recoveryCode); fillAccount(); })); return; }
+  const out=el('div');
+  const field=(ph,type='password')=>el('input',{class:'in',type,placeholder:ph,maxlength:'200'});
+  const oldP=field('Current password'), newP=field('New password (8+ characters)'), pw2=field('Password'), pw3=field('Password to confirm');
+  const msg=el('p',{class:'hint',style:'min-height:1em'});
+  const run=async(fn)=>{ msg.style.color='#ffb3ad'; msg.textContent=''; try{ await fn(); }catch(e){ msg.textContent=e.message; } };
+  let armed=false;
+  const del=el('button',{class:'big red',style:'width:100%',text:'Delete my account',onclick:()=>run(async()=>{
+    if(!armed){ armed=true; del.textContent='Tap again — deletes your library for good'; setTimeout(()=>{armed=false;del.textContent='Delete my account';},3500); return; }
+    await api('/api/auth/delete',{body:{password:pw3.value}}); setSignedOut(); toast('Your account was deleted.'); fillAccount(); })});
+  out.append(
+    el('div',{class:'ownerbox'},[el('div',{style:'font-weight:700;font-size:17px',text:'👤 '+account.username}),el('p',{class:'hint',style:'margin:4px 0 0',text:`${libLooks().length} saved characters & tokens · ${spells().length} spells`})]),
+    el('button',{class:'big',style:'width:100%;margin-bottom:16px',text:'Open my library',onclick:showLibrary}),
+    el('label',{class:'lab',text:'Change password'}),el('div',{class:'sec'},[oldP]),el('div',{class:'sec'},[newP]),
+    el('button',{class:'big',style:'width:100%;margin-bottom:16px',text:'Change password',onclick:()=>run(async()=>{ await api('/api/auth/password',{body:{oldPassword:oldP.value,newPassword:newP.value}}); msg.style.color='var(--green)'; msg.textContent='Password changed.'; oldP.value=newP.value=''; })}),
+    el('label',{class:'lab',text:'New recovery code'}),el('div',{class:'sec'},[pw2]),
+    el('button',{class:'big',style:'width:100%;margin-bottom:16px',text:'Make a new recovery code',onclick:()=>run(async()=>{ const j=await api('/api/auth/recovery-code',{body:{password:pw2.value}}); pendingRecovery=j.recoveryCode; fillAccount(); })}),
+    msg,
+    el('button',{class:'big',style:'width:100%;margin-bottom:22px',text:'Sign out',onclick:async()=>{ try{ await api('/api/auth/logout',{body:{}}); }catch(e){}
+      setSignedOut(); const a=new Uint8Array(20); crypto.getRandomValues(a); myKey=Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); ls.set('key',myKey); toast('Signed out.'); if(roomCode) setTimeout(()=>location.reload(),600); else fillAccount(); }}),
+    el('label',{class:'lab',text:'Delete account'}),el('div',{class:'sec'},[pw3]),del,
+    el('p',{class:'hint',text:'Deleting removes your account and library. Tokens already on tables stay there.'}));
+  pbody.append(out);
 }
 
 /* ---- map panel ---- */
@@ -1943,7 +2206,8 @@ function step(dir){
   let i=list.findIndex(([id])=>id===game.turn); let round=game.round;
   if(i<0){ i=dir>0?0:list.length-1; }
   else { i+=dir; if(i>=list.length){i=0;round++;} if(i<0){i=list.length-1;round=Math.max(1,round-1);} }
-  const [id,t]=list[i]; saveGame({turn:id,round});
+  const [id,t]=list[i]; const newRound=round>game.round;
+  grouped(()=>{ saveGame({turn:id,round}); if(newRound) tickSpells(); });
   const c=game.cell, s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+s/2)*c);
   fillTurns();
 }

@@ -9,8 +9,8 @@
     "binding": "ASSETS"
   },
   "durable_objects": {
-    "bindings": [{ "name": "TABLE", "class_name": "Table" }]
+    "bindings": [{ "name": "TABLE", "class_name": "Table" }, { "name": "ACCOUNTS", "class_name": "Accounts" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Table"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Table"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }],
   "observability": { "enabled": true }
 }

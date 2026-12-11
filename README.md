@@ -2,13 +2,14 @@
 
 A live, shared battle map for D&D and other tabletop games. Start a table, send the link, and everyone sees token moves, dice rolls and turn order as they happen. No accounts needed.
 
-**Features:** a whiteboard-style table where you can place several maps side by side (move, resize, stack, lock), six ready-made maps (tavern, forest, dungeon, cave, crossroads, village — most can be reshuffled), upload your own maps, character tokens made from your own images (transparent PNGs stand on the map as-is) or simple round tokens, HP / AC / conditions / notes per token, a per-player token bank (save a token's look, add it again, or swap your token into it), token effects (glow, auras, orbiting orbs, light) that move with the token, fog of war (grid-square or soft round brush with adjustable size, or a box;  hidden monsters stay invisible to players, DM can see through), automatic or draw-a-box grid alignment for uploaded maps, shared dice roller with advantage/disadvantage, initiative tracker with rounds, pings (long-press or double-click), invite links.
+**Features:** a whiteboard-style table where you can place several maps side by side (move, resize, stack, lock), six ready-made maps (tavern, forest, dungeon, cave, crossroads, village — most can be reshuffled), upload your own maps, character tokens made from your own images (transparent PNGs stand on the map as-is) or simple round tokens, HP / AC / conditions / notes per token, optional accounts (username + password, recovery code) with a personal library of characters, tokens and spells that follows you across tables and devices; spells you create and cast on tokens, counting down with the rounds; a DM table backup (download/restore); token effects (glow, auras, orbiting orbs, light) that move with the token, fog of war (grid-square or soft round brush with adjustable size, or a box;  hidden monsters stay invisible to players, DM can see through), automatic or draw-a-box grid alignment for uploaded maps, shared dice roller with advantage/disadvantage, initiative tracker with rounds, pings (long-press or double-click), invite links.
 
 ## How it runs
 
 - `public/index.html` — the whole front end (one file).
 - `src/worker.js` — a Cloudflare Worker that serves the page and routes each table to its own **Durable Object**, which stores the table (tokens, map, rolls, uploaded images) and relays live moves over WebSockets.
 - `src/room.js` — the table's game logic, shared with the local test server.
+- `src/accounts.js` — accounts and personal libraries (an `Accounts` Durable Object), also shared with the test server.
 - `test/server.mjs` — a local stand-in for Cloudflare (`node test/server.mjs`, then open http://localhost:8787).
 
 All of this fits within Cloudflare's free Workers plan.

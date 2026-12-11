@@ -6,6 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { handleMessage, sendPeers, rid, exportTable, restoreTable } from "../src/room.js";
+import { handleAccount } from "../src/accounts.js";
+const accountData = new Map();
+const accountStore = { get: async (k) => { const v = accountData.get(k); return v instanceof Uint8Array ? v.slice() : structuredClone(v); }, put: async (k, v) => void accountData.set(k, v instanceof Uint8Array ? v.slice() : structuredClone(v)), delete: async (k) => void accountData.delete(k), list: async (p) => new Map([...accountData].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k, structuredClone(v)])) };
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../public");
 const rooms = new Map(); // code -> {data: Map, socks: Set, imgs: Map}
@@ -28,6 +31,16 @@ function frame(str) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
+  if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/lib")) {
+    const chunks = []; for await (const c of req) chunks.push(c); const raw = Buffer.concat(chunks);
+    const auth = req.headers.authorization || "";
+    const q = { path: url.pathname, method: req.method, token: auth.startsWith("Bearer ") ? auth.slice(7) : null };
+    if (url.pathname === "/api/lib/img" && req.method === "POST") { q.type = req.headers["content-type"] || ""; q.bytes = new Uint8Array(raw); }
+    else if (req.method !== "GET") { try { q.body = JSON.parse(raw.toString() || "{}"); } catch { q.body = {}; } }
+    const r = await handleAccount(accountStore, q);
+    if (r.image) { res.writeHead(200, { "Content-Type": r.image.type }); return res.end(Buffer.from(r.image.bytes)); }
+    res.writeHead(r.status, { "Content-Type": "application/json" }); return res.end(JSON.stringify(r.body));
+  }
   const m = /^\/api\/r\/([a-z0-9-]{3,40})(\/.*)?$/.exec(url.pathname);
   if (m) {
     const r = room(m[1]); const sub = m[2] || "/";

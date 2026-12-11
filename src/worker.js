@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { handleMessage, sendPeers, rid, exportTable, restoreTable } from "./room.js";
+import { handleAccount } from "./accounts.js";
 
 const ROOM_RE = /^\/api\/r\/([a-z0-9-]{3,40})(\/.*)?$/;
 const MAX_IMG = 10 * 1024 * 1024;
@@ -12,6 +13,9 @@ export default {
     if (m) {
       const stub = env.TABLE.get(env.TABLE.idFromName(m[1]));
       return stub.fetch(request);
+    }
+    if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/lib")) {
+      return env.ACCOUNTS.get(env.ACCOUNTS.idFromName("accounts")).fetch(request);
     }
     if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
     return env.ASSETS.fetch(request);
@@ -134,4 +138,27 @@ export class Table extends DurableObject {
 
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
+}
+
+// Accounts and personal libraries live in one Durable Object (plenty for a group of friends).
+export class Accounts extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    const st = ctx.storage;
+    this.store = { get: (k) => st.get(k), put: (k, v) => st.put(k, v), delete: (k) => st.delete(k), list: (prefix) => st.list({ prefix }) };
+  }
+  async fetch(request) {
+    const url = new URL(request.url);
+    const auth = request.headers.get("Authorization") || "";
+    const req = { path: url.pathname, method: request.method, token: auth.startsWith("Bearer ") ? auth.slice(7) : null };
+    if (url.pathname === "/api/lib/img" && request.method === "POST") {
+      req.type = request.headers.get("Content-Type") || "";
+      req.bytes = new Uint8Array(await request.arrayBuffer());
+    } else if (request.method !== "GET") {
+      try { req.body = await request.json(); } catch { req.body = {}; }
+    }
+    const r = await handleAccount(this.store, req);
+    if (r.image) return new Response(r.image.bytes, { headers: { "Content-Type": r.image.type, "Cache-Control": "public, max-age=31536000, immutable" } });
+    return json(r.body, r.status);
+  }
 }
