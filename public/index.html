@@ -49,6 +49,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 #vp.arrange .mapitem.msel .hdl,#vp.arrange .mapitem.msel .mlbl{display:block}
 #vp.arrange .mapitem.locked{cursor:default;outline-style:dotted}
 #vp.arrange .mapitem.locked .hdl{display:none}
+#env{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none}
+#vp.envmode{cursor:crosshair}
+#vp.envmode.envpan{cursor:grab}
+.envcircle{position:absolute;border-radius:50%;border:3px dashed var(--ec);background:color-mix(in srgb,var(--ec) 18%,transparent);pointer-events:none}
+.envcircle span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(12,10,14,.85);color:#fff;font-weight:700;padding:.15em .6em;border-radius:.5em;white-space:nowrap}
 #fog{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none}
 #vp.fogmode{cursor:crosshair}
 #vp.fogmode.fogpan{cursor:grab}
@@ -274,6 +279,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <body>
 <div id="vp">
   <div id="maps"></div>
+  <canvas id="env"></canvas>
   <canvas id="grid"></canvas>
   <canvas id="fog"></canvas>
   <div id="board">
@@ -294,6 +300,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   <button class="btn primary" id="bAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t">Token</span></button>
   <button class="btn" id="bMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span class="t">Map</span></button>
   <button class="btn" id="bFog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h11a4 4 0 0 0 .5-7.97A6 6 0 0 0 7.1 8.6 3.5 3.5 0 0 0 7 15z"/><path d="M4 19h10M17 19h3"/></svg><span class="t">Fog</span></button>
+  <button class="btn" id="bEnv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.6.7-2.8 1.6-3.7.2 1.4 1 2.2 1.9 2.4C11 8 11 5.5 12 3z"/><path d="M5 20h14"/></svg><span class="t">Elements</span></button>
   <button class="btn" id="bBank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="t">Library</span></button>
   <button class="btn" id="bDice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M12 2v20M3 7l9 5 9-5"/></svg><span class="t">Dice</span></button>
   <button class="btn" id="bTurns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="t">Turns</span></button>
@@ -416,6 +423,9 @@ function onMsg(m){
       game={...DEF_GAME,...(m.game||{})}; sanitizeGame();
       tokens.clear(); for(const id in (m.tokens||{})) tokens.set(id,{...m.tokens[id]});
       maps.clear(); for(const id in (m.maps||{})) maps.set(id,{...m.maps[id]});
+      for(const mm of env.values()) mm.clear();
+      for(const type in (m.env||{})) if(env.has(type)) for(const k in m.env[type]) if(/^[0-9a-f]{64}$/.test(m.env[type][k])) env.get(type).set(k,fromHex(m.env[type][k]));
+      envVer++; envChanged();
       fog.clear(); for(const k in (m.fog||{})) if(/^[0-9a-f]{64}$/.test(m.fog[k])) fog.set(k,fromHex(m.fog[k]));
       rolls=Array.isArray(m.rolls)?m.rolls:[];
       bank=Array.isArray(m.bank)?m.bank:[];
@@ -436,6 +446,10 @@ function onMsg(m){
     case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); upgradeFog(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); break; }
     case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); render(); if(mode==='map') fillMap(); } break;
     case 'fog': if(m.chunks&&typeof m.chunks==='object'){ for(const k in m.chunks){ const b=m.chunks[k]; if(b==null) fog.delete(k); else if(/^[0-9a-f]{64}$/.test(b)&&!fogDirty.has(k)) fog.set(k,fromHex(b)); } render(); } break;
+    case 'env': if(env.has(m.type)&&m.chunks&&typeof m.chunks==='object'){ const mm=env.get(m.type), d=envDirty.get(m.type);
+      for(const k in m.chunks){ const b=m.chunks[k]; if(d.has(k)) continue; if(b==null) mm.delete(k); else if(/^[0-9a-f]{64}$/.test(b)) mm.set(k,fromHex(b)); }
+      envVer++; envChanged(); } break;
+    case 'envclear': for(const [type,mm] of env) if(!m.type||m.type===type){ mm.clear(); envDirty.get(type).clear(); } envVer++; envChanged(); break;
     case 'fogclear': fog.clear(); fogDirty.clear(); render(); break;
     case 'mapdel': maps.delete(m.id); if(selMap===m.id) selMap=null; render(); if(mode==='map') fillMap(); break;
     case 'roll': { const r=m.roll; if(!r||typeof r!=='object') break;
@@ -462,8 +476,10 @@ function applyLocal(p){
   else if(p.t==='mapdel'){ maps.delete(p.id); }
   else if(p.t==='fog'){ for(const c of p.chunks||[]) fog.set(c.k,fromHex(c.b)); }
   else if(p.t==='fogclear'){ fog.clear(); }
+  else if(p.t==='env'&&env.has(p.type)){ for(const c of p.chunks||[]) env.get(p.type).set(c.k,fromHex(c.b)); envVer++; }
+  else if(p.t==='envclear'){ for(const [type,mm] of env) if(!p.type||p.type===type) mm.clear(); envVer++; }
 }
-function refreshPanels(){ if(mode==='lib') fillLibrary(); else if(mode==='account') fillAccount(); else if(mode==='fog') fillFog(); else if(mode==='map') fillMap(); else if(mode==='turns') fillTurns(); else if(mode==='dice') renderLog(); else if(mode==='token') fillToken(); }
+function refreshPanels(){ if(mode==='env') fillEnv(); else if(mode==='lib') fillLibrary(); else if(mode==='account') fillAccount(); else if(mode==='fog') fillFog(); else if(mode==='map') fillMap(); else if(mode==='turns') fillTurns(); else if(mode==='dice') renderLog(); else if(mode==='token') fillToken(); }
 
 function sanitizeGame(){
   game.cell=clamp(num(game.cell,70),10,400); game.offX=num(game.offX); game.offY=num(game.offY);
@@ -500,6 +516,7 @@ function undo(){
       else if(op.k==='mapadd'){ if(maps.has(op.id)) deleteMap(op.id); }
       else if(op.k==='mapdel'){ maps.set(op.id,{...op.data}); send({t:'map',id:op.id,patch:op.data}); }
       else if(op.k==='game'){ saveGame(op.before); }
+      else if(op.k==='env'){ const mm=env.get(op.type); for(const [k,a] of op.chunks){ mm.set(k,a?a.slice():new Uint8Array(32)); envDirty.get(op.type).add(k); } envVer++; envChanged(); queueEnvSend(); }
       else if(op.k==='fog'){ for(const [k,a] of op.chunks){ fog.set(k,a?a.slice():new Uint8Array(32)); fogDirty.add(k); } queueFogSend(); }
     }
   } finally { undoOff--; }
@@ -539,10 +556,10 @@ function applyRole(){
     ro.append(document.createTextNode('This table doesn’t have a DM yet. '),el('button',{class:'chip on',style:'margin-left:8px;height:32px',text:'Claim DM',onclick:()=>sendLive({t:'claimdm'})}));
     ro.style.display='block';
   } else ro.style.display='none';
-  for(const b of ['#bMap','#bFog']) $(b).style.display=dm?'':'none';
+  for(const b of ['#bMap','#bFog','#bEnv']) $(b).style.display=dm?'':'none';
   $('#eMap').style.display=dm?'':'none';
   $('#eHint').textContent=dm?'Pick a ready-made map or upload your own, then add tokens for your party.':'The DM is setting up the map. Add your character with + Token.';
-  if(!dm&&(mode==='map'||mode==='fog')) closePanel();
+  if(!dm&&(mode==='map'||mode==='fog'||mode==='env')) closePanel();
   if(dm) upgradeFog();
   const mine=[...tokens.values()].some(isMine); $('#bMine').style.display=mine?'':'none';
   render(); refreshPanels(); renderPeople();
@@ -1051,6 +1068,181 @@ function drawFx(wrap,t,sz,c){
   }
 }
 
+/* ---------------- environment: fire, ice, snow, smoke, poison ----------------
+   Painted by the DM in the same fine cells as fog (FOGR per square), one bit layer per element.
+   Drawn on its own canvas above the maps and below tokens: a textured ground layer plus
+   animated particles that live in map coordinates (so they stay put when you pan or zoom). */
+const ENV_KINDS={
+  fire:{label:'Fire',icon:'🔥'}, ice:{label:'Ice',icon:'🧊'}, snow:{label:'Snow',icon:'❄️'},
+  smoke:{label:'Smoke',icon:'💨'}, poison:{label:'Poison gas',icon:'☠️'},
+};
+const env=new Map(); for(const k in ENV_KINDS) env.set(k,new Map());   // type -> chunkKey -> bits
+const envDirty=new Map(); for(const k in ENV_KINDS) envDirty.set(k,new Set());
+let envVer=0;                                                         // bumps on every change
+function envGet(type,x,y){ const cx=Math.floor(x/FOGC), cy=Math.floor(y/FOGC), a=env.get(type).get(cx+','+cy); if(!a) return 0; const i=(y-cy*FOGC)*FOGC+(x-cx*FOGC); return (a[i>>3]>>(i&7))&1; }
+let envBatch=null; // {type -> Map(chunk -> previous bits)} for undo
+function envBegin(){ if(!envBatch) envBatch=new Map(); }
+function envEnd(){ const b=envBatch; envBatch=null; if(!b) return; grouped(()=>{ for(const [type,ch] of b) if(ch.size) record({k:'env',type,chunks:ch}); }); } // one undo step, even across elements
+function envSet(type,x,y,v){
+  const m=env.get(type), cx=Math.floor(x/FOGC), cy=Math.floor(y/FOGC), k=cx+','+cy; let a=m.get(k);
+  if(envBatch){ if(!envBatch.has(type)) envBatch.set(type,new Map()); const bt=envBatch.get(type); if(!bt.has(k)) bt.set(k,a?a.slice():null); }
+  if(!a){ if(!v) return; a=new Uint8Array(32); m.set(k,a); }
+  const i=(y-cy*FOGC)*FOGC+(x-cx*FOGC), cur=(a[i>>3]>>(i&7))&1; if(cur===(v?1:0)) return;
+  if(v) a[i>>3]|=1<<(i&7); else a[i>>3]&=~(1<<(i&7)); envDirty.get(type).add(k); envVer++;
+}
+let envSendT=0;
+function queueEnvSend(){
+  if(envSendT) return;
+  envSendT=setTimeout(()=>{ envSendT=0; let more=false;
+    for(const [type,d] of envDirty){ if(!d.size) continue;
+      const chunks=[...d].slice(0,200).map(k=>({k,b:hexOf(env.get(type).get(k)||new Uint8Array(32))}));
+      for(const c of chunks) d.delete(c.k); send({t:'env',type,chunks}); if(d.size) more=true; }
+    if(more) queueEnvSend(); },150);
+}
+// paint: a round brush or a filled circle, both in squares; erasing clears one element or all
+function envDisc(type,px,py,r,v){ // px,py,r in squares
+  const R=r*FOGR, X=px*FOGR, Y=py*FOGR, types=type==='all'?Object.keys(ENV_KINDS):[type];
+  for(let y=Math.floor(Y-R);y<=Math.floor(Y+R);y++) for(let x=Math.floor(X-R);x<=Math.floor(X+R);x++)
+    if((x+0.5-X)**2+(y+0.5-Y)**2<=R*R) for(const t of types) envSet(t,x,y,v);
+}
+function envStrokeTo(a,b){
+  const r=envBrush, n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/Math.max(0.1,r/3))+1;
+  for(let i=0;i<=n;i++) envDisc(envErase?(envEraseAll?'all':envType):envType,a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,r,!envErase);
+  envChanged(); queueEnvSend();
+}
+function envClearType(type){ // 'all' or one element
+  envBegin(); for(const t of type==='all'?Object.keys(ENV_KINDS):[type]){ if(!envBatch.has(t)) envBatch.set(t,new Map()); for(const [k,a] of env.get(t)) envBatch.get(t).set(k,a.slice()); env.get(t).clear(); envDirty.get(t).clear(); }
+  envEnd(); envVer++; send({t:'envclear',type:type==='all'?null:type}); envChanged();
+}
+function envChanged(){ envBaseKey=''; envCellsVer=-1; startEnvLoop(); }
+
+// ---- drawing ----
+const envCv=$('#env'); let envBase=null, envTmp=null, envBaseKey='', envMask=null, envTiles={};
+function envTile(type){
+  if(envTiles[type]) return envTiles[type];
+  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'), r=rng(type.length*97+7);
+  const blob=(x,y,rad,c0)=>{ const gr=g.createRadialGradient(x,y,0,x,y,rad); gr.addColorStop(0,c0); gr.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=gr;
+    for(const [ox,oy] of [[0,0],[256,0],[-256,0],[0,256],[0,-256]]){ g.save(); g.translate(ox,oy); g.fillRect(x-rad,y-rad,rad*2,rad*2); g.restore(); } };
+  if(type==='fire'){ g.fillStyle='rgba(70,12,0,.55)'; g.fillRect(0,0,256,256); for(let i=0;i<40;i++) blob(r()*256,r()*256,15+r()*45,r()<.5?'rgba(255,120,20,.55)':'rgba(255,60,0,.45)'); for(let i=0;i<60;i++) blob(r()*256,r()*256,2+r()*5,'rgba(255,220,120,.9)'); }
+  if(type==='ice'){ g.fillStyle='rgba(165,220,255,.62)'; g.fillRect(0,0,256,256); for(let i=0;i<25;i++) blob(r()*256,r()*256,20+r()*50,r()<.5?'rgba(255,255,255,.45)':'rgba(90,170,230,.35)');
+    g.strokeStyle='rgba(255,255,255,.75)'; g.lineWidth=1.3; for(let i=0;i<18;i++){ let x=r()*256,y=r()*256; g.beginPath(); g.moveTo(x,y); for(let k=0;k<5;k++){ x+=(r()-.5)*60; y+=(r()-.5)*60; g.lineTo(x,y); } g.stroke(); } }
+  if(type==='snow'){ g.fillStyle='rgba(250,252,255,.93)'; g.fillRect(0,0,256,256); for(let i=0;i<40;i++) blob(r()*256,r()*256,15+r()*40,r()<.35?'rgba(214,228,248,.45)':'rgba(255,255,255,.85)'); }
+  if(type==='smoke'){ g.fillStyle='rgba(70,70,78,.30)'; g.fillRect(0,0,256,256); for(let i=0;i<30;i++) blob(r()*256,r()*256,25+r()*55,r()<.5?'rgba(140,140,150,.35)':'rgba(30,30,36,.35)'); }
+  if(type==='poison'){ g.fillStyle='rgba(40,120,30,.32)'; g.fillRect(0,0,256,256); for(let i=0;i<30;i++) blob(r()*256,r()*256,20+r()*50,r()<.5?'rgba(120,230,60,.4)':'rgba(20,80,20,.35)'); }
+  return envTiles[type]=c;
+}
+// fine cells of each element that are on screen (used to place particles)
+let envCellsVer=-1, envCellsView='', envVisible={};
+function envViewRect(){ const r=vp.getBoundingClientRect(), fs=game.cell*view.s/FOGR, ox=view.tx+game.offX*view.s, oy=view.ty+game.offY*view.s;
+  return {fs,ox,oy,x0:Math.floor(-ox/fs)-2,y0:Math.floor(-oy/fs)-2,cols:Math.ceil(r.width/fs)+5,rows:Math.ceil(r.height/fs)+5,W:r.width,H:r.height}; }
+function envUpdateVisible(v){
+  const key=`${v.x0},${v.y0},${v.cols},${v.rows}`; if(envCellsVer===envVer&&envCellsView===key) return;
+  envCellsVer=envVer; envCellsView=key;
+  const c0x=Math.floor(v.x0/FOGC), c1x=Math.floor((v.x0+v.cols-1)/FOGC), c0y=Math.floor(v.y0/FOGC), c1y=Math.floor((v.y0+v.rows-1)/FOGC);
+  for(const type in ENV_KINDS){ const out=[];
+    for(const [k,a] of env.get(type)){ const ci=k.indexOf(','), cx=+k.slice(0,ci), cy=+k.slice(ci+1); if(cx<c0x||cx>c1x||cy<c0y||cy>c1y) continue;
+      for(let i=0;i<256;i++) if((a[i>>3]>>(i&7))&1) out.push(cx*FOGC+(i&15),cy*FOGC+(i>>4)); }
+    envVisible[type]=out; }
+}
+function envAny(){ for(const m of env.values()) for(const a of m.values()) if(a.some(b=>b)) return true; return false; }
+function drawEnvBase(v,dpr,W,H){
+  const key=`${envVer}|${v.ox.toFixed(1)},${v.oy.toFixed(1)},${v.fs.toFixed(3)}|${W}x${H}`; if(envBaseKey===key) return; envBaseKey=key;
+  if(!envBase){ envBase=document.createElement('canvas'); envTmp=document.createElement('canvas'); envMask=document.createElement('canvas'); }
+  for(const c of [envBase,envTmp]) if(c.width!==W||c.height!==H){ c.width=W; c.height=H; }
+  const bg=envBase.getContext('2d'); bg.setTransform(1,0,0,1,0,0); bg.clearRect(0,0,W,H);
+  if(envMask.width!==v.cols||envMask.height!==v.rows){ envMask.width=v.cols; envMask.height=v.rows; }
+  const mg=envMask.getContext('2d'), tg=envTmp.getContext('2d');
+  for(const type in ENV_KINDS){
+    const cells=envVisible[type]; if(!cells||!cells.length) continue;
+    const im=mg.createImageData(v.cols,v.rows), px=new Uint32Array(im.data.buffer);
+    for(let i=0;i<cells.length;i+=2){ const x=cells[i]-v.x0, y=cells[i+1]-v.y0; if(x>=0&&x<v.cols&&y>=0&&y<v.rows) px[y*v.cols+x]=0xff000000; }
+    mg.putImageData(im,0,0);
+    tg.setTransform(1,0,0,1,0,0); tg.globalCompositeOperation='source-over'; tg.clearRect(0,0,W,H);
+    tg.imageSmoothingEnabled=true; tg.imageSmoothingQuality='high';
+    try{ tg.filter=`blur(${Math.max(0.6,v.fs*(type==='smoke'||type==='poison'?1.2:0.6)*dpr).toFixed(1)}px)`; }catch(e){}
+    tg.drawImage(envMask,(v.x0*v.fs+v.ox)*dpr,(v.y0*v.fs+v.oy)*dpr,v.cols*v.fs*dpr,v.rows*v.fs*dpr);
+    try{ tg.filter='none'; }catch(e){}
+    tg.globalCompositeOperation='source-in';
+    const pat=tg.createPattern(envTile(type),'repeat'); try{ pat.setTransform(new DOMMatrix().translate(v.ox*dpr,v.oy*dpr).scale(Math.max(.35,view.s)*dpr)); }catch(e){}
+    tg.fillStyle=pat; tg.fillRect(0,0,W,H);
+    bg.globalCompositeOperation=type==='fire'?'lighter':'source-over'; bg.drawImage(envTmp,0,0); bg.globalCompositeOperation='source-over';
+  }
+}
+// ---- particles ----
+const envParts={fire:[],ice:[],snow:[],smoke:[],poison:[]};
+const ENV_CAP={fire:1400,ice:260,snow:900,smoke:220,poison:260};
+const ENV_RATE={fire:6,ice:0.9,snow:3,smoke:0.7,poison:0.8}; // new particles per square per second
+let envSprites=null;
+function sprite(r,stops){ const c=document.createElement('canvas'); c.width=c.height=r*2; const g=c.getContext('2d'), gr=g.createRadialGradient(r,r,0,r,r,r); for(const [o,col] of stops) gr.addColorStop(o,col); g.fillStyle=gr; g.fillRect(0,0,r*2,r*2); return c; }
+function envMakeSprites(){ envSprites={
+  flameCore:sprite(32,[[0,'rgba(255,250,210,1)'],[.35,'rgba(255,200,80,.9)'],[1,'rgba(255,120,0,0)']]),
+  flameMid:sprite(32,[[0,'rgba(255,170,40,.95)'],[.5,'rgba(255,90,10,.6)'],[1,'rgba(200,30,0,0)']]),
+  flameOld:sprite(32,[[0,'rgba(220,60,10,.7)'],[.6,'rgba(120,20,0,.35)'],[1,'rgba(40,0,0,0)']]),
+  ember:sprite(8,[[0,'rgba(255,240,180,1)'],[.5,'rgba(255,150,40,.8)'],[1,'rgba(255,80,0,0)']]),
+  glint:sprite(16,[[0,'rgba(255,255,255,1)'],[.3,'rgba(220,245,255,.8)'],[1,'rgba(160,220,255,0)']]),
+  flake:sprite(8,[[0,'rgba(255,255,255,1)'],[.6,'rgba(255,255,255,.8)'],[1,'rgba(255,255,255,0)']]),
+  smoke:sprite(48,[[0,'rgba(120,120,128,.55)'],[.6,'rgba(80,80,88,.3)'],[1,'rgba(60,60,66,0)']]),
+  poison:sprite(48,[[0,'rgba(140,240,80,.5)'],[.6,'rgba(60,170,40,.28)'],[1,'rgba(30,110,20,0)']]),
+  bubble:sprite(10,[[0,'rgba(200,255,150,.0)'],[.7,'rgba(170,255,110,.9)'],[1,'rgba(120,220,60,0)']]),
+};}
+function envSpawn(type,cells,n){
+  const list=envParts[type], c=game.cell/FOGR;   // board px per fine cell
+  for(let k=0;k<n&&list.length<ENV_CAP[type];k++){
+    const i=(Math.random()*(cells.length/2)|0)*2, x=(cells[i]+Math.random())*c+game.offX, y=(cells[i+1]+Math.random())*c+game.offY, sq=game.cell;
+    if(type==='fire'){ const ember=Math.random()<.12; list.push({x,y,vx:(Math.random()-.5)*sq*.15,vy:-sq*(ember?1.2+Math.random():0.55+Math.random()*.5),age:0,life:ember?1.2+Math.random()*.8:0.55+Math.random()*.5,size:sq*(ember?.05:.22+Math.random()*.2),ember}); }
+    else if(type==='ice') list.push({x,y,vx:0,vy:0,age:0,life:.9+Math.random()*.9,size:sq*(.08+Math.random()*.1)});
+    else if(type==='snow') list.push({x,y:y-sq*.6,vx:sq*.12,vy:sq*(.25+Math.random()*.25),age:0,life:1.6+Math.random()*1.2,size:sq*(.035+Math.random()*.045),ph:Math.random()*6});
+    else if(type==='smoke') list.push({x,y,vx:(Math.random()-.3)*sq*.12,vy:-sq*(.08+Math.random()*.12),age:0,life:2.5+Math.random()*2,size:sq*(.5+Math.random()*.5)});
+    else { const bub=Math.random()<.3; list.push({x,y,vx:(Math.random()-.5)*sq*.1,vy:-sq*(bub?.35:.06),age:0,life:bub?.8+Math.random()*.6:2.5+Math.random()*2,size:sq*(bub?.06:.45+Math.random()*.45),bub}); }
+  }
+}
+function envDrawParticles(g,dpr,dt){
+  if(!envSprites) envMakeSprites();
+  const s=view.s*dpr, tx=view.tx*dpr, ty=view.ty*dpr;
+  for(const type in envParts){
+    const list=envParts[type]; if(!list.length) continue;
+    g.globalCompositeOperation=(type==='fire'||type==='ice')?'lighter':'source-over';
+    let w=0;
+    for(let i=0;i<list.length;i++){
+      const p=list[i]; p.age+=dt; if(p.age>=p.life) continue; list[w++]=p;
+      const t=p.age/p.life; p.x+=p.vx*dt; p.y+=p.vy*dt;
+      let spr, size=p.size, a=1;
+      if(type==='fire'){ if(p.ember){ spr=envSprites.ember; a=1-t; p.vx+=(Math.random()-.5)*game.cell*.8*dt; } else { spr=t<.3?envSprites.flameCore:t<.65?envSprites.flameMid:envSprites.flameOld; size=p.size*(1-.55*t); a=t<.1?t*10:1-t*.6; } }
+      else if(type==='ice'){ spr=envSprites.glint; a=Math.sin(Math.PI*t); size=p.size*(.5+a); }
+      else if(type==='snow'){ spr=envSprites.flake; p.x+=Math.sin(p.ph+p.age*2.2)*game.cell*.12*dt; a=t<.15?t/.15:t>.8?(1-t)/.2:1; }
+      else if(type==='smoke'){ spr=envSprites.smoke; size=p.size*(1+t*.8); a=Math.sin(Math.PI*t)*.9; }
+      else { spr=p.bub?envSprites.bubble:envSprites.poison; size=p.bub?p.size:p.size*(1+t*.6); a=Math.sin(Math.PI*t)*(p.bub?1:.9); }
+      const sx=tx+p.x*s, sy=ty+p.y*s, r=size*s;
+      if(sx<-r||sy<-r||sx>g.canvas.width+r||sy>g.canvas.height+r) continue;
+      g.globalAlpha=Math.max(0,Math.min(1,a)); g.drawImage(spr,sx-r,sy-r,r*2,r*2);
+    }
+    list.length=w;
+  }
+  g.globalAlpha=1; g.globalCompositeOperation='source-over';
+}
+let envRaf=0, envLast=0;
+function startEnvLoop(){ if(!envRaf) envRaf=requestAnimationFrame(envFrame); }
+function envFrame(now){
+  envRaf=0;
+  const any=envAny(), hasParts=Object.values(envParts).some(l=>l.length);
+  const r=vp.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1), W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
+  if(envCv.width!==W||envCv.height!==H){ envCv.width=W; envCv.height=H; }
+  const g=envCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H);
+  if(!any&&!hasParts){ envCv.style.display='none'; for(const k in envParts) envParts[k].length=0; envLast=0; return; }
+  envCv.style.display='block';
+  const v=envViewRect(); envUpdateVisible(v); drawEnvBase(v,dpr,W,H); g.drawImage(envBase,0,0);
+  const dt=envLast?Math.min(.05,(now-envLast)/1000):0; envLast=now;
+  const sqPx=game.cell*view.s;
+  if(sqPx>=10&&!document.hidden){ // particles only when squares are big enough to see them
+    for(const type in ENV_KINDS){ const cells=envVisible[type]; if(!cells||!cells.length) continue;
+      const squares=cells.length/2/(FOGR*FOGR), want=ENV_RATE[type]*squares*dt; let n=Math.floor(want)+(Math.random()<want%1?1:0);
+      if(n) envSpawn(type,cells,Math.min(n,80)); }
+    envDrawParticles(g,dpr,dt);
+  } else for(const k in envParts) envParts[k].length=0;
+  startEnvLoop();
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ envLast=0; startEnvLoop(); } });
+
 /* ---------------- view & render ---------------- */
 function contentBounds(){
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; const c=game.cell;
@@ -1116,6 +1308,7 @@ function doRender(){
   applyView();
   vp.classList.toggle('arrange',mode==='map');
   if(calib) drawCalib();
+  vp.classList.toggle('envmode',mode==='env'); vp.classList.toggle('envpan',envTool==='pan');
   vp.classList.toggle('fogmode',mode==='fog'&&!!game.fog); vp.classList.toggle('fogpan',fogTool==='pan');
   const order=[...maps.entries()].filter(([,m])=>okMap(m)).sort((a,b)=>num(a[1].z)-num(b[1].z));
   order.forEach(([id,m],i)=>{
@@ -1179,7 +1372,14 @@ vp.addEventListener('pointerdown',e=>{
   try{vp.setPointerCapture(e.pointerId)}catch(_){}
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){ // a second finger means zoom/pan: drop whatever one-finger action was starting
+    envPending=null; if(envStroke){ envStroke=null; envEnd(); } if(envCircle){ envCircle.el.remove(); envCircle=null; }
     fogPending=null; if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
+  if(ptrs.size===1&&mode==='env'&&envTool!=='pan'&&amDM()){
+    const c=toCells(e.clientX,e.clientY); gesture=null; clearTimeout(lpTimer);
+    const onTok=e.target.closest&&e.target.closest('.tok');
+    if(onTok){ envPending={pid:e.pointerId,c,sx:e.clientX,sy:e.clientY,tokId:onTok.dataset.id}; return; }
+    startEnvAction(e.pointerId,c); return;
+  }
   if(ptrs.size===1&&mode==='fog'&&game.fog&&fogTool!=='pan'&&canWrite!==false){
     const c=toCells(e.clientX,e.clientY); gesture=null; clearTimeout(lpTimer);
     const onTok=e.target.closest&&e.target.closest('.tok');
@@ -1218,6 +1418,9 @@ vp.addEventListener('pointerdown',e=>{
 vp.addEventListener('pointermove',e=>{
   if(!ptrs.has(e.pointerId)) return;
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(envPending&&envPending.pid===e.pointerId){ if(Math.hypot(e.clientX-envPending.sx,e.clientY-envPending.sy)<=6) return; const ep=envPending; envPending=null; startEnvAction(ep.pid,ep.c); }
+  if(envStroke&&envStroke.pid===e.pointerId){ const c=toCells(e.clientX,e.clientY); envStrokeTo(envStroke.last,c); envStroke.last=c; return; }
+  if(envCircle&&envCircle.pid===e.pointerId){ const c=toCells(e.clientX,e.clientY); let r=Math.hypot(c.x-envCircle.c.x,c.y-envCircle.c.y); if(snap) r=Math.max(1,Math.round(r)); envCircle.r=r; drawEnvCircle(); return; }
   if(fogPending&&fogPending.pid===e.pointerId){ if(Math.hypot(e.clientX-fogPending.sx,e.clientY-fogPending.sy)<=6) return; const fp=fogPending; fogPending=null; startFogAction(fp.pid,fp.c); }
   if(fogStroke&&fogStroke.pid===e.pointerId){ const c=toCells(e.clientX,e.clientY); paintFog(fogStroke.last,c,fogStroke.v); fogStroke.last=c; return; }
   if(fogBoxDrag&&fogBoxDrag.pid===e.pointerId){ fogBoxDrag.b=toCells(e.clientX,e.clientY); placeBox(fogBoxDrag.el,boxCells(fogBoxDrag.a,fogBoxDrag.b)); return; }
@@ -1260,6 +1463,10 @@ function pointerEnd(e){
   ptrs.delete(e.pointerId); clearTimeout(lpTimer);
   if(localDrag&&localDrag.pid===e.pointerId){ finishDrag(e.type==='pointercancel'); return; }
   if(mapDrag&&mapDrag.pid===e.pointerId){ finishMapDrag(e.type==='pointercancel'); return; }
+  if(envPending&&envPending.pid===e.pointerId){ const ep=envPending; envPending=null; if(e.type==='pointerup') select(ep.tokId); return; }
+  if(envStroke&&envStroke.pid===e.pointerId){ envStroke=null; envEnd(); return; }
+  if(envCircle&&envCircle.pid===e.pointerId){ const d=envCircle; envCircle=null; d.el.remove();
+    if(e.type==='pointerup'&&d.r>0.2){ envBegin(); envDisc(envType,d.c.x,d.c.y,d.r,true); envEnd(); envChanged(); queueEnvSend(); } return; }
   if(fogPending&&fogPending.pid===e.pointerId){ const fp=fogPending; fogPending=null; if(e.type==='pointerup') select(fp.tokId); return; }
   if(fogStroke&&fogStroke.pid===e.pointerId){ fogStroke=null; fogEnd(); return; }
   if(fogBoxDrag&&fogBoxDrag.pid===e.pointerId){ const d=fogBoxDrag; fogBoxDrag=null; d.el.remove(); if(e.type==='pointerup'){ const [x0,y0,x1,y1]=boxCells(d.a,d.b); fogFill(x0,y0,x1,y1,d.v); } return; }
@@ -1336,9 +1543,9 @@ window.addEventListener('resize',()=>{ if(!fitted) fit(); });
 /* ---------------- panels ---------------- */
 function openPanel(m,title){
   mode=m; render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
-  for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bInvite','invite'],['#bAcct','account']]) $(b).classList.toggle('on',k===m);
+  for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bEnv','env'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bInvite','invite'],['#bAcct','account']]) $(b).classList.toggle('on',k===m);
 }
-function closePanel(){ mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bBank','#bDice','#bTurns','#bInvite','#bAcct']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
+function closePanel(){ mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bBank','#bDice','#bTurns','#bInvite','#bAcct']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
 $('#pclose').onclick=closePanel;
 function select(id){
   selected=id&&tokens.has(id)?id:null; render();
@@ -1352,6 +1559,7 @@ $('#bDice').onclick=()=>mode==='dice'?closePanel():showDice();
 $('#bTurns').onclick=()=>mode==='turns'?closePanel():showTurns();
 $('#bFog').onclick=()=>mode==='fog'?closePanel():showFog();
 $('#bBank').onclick=()=>mode==='lib'?closePanel():showLibrary();
+$('#bEnv').onclick=()=>mode==='env'?closePanel():showEnv();
 $('#bAcct').onclick=()=>mode==='account'?closePanel():showAccount();
 $('#bInvite').onclick=()=>mode==='invite'?closePanel():(roomCode?showInvite():showLobby());
 function centerCell(sz=1){ const r=vp.getBoundingClientRect(); const b=toBoard(r.left+r.width/2,r.top+r.height/2); return {x:Math.round((b.x-game.offX)/game.cell-sz/2), y:Math.round((b.y-game.offY)/game.cell-sz/2)}; }
@@ -2045,6 +2253,49 @@ function fillMap(){
     el('button',{class:'big',text:'⧉ Duplicate',onclick:()=>{ const c={...m}; const nid=createMap({...c,x:+m.x+ +m.w+1,z:Math.max(...zs)+1,locked:false}); selMap=nid; fillMap(); setTimeout(fit,40); }}),
     del]));
   u.selBox.className='selcard'; u.selBox.append(...kids);
+}
+
+/* ---- Elements panel (DM) ---- */
+let envType='fire', envTool='paint', envBrush=clamp(num(ls.get('envr',1),1),0.25,6), envErase=false, envEraseAll=false;
+let envStroke=null, envCircle=null, envPending=null;
+function showEnv(){ select(null); openPanel('env','Elements'); render(); fillEnv(); }
+function fillEnv(){
+  if(mode!=='env') return; pbody.textContent='';
+  envErase=envTool==='erase';
+  const kinds=el('div',{class:'chips'});
+  for(const k in ENV_KINDS) kinds.append(el('button',{class:'chip'+(envType===k?' on':''),text:ENV_KINDS[k].icon+' '+ENV_KINDS[k].label,onclick:()=>{ envType=k; if(envTool==='erase'&&!envEraseAll){} fillEnv(); }}));
+  const tools=el('div',{class:'chips'});
+  for(const [k,l] of [['paint','🖌 Paint'],['circle','◯ Circle'],['erase','🧽 Erase'],['pan','✋ Move map']]) tools.append(el('button',{class:'chip'+(envTool===k?' on':''),text:l,onclick:()=>{ envTool=k; render(); fillEnv(); }}));
+  const fmt=v=>`${(v*2).toFixed(v*2%1?1:0)} squares across (${Math.round(v*2*5)} ft)`;
+  const lab=el('span',{class:'hint',style:'margin:6px 0 0',text:fmt(envBrush)});
+  const sl=el('input',{type:'range',min:'0.25',max:'6',step:'0.25'}); sl.value=envBrush;
+  sl.addEventListener('input',()=>{ envBrush=clamp(num(sl.value,1),0.25,6); lab.textContent=fmt(envBrush); ls.set('envr',envBrush); });
+  const eraseWhat=el('div',{class:'chips',style:'margin-top:8px'});
+  for(const [all,l] of [[false,'Only '+ENV_KINDS[envType].label.toLowerCase()],[true,'Everything']]) eraseWhat.append(el('button',{class:'chip'+(envEraseAll===all?' on':''),text:l,onclick:()=>{ envEraseAll=all; fillEnv(); }}));
+  let armed=false;
+  const clearAll=el('button',{class:'big',text:'Clear everything',onclick:()=>{ if(!armed){ armed=true; clearAll.textContent='Tap again to clear'; setTimeout(()=>{armed=false;clearAll.textContent='Clear everything';},2500); return; } envClearType('all'); }});
+  const hint={paint:'Drag on the map to paint. Two fingers (or the mouse wheel) zoom and move.',circle:'Drag out from the center of the area — the size shows in feet (a fireball is 20 ft). With snapping on, it snaps to whole squares.',erase:'Drag over the map to erase.',pan:'Drag to move around the map.'}[envTool];
+  pbody.append(
+    el('p',{class:'hint',style:'margin:0 0 12px',text:'Paint fire, ice, snow, smoke or poison gas onto the map. Everyone sees it move live; fog of war still hides it.'}),
+    el('div',{class:'sec'},[el('label',{text:'Element'}),kinds]),
+    el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
+    (envTool==='paint'||envTool==='erase')?el('div',{class:'sec'},[el('label',{text:'Brush size'}),sl,lab,envTool==='erase'?eraseWhat:null]):null,
+    el('div',{class:'row'},[el('button',{class:'big',text:'Clear all '+ENV_KINDS[envType].label.toLowerCase(),onclick:()=>envClearType(envType)}),clearAll])
+  );
+}
+function startEnvAction(pid,c){
+  if(envTool==='circle'){
+    if(snap) c={x:Math.round(c.x),y:Math.round(c.y)};
+    const e=el('div',{class:'envcircle'},[el('span')]); fx.append(e);
+    envCircle={pid,c,r:0,el:e}; drawEnvCircle(); return;
+  }
+  envBegin(); envStroke={pid,last:c}; envStrokeTo(c,c);
+}
+function drawEnvCircle(){
+  const d=envCircle; if(!d) return; const c=game.cell, R=d.r*c;
+  d.el.style.left=(game.offX+d.c.x*c-R)+'px'; d.el.style.top=(game.offY+d.c.y*c-R)+'px'; d.el.style.width=d.el.style.height=(2*R)+'px';
+  d.el.style.setProperty('--ec',{fire:'#ff8a3d',ice:'#9fdcff',snow:'#ffffff',smoke:'#b9b9c4',poison:'#8cf05a'}[envType]);
+  const sp=d.el.firstChild; sp.textContent=`${Math.round(d.r*5)} ft`; sp.style.fontSize=Math.max(12,14/view.s)+'px';
 }
 
 /* ---- fog panel ---- */

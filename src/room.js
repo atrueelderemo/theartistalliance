@@ -16,6 +16,8 @@ const MAX_FOG_CHUNKS = 3000;
 const MAX_PLAYERS = 100;
 const FOG_KEY = /^-?\d{1,5},-?\d{1,5}$/;
 const FOG_BITS = /^[0-9a-f]{64}$/;
+const ENV_TYPES = new Set(["fire", "ice", "snow", "smoke", "poison"]);
+const MAX_ENV_CHUNKS = 4000;
 const MAX_ROLLS = 40;
 const MAX_MSG = 32 * 1024;
 
@@ -82,11 +84,14 @@ async function snapshot(store) {
   for (const [k, v] of await store.list("map:")) maps[k.slice(4)] = v;
   const fog = {};
   for (const [k, v] of await store.list("fog:")) fog[k.slice(4)] = v;
+  const env = {}; // { fire: { "cx,cy": hex }, ... }
+  for (const [k, v] of await store.list("env:")) { const [, type, ck] = k.split(":"); (env[type] = env[type] || {})[ck] = v; }
   return {
     game: (await store.get("game")) || {},
     tokens,
     maps,
     fog,
+    env,
     rolls: (await store.get("rolls")) || [],
     meta: await getMeta(store),
   };
@@ -291,6 +296,34 @@ export async function handleMessage(store, sockets, ws, raw) {
       broadcast(sockets, { t: "fog", chunks: out }, ws);
       return;
     }
+    case "env": {
+      // Painted fire, ice, snow, smoke and poison: one bit layer per element, same chunks as fog.
+      if (!ENV_TYPES.has(m.type) || !Array.isArray(m.chunks)) return;
+      if (!isDM(await getMeta(store), me)) {
+        const back = {};
+        for (const c of m.chunks.slice(0, 200)) if (isObj(c) && FOG_KEY.test(c.k)) back[c.k] = (await store.get(`env:${m.type}:${c.k}`)) || null;
+        send(ws, { t: "env", type: m.type, chunks: back });
+        return deny(ws, "Only the DM can paint the environment.");
+      }
+      const out = {};
+      let n = (await store.list("env:")).size;
+      for (const c of m.chunks.slice(0, 200)) {
+        if (!isObj(c) || !FOG_KEY.test(c.k) || !FOG_BITS.test(c.b)) continue;
+        const key = `env:${m.type}:${c.k}`;
+        if (/^0+$/.test(c.b)) { await store.delete(key); out[c.k] = null; continue; }
+        if (!(await store.get(key))) { if (n >= MAX_ENV_CHUNKS) continue; n++; }
+        await store.put(key, c.b); out[c.k] = c.b;
+      }
+      broadcast(sockets, { t: "env", type: m.type, chunks: out }, ws);
+      return;
+    }
+    case "envclear": {
+      if (!isDM(await getMeta(store), me)) return deny(ws, "Only the DM can paint the environment.");
+      const only = ENV_TYPES.has(m.type) ? m.type : null;
+      for (const k of (await store.list(only ? `env:${only}:` : "env:")).keys()) await store.delete(k);
+      broadcast(sockets, { t: "envclear", type: only }, ws);
+      return;
+    }
     case "fogclear": {
       if (!isDM(await getMeta(store), me)) return deny(ws, "Only the DM can change the fog.");
       for (const k of (await store.list("fog:")).keys()) await store.delete(k);
@@ -368,7 +401,7 @@ export async function exportTable(store, imgs, key) {
   for (const m of Object.values(snap.maps)) if (okId(m.img)) used.add(m.img);
   const images = {};
   for (const id of used) { const im = await imgs.get(id); if (im) images[id] = { type: im.type, data: b64(im.bytes) }; }
-  return { status: 200, body: { app: "battle-map", version: 1, exportedAt: new Date().toISOString(), game: snap.game, tokens: snap.tokens, maps: snap.maps, fog: snap.fog, rolls: snap.rolls, images } };
+  return { status: 200, body: { app: "battle-map", version: 1, exportedAt: new Date().toISOString(), game: snap.game, tokens: snap.tokens, maps: snap.maps, fog: snap.fog, env: snap.env, rolls: snap.rolls, images } };
 }
 
 export async function restoreTable(store, imgs, key, data, sockets) {
@@ -379,13 +412,18 @@ export async function restoreTable(store, imgs, key, data, sockets) {
     if (!okId(id) || !isObj(im) || !/^image\/(png|jpeg|webp|gif)$/.test(im.type) || typeof im.data !== "string") continue;
     if (!(await imgs.get(id))) await imgs.put(id, im.type, unb64(im.data));
   }
-  for (const prefix of ["tok:", "map:", "fog:"]) for (const k of (await store.list(prefix)).keys()) await store.delete(k);
+  for (const prefix of ["tok:", "map:", "fog:", "env:"]) for (const k of (await store.list(prefix)).keys()) await store.delete(k);
   let n = 0;
   for (const [id, t] of Object.entries(data.tokens)) if (okId(id) && isObj(t) && n++ < MAX_TOKENS) await store.put("tok:" + id, t);
   n = 0;
   for (const [id, m] of Object.entries(data.maps)) if (okId(id) && isObj(m) && n++ < MAX_MAPS) await store.put("map:" + id, m);
   n = 0;
   for (const [k, b] of Object.entries(isObj(data.fog) ? data.fog : {})) if (FOG_KEY.test(k) && FOG_BITS.test(b) && n++ < MAX_FOG_CHUNKS) await store.put("fog:" + k, b);
+  n = 0;
+  for (const [type, chunks] of Object.entries(isObj(data.env) ? data.env : {})) {
+    if (!ENV_TYPES.has(type) || !isObj(chunks)) continue;
+    for (const [k, b] of Object.entries(chunks)) if (FOG_KEY.test(k) && FOG_BITS.test(b) && n++ < MAX_ENV_CHUNKS) await store.put(`env:${type}:${k}`, b);
+  }
   await store.put("game", isObj(data.game) ? data.game : {});
   await store.put("rolls", Array.isArray(data.rolls) ? data.rolls.slice(0, MAX_ROLLS) : []);
   broadcast(sockets, { t: "reload" }); // everyone reloads into the restored table
