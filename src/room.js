@@ -348,3 +348,46 @@ export async function handleMessage(store, sockets, ws, raw) {
     }
   }
 }
+
+// ---------------- backups (DM only) ----------------
+// `imgs` offers: list() -> [id], get(id) -> {type, bytes: Uint8Array} | null, put(id, type, bytes).
+const b64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = (s) => { const bin = atob(s); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
+
+async function dmFromKey(store, key) {
+  if (typeof key !== "string" || !/^[0-9a-f]{32,64}$/.test(key)) return false;
+  const meta = await getMeta(store);
+  return meta.dm.includes(await pidOf(key));
+}
+
+export async function exportTable(store, imgs, key) {
+  if (!(await dmFromKey(store, key))) return { status: 403, body: { error: "Only the DM can download a backup." } };
+  const snap = await snapshot(store);
+  const used = new Set();
+  for (const t of Object.values(snap.tokens)) if (okId(t.img)) used.add(t.img);
+  for (const m of Object.values(snap.maps)) if (okId(m.img)) used.add(m.img);
+  const images = {};
+  for (const id of used) { const im = await imgs.get(id); if (im) images[id] = { type: im.type, data: b64(im.bytes) }; }
+  return { status: 200, body: { app: "battle-map", version: 1, exportedAt: new Date().toISOString(), game: snap.game, tokens: snap.tokens, maps: snap.maps, fog: snap.fog, rolls: snap.rolls, images } };
+}
+
+export async function restoreTable(store, imgs, key, data, sockets) {
+  if (!(await dmFromKey(store, key))) return { status: 403, body: { error: "Only the DM can restore a backup." } };
+  if (!isObj(data) || data.app !== "battle-map" || !isObj(data.tokens) || !isObj(data.maps)) return { status: 400, body: { error: "That file isn't a Battle Map backup." } };
+  // images first, so nothing points at a missing picture
+  for (const [id, im] of Object.entries(isObj(data.images) ? data.images : {})) {
+    if (!okId(id) || !isObj(im) || !/^image\/(png|jpeg|webp|gif)$/.test(im.type) || typeof im.data !== "string") continue;
+    if (!(await imgs.get(id))) await imgs.put(id, im.type, unb64(im.data));
+  }
+  for (const prefix of ["tok:", "map:", "fog:"]) for (const k of (await store.list(prefix)).keys()) await store.delete(k);
+  let n = 0;
+  for (const [id, t] of Object.entries(data.tokens)) if (okId(id) && isObj(t) && n++ < MAX_TOKENS) await store.put("tok:" + id, t);
+  n = 0;
+  for (const [id, m] of Object.entries(data.maps)) if (okId(id) && isObj(m) && n++ < MAX_MAPS) await store.put("map:" + id, m);
+  n = 0;
+  for (const [k, b] of Object.entries(isObj(data.fog) ? data.fog : {})) if (FOG_KEY.test(k) && FOG_BITS.test(b) && n++ < MAX_FOG_CHUNKS) await store.put("fog:" + k, b);
+  await store.put("game", isObj(data.game) ? data.game : {});
+  await store.put("rolls", Array.isArray(data.rolls) ? data.rolls.slice(0, MAX_ROLLS) : []);
+  broadcast(sockets, { t: "reload" }); // everyone reloads into the restored table
+  return { status: 200, body: { ok: true } };
+}

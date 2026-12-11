@@ -5,7 +5,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { handleMessage, sendPeers, rid } from "../src/room.js";
+import { handleMessage, sendPeers, rid, exportTable, restoreTable } from "../src/room.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../public");
 const rooms = new Map(); // code -> {data: Map, socks: Set, imgs: Map}
@@ -35,6 +35,13 @@ const server = http.createServer(async (req, res) => {
       const chunks = []; for await (const c of req) chunks.push(c);
       const id = rid(); r.imgs.set(id, { type: req.headers["content-type"], buf: Buffer.concat(chunks) });
       res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ id }));
+    }
+    if ((sub === "/export" || sub === "/restore") && req.method === "POST") {
+      const chunks = []; for await (const c of req) chunks.push(c);
+      let body; try { body = JSON.parse(Buffer.concat(chunks).toString()); } catch { res.writeHead(400); return res.end("{}"); }
+      const imgs = { get: async (id) => { const i = r.imgs.get(id); return i ? { type: i.type, bytes: new Uint8Array(i.buf) } : null; }, put: async (id, type, bytes) => void r.imgs.set(id, { type, buf: Buffer.from(bytes) }) };
+      const out = sub === "/export" ? await exportTable(storeOf(r), imgs, body.key) : await restoreTable(storeOf(r), imgs, body.key, body.data, () => [...r.socks]);
+      res.writeHead(out.status, { "Content-Type": "application/json" }); return res.end(JSON.stringify(out.body));
     }
     const im = /^\/img\/(\w+)$/.exec(sub);
     if (im && r.imgs.has(im[1])) { const i = r.imgs.get(im[1]); res.writeHead(200, { "Content-Type": i.type }); return res.end(i.buf); }

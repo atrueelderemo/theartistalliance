@@ -440,6 +440,7 @@ function onMsg(m){
     case 'drag': if(typeof m.id==='string'&&tokens.has(m.id)&&Number.isFinite(m.x)&&Number.isFinite(m.y)){ remoteDrag.set(m.id,{x:m.x,y:m.y,live:true}); dragFrom.set(m.from,m.id); render(); } break;
     case 'dragend': { const id=dragFrom.get(m.from); dragFrom.delete(m.from); const r=id&&remoteDrag.get(id); if(r){ r.live=false; r.until=Date.now()+1200; setTimeout(render,1300); render(); } break; }
     case 'ping': if(Number.isFinite(m.x)&&Number.isFinite(m.y)) showPing(m.x,m.y,okColor(m.color)?m.color:'#e3ae55'); break;
+    case 'reload': toast('The DM restored a backup — reloading…'); setTimeout(()=>location.reload(),900); break;
     case 'dmcode': if(typeof m.code==='string'){ dmCode=m.code; if(mode==='invite'){ const y=pbody.scrollTop; showInvite(); pbody.scrollTop=y; } } break;
     case 'bank': if(Array.isArray(m.items)){ bank=m.items; if(mode==='bank') fillBank(); if(mode==='token') fillToken(); } break;
     case 'meta': if(m.meta&&typeof m.meta==='object'){ const was=amDM(); meta=m.meta; applyRole(); if(mode==='invite'){ const y=pbody.scrollTop; showInvite(); pbody.scrollTop=y; } if(was!==amDM()) toast(amDM()?'You’re now a DM for this table.':'You’re now a player at this table.'); } break;
@@ -604,6 +605,42 @@ function playersList(){
   box.append(el('p',{class:'hint',text:meta.dmLocked?'The DM role was handed over and is now permanent.':amDM()?'You can hand the DM role to another player once. It’s permanent: you’ll become a player and it can’t be changed again.':'The table’s creator is DM unless they hand it to someone.'}));
   return box;
 }
+// DM only: download the whole table (with pictures) to a file, or put a saved one back.
+function backupBox(){
+  if(!amDM()) return null;
+  const status=el('p',{class:'hint'});
+  const down=el('button',{class:'big',text:'⬇ Download backup',onclick:async()=>{
+    down.disabled=true; status.textContent='Preparing backup…';
+    try{
+      const r=await fetch('/api/r/'+roomCode+'/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:myKey})});
+      const j=await r.json(); if(!r.ok) throw new Error(j.error||'Backup failed');
+      const blob=new Blob([JSON.stringify(j)],{type:'application/json'}), a=document.createElement('a');
+      a.href=URL.createObjectURL(blob); a.download=`battle-map-${roomCode}-${new Date().toISOString().slice(0,10)}.json`; document.body.append(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),5000); status.textContent=`Backup saved (${Math.max(1,Math.round(blob.size/1024))} KB). Keep it somewhere safe.`;
+    }catch(e){ status.textContent=String(e.message||e); }
+    down.disabled=false; }});
+  const file=el('input',{type:'file',accept:'application/json,.json',style:'display:none'});
+  let pending=null;
+  const up=el('button',{class:'big',text:'⬆ Restore a backup',onclick:async()=>{
+    if(!pending){ file.click(); return; }
+    up.disabled=true; status.textContent='Restoring…';
+    try{
+      const r=await fetch('/api/r/'+roomCode+'/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:myKey,data:pending})});
+      const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Restore failed');
+      status.textContent='Restored. Reloading…';
+    }catch(e){ status.textContent=String(e.message||e); up.disabled=false; pending=null; up.textContent='⬆ Restore a backup'; }
+  }});
+  file.addEventListener('change',async()=>{
+    const f=file.files[0]; file.value=''; if(!f) return;
+    try{ const d=JSON.parse(await f.text()); if(!d||d.app!=='battle-map') throw 0; pending=d;
+      const when=d.exportedAt?new Date(d.exportedAt).toLocaleString():'unknown date';
+      up.textContent='Tap again to replace this table'; up.style.borderColor='#7a3030'; up.style.color='#ffb3ad';
+      status.textContent=`Backup from ${when}: ${Object.keys(d.maps||{}).length} maps, ${Object.keys(d.tokens||{}).length} tokens. Restoring replaces everything on this table.`;
+    }catch(e){ pending=null; status.textContent='That file isn’t a Battle Map backup.'; }
+  });
+  return el('div',{class:'sec'},[el('label',{text:'Backup'}),el('div',{class:'row'},[down,up,file]),status,
+    el('p',{class:'hint',text:'Saves the maps, tokens, pictures, fog and turn order. Restoring replaces everything on this table — it also works on a brand-new table.'})]);
+}
 function dmCodeBox(){
   if(amDM()&&dmCode){
     let shown=false; const v=el('div',{style:'font:700 20px Cinzel,serif;color:var(--gold2);letter-spacing:.04em;margin:4px 0',text:'••••••••••'});
@@ -632,6 +669,7 @@ function showInvite(){
     el('div',{class:'sec'},[el('label',{text:'Send this link to your friends'}),inp,copy,share,el('p',{class:'hint',text:'Anyone with the link can join. Players can only move their own tokens; you decide who’s DM below.'})]),
     el('div',{class:'sec'},[el('label',{text:'Players & DM'}),playersList()]),
     dmCodeBox(),
+    backupBox(),
     el('div',{class:'sec'},[el('label',{text:'Your name'}),name]),
     el('div',{class:'sec'},[el('label',{text:'Your color'}),swatchRow(saveMe)]),
     el('button',{class:'big',style:'width:100%',text:'Leave this table',onclick:()=>{ location.hash=''; location.reload(); }})

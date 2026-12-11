@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { handleMessage, sendPeers, rid } from "./room.js";
+import { handleMessage, sendPeers, rid, exportTable, restoreTable } from "./room.js";
 
 const ROOM_RE = /^\/api\/r\/([a-z0-9-]{3,40})(\/.*)?$/;
 const MAX_IMG = 10 * 1024 * 1024;
@@ -33,6 +33,23 @@ export class Table extends DurableObject {
       put: (k, v) => st.put(k, v),
       delete: (k) => st.delete(k),
       list: (prefix) => st.list({ prefix }),
+    };
+  }
+
+  // Image storage for backups: chunked rows in this table's SQLite.
+  imgs() {
+    const sql = this.ctx.storage.sql;
+    return {
+      get: async (id) => {
+        const rows = sql.exec("SELECT type, data FROM img WHERE id = ? ORDER BY part", id).toArray();
+        if (!rows.length) return null;
+        const parts = rows.map((r) => new Uint8Array(r.data)); const out = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
+        let o = 0; for (const p of parts) { out.set(p, o); o += p.byteLength; }
+        return { type: rows[0].type, bytes: out };
+      },
+      put: async (id, type, bytes) => {
+        for (let i = 0, part = 0; i < bytes.byteLength; i += CHUNK, part++) sql.exec("INSERT OR REPLACE INTO img (id, part, type, data) VALUES (?, ?, ?, ?)", id, part, type, bytes.slice(i, i + CHUNK));
+      },
     };
   }
 
@@ -72,6 +89,15 @@ export class Table extends DurableObject {
         this.ctx.storage.sql.exec("INSERT INTO img (id, part, type, data) VALUES (?, ?, ?, ?)", id, part, type, buf.slice(i, i + CHUNK));
       }
       return json({ id });
+    }
+
+    if ((sub === "/export" || sub === "/restore") && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "Couldn't read that request." }, 400); }
+      const r = sub === "/export"
+        ? await exportTable(this.store, this.imgs(), body && body.key)
+        : await restoreTable(this.store, this.imgs(), body && body.key, body && body.data, () => this.sockets());
+      return json(r.body, r.status);
     }
 
     const im = /^\/img\/([A-Za-z0-9]{1,64})$/.exec(sub);
