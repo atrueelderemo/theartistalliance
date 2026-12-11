@@ -298,13 +298,8 @@ export async function handleMessage(store, sockets, ws, raw) {
     }
     case "env": {
       // Painted fire, ice, snow, smoke and poison: one bit layer per element, same chunks as fog.
+      // Open to everyone for now (spellcasters paint their own spells); clearing it all is DM-only.
       if (!ENV_TYPES.has(m.type) || !Array.isArray(m.chunks)) return;
-      if (!isDM(await getMeta(store), me)) {
-        const back = {};
-        for (const c of m.chunks.slice(0, 200)) if (isObj(c) && FOG_KEY.test(c.k)) back[c.k] = (await store.get(`env:${m.type}:${c.k}`)) || null;
-        send(ws, { t: "env", type: m.type, chunks: back });
-        return deny(ws, "Only the DM can paint the environment.");
-      }
       const out = {};
       let n = (await store.list("env:")).size;
       for (const c of m.chunks.slice(0, 200)) {
@@ -318,7 +313,7 @@ export async function handleMessage(store, sockets, ws, raw) {
       return;
     }
     case "envclear": {
-      if (!isDM(await getMeta(store), me)) return deny(ws, "Only the DM can paint the environment.");
+      if (!isDM(await getMeta(store), me)) return deny(ws, "Only the DM can clear all the elements at once.");
       const only = ENV_TYPES.has(m.type) ? m.type : null;
       for (const k of (await store.list(only ? `env:${only}:` : "env:")).keys()) await store.delete(k);
       broadcast(sockets, { t: "envclear", type: only }, ws);

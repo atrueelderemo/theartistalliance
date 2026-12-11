@@ -68,6 +68,8 @@ function cleanItem(kind, d) { // keep library items tidy and small
 }
 
 // req: { path, method, token, body } -> { status, body } (body may be { bytes, type } for images)
+const TABLE_RE = /^[a-z0-9-]{3,40}$/; const MAX_TABLES = 50;
+
 export async function handleAccount(store, req) {
   const { path, method } = req;
   const b = isObj(req.body) ? req.body : {};
@@ -144,7 +146,29 @@ export async function handleAccount(store, req) {
     for (const k of (await store.list("lib:" + u.uid + ":")).keys()) await store.delete(k);
     for (const [k, m] of await store.list("limg:")) if (m.uid === u.uid) { for (let i = 0; i < m.parts; i++) await store.delete(`limgp:${k.slice(5)}:${i}`); await store.delete(k); }
     for (const [k, x] of await store.list("sess:")) if (x.uid === u.uid) await store.delete(k);
+    for (const k of (await store.list("tbl:" + u.uid + ":")).keys()) await store.delete(k);
     await store.delete("user:" + s.username);
+    return ok({ ok: true });
+  }
+
+  // ---- your tables: the games you've played, so any device can jump back in ----
+  if (path === "/api/tables" && method === "GET") {
+    const tables = [...(await store.list("tbl:" + u.uid + ":")).values()].sort((a, c) => (c.at || 0) - (a.at || 0));
+    return ok({ tables });
+  }
+  if (path === "/api/tables" && method === "POST") {
+    const code = String(b.code || "");
+    if (!TABLE_RE.test(code)) return err(400, "Bad table code.");
+    const key = "tbl:" + u.uid + ":" + code, cur = (await store.get(key)) || {};
+    const row = { code, at: Date.now(), dm: !!b.dm, name: typeof b.name === "string" ? b.name.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40) : (cur.name || "") };
+    await store.put(key, row);
+    const all = [...(await store.list("tbl:" + u.uid + ":")).entries()].sort((a, c) => (c[1].at || 0) - (a[1].at || 0));
+    for (const [k] of all.slice(MAX_TABLES)) await store.delete(k);
+    return ok({ table: row });
+  }
+  if (path === "/api/tables" && method === "DELETE") {
+    if (!TABLE_RE.test(String(b.code || ""))) return err(400, "Bad table code.");
+    await store.delete("tbl:" + u.uid + ":" + b.code);
     return ok({ ok: true });
   }
 

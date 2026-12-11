@@ -31,7 +31,7 @@ function frame(str) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
-  if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/lib")) {
+  if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/lib") || url.pathname === "/api/tables") {
     const chunks = []; for await (const c of req) chunks.push(c); const raw = Buffer.concat(chunks);
     const auth = req.headers.authorization || "";
     const q = { path: url.pathname, method: req.method, token: auth.startsWith("Bearer ") ? auth.slice(7) : null };

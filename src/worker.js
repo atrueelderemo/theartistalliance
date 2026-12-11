@@ -14,7 +14,7 @@ export default {
       const stub = env.TABLE.get(env.TABLE.idFromName(m[1]));
       return stub.fetch(request);
     }
-    if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/lib")) {
+    if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/lib") || url.pathname === "/api/tables") {
       return env.ACCOUNTS.get(env.ACCOUNTS.idFromName("accounts")).fetch(request);
     }
     if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });

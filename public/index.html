@@ -192,6 +192,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #panel h2{margin:0;font:700 17px Cinzel,serif;letter-spacing:.05em;color:var(--gold2)}
 #panel .x{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:18px;line-height:1}
 #pbody{overflow:auto;padding:14px 16px 20px;-webkit-overflow-scrolling:touch}
+body.lowpeople #people{top:auto;bottom:12px}
+body.lowpeople #toasts{bottom:64px}
 @media (max-width:1060px){
   .brand{display:none}
   #people{top:auto;bottom:12px}
@@ -410,10 +412,10 @@ function send(m){ // persistent changes: kept and re-sent if we're offline
   outbox.push(m); if(outbox.length>300) outbox.shift();
 }
 function sendLive(m){ if(connected&&ws&&ws.readyState===1){ ws.send(JSON.stringify(m)); return true; } return false; }
-function updateStatus(){
+function updateStatus(){ setTimeout(placePeople,0);
   if(!roomCode){ setStatus('','Not at a table'); return; }
   if(!connected){ setStatus(everConnected?'off':'',everConnected?'Reconnecting…':'Connecting…'); return; }
-  setStatus('live', peers.length>1?`Live · ${peers.length} here`:'Live');
+  const n=people().length; setStatus('live', n>1?`Live · ${n} here`:'Live');
 }
 
 function onMsg(m){
@@ -437,7 +439,7 @@ function onMsg(m){
       if(selected&&!tokens.has(selected)) select(null);
       if(selMap&&!maps.has(selMap)) selMap=null;
       migrateLegacyMap();
-      applyRole(); upgradeFog(); render(); refreshPanels(); renderPeople(); updateStatus();
+      applyRole(); upgradeFog(); render(); refreshPanels(); renderPeople(); updateStatus(); saveTableVisit();
       if(!everConnected){ everConnected=true; fitted=false; setTimeout(fit,30); }
       break;
     }
@@ -461,7 +463,7 @@ function onMsg(m){
     case 'reload': toast('The DM restored a backup — reloading…'); setTimeout(()=>location.reload(),900); break;
     case 'dmcode': if(typeof m.code==='string'){ dmCode=m.code; if(mode==='invite'){ const y=pbody.scrollTop; showInvite(); pbody.scrollTop=y; } } break;
     case 'bank': if(Array.isArray(m.items)){ bank=m.items; refreshLibViews(); } break;
-    case 'meta': if(m.meta&&typeof m.meta==='object'){ const was=amDM(); meta=m.meta; applyRole(); if(mode==='invite'){ const y=pbody.scrollTop; showInvite(); pbody.scrollTop=y; } if(was!==amDM()) toast(amDM()?'You’re now a DM for this table.':'You’re now a player at this table.'); } break;
+    case 'meta': if(m.meta&&typeof m.meta==='object'){ const was=amDM(); meta=m.meta; applyRole(); if(mode==='invite'){ const y=pbody.scrollTop; showInvite(); pbody.scrollTop=y; } if(was!==amDM()){ saveTableVisit(); } if(was!==amDM()) toast(amDM()?'You’re now a DM for this table.':'You’re now a player at this table.'); } break;
     case 'peers': peers=Array.isArray(m.peers)?m.peers:[];
       for(const [from,id] of dragFrom) if(!peers.some(p=>p.id===from)){ dragFrom.delete(from); remoteDrag.delete(id); }
       renderPeople(); updateStatus(); render(); break;
@@ -556,18 +558,25 @@ function applyRole(){
     ro.append(document.createTextNode('This table doesn’t have a DM yet. '),el('button',{class:'chip on',style:'margin-left:8px;height:32px',text:'Claim DM',onclick:()=>sendLive({t:'claimdm'})}));
     ro.style.display='block';
   } else ro.style.display='none';
-  for(const b of ['#bMap','#bFog','#bEnv']) $(b).style.display=dm?'':'none';
+  for(const b of ['#bMap','#bFog']) $(b).style.display=dm?'':'none';
   $('#eMap').style.display=dm?'':'none';
   $('#eHint').textContent=dm?'Pick a ready-made map or upload your own, then add tokens for your party.':'The DM is setting up the map. Add your character with + Token.';
-  if(!dm&&(mode==='map'||mode==='fog'||mode==='env')) closePanel();
+  if(!dm&&(mode==='map'||mode==='fog')) closePanel();
   if(dm) upgradeFog();
   const mine=[...tokens.values()].some(isMine); $('#bMine').style.display=mine?'':'none';
-  render(); refreshPanels(); renderPeople();
+  render(); refreshPanels(); renderPeople(); setTimeout(placePeople,0);
 }
+// The same person on two devices (same account) shows once.
+function people(){ const seen=new Map(); for(const p of peers){ const k=p.pid||p.id; if(!seen.has(k)||p.id===myId) seen.set(k,p); } return [...seen.values()]; }
+// If the toolbar and the "who's here" pill would overlap, move the pill to the bottom.
+function placePeople(){ const b=document.body; b.classList.remove('lowpeople'); const pe=$('#people'); if(!pe||getComputedStyle(pe).top==='auto') return;
+  const pr=pe.getBoundingClientRect(); let right=0; for(const x of $('#bar').children) if(x.offsetParent){ const r=x.getBoundingClientRect(); if(r.top<pr.bottom) right=Math.max(right,r.right); }
+  if(right>pr.left-8) b.classList.add('lowpeople'); }
+window.addEventListener('resize',()=>placePeople());
 function renderPeople(){
   const box=$('#avatars'); box.textContent='';
-  for(const p of peers.slice(0,8)){
-    const me=p.id===myId, isdm=p.pid&&meta.dm.includes(p.pid), nm=(me?'You':String(p.name||'Someone'))+(isdm?' (DM)':'');
+  for(const p of people().slice(0,8)){
+    const me=p.id===myId||(!!myPid&&p.pid===myPid), isdm=p.pid&&meta.dm.includes(p.pid), nm=(me?'You':String(p.name||'Someone'))+(isdm?' (DM)':'');
     box.append(el('div',{class:'av'+(isdm?' dm':''),style:`background:${okColor(p.color)?p.color:'#666'}`,title:nm,text:(String(p.name||'?')[0]||'?').toUpperCase()}));
   }
 }
@@ -606,7 +615,13 @@ function showLobby(){
     const code=el('input',{class:'in',placeholder:'Table code, e.g. brave-otter-42',autocapitalize:'off',autocorrect:'off'});
     box.append(el('div',{class:'sec',style:'margin-top:16px'},[el('label',{text:'Or join a friend’s table'}),el('div',{class:'row'},[code,el('button',{class:'big',style:'flex:none;padding:0 16px',text:'Join',onclick:()=>{ if(!needName())return; let v=code.value.trim().toLowerCase(); const i=v.indexOf('#'); if(i>=0)v=v.slice(i+1); v=v.replace(/\s+/g,'-'); if(!/^[a-z0-9-]{3,40}$/.test(v)){err.textContent='That code doesn’t look right.';err.style.display='block';return;} roomCode=v; ignoreHash=true; location.hash=v; start(); }})])]));
     const recent=(ls.get('recent',[])||[]).filter(r=>r&&/^[a-z0-9-]{3,40}$/.test(r.code));
-    if(recent.length){ const list=el('div',{class:'chips'}); for(const r of recent) list.append(el('button',{class:'chip',text:r.code,onclick:()=>{ if(!needName())return; roomCode=r.code; ignoreHash=true; location.hash=r.code; start(); }})); box.append(el('div',{class:'sec',style:'margin-top:16px'},[el('label',{text:'Your recent tables'}),list])); }
+    if(account){
+      const sec=el('div',{class:'sec',style:'margin-top:16px'},[el('label',{text:'Your tables'}),el('p',{class:'hint',text:'Loading…'})]); box.append(sec);
+      const go=c=>{ if(!needName())return; roomCode=c; ignoreHash=true; location.hash=c; start(); };
+      loadTables().then(list=>{ const extra=recent.filter(r=>!list.some(t=>t.code===r.code)).map(r=>({code:r.code,at:r.at,dm:false,local:true}));
+        const all=[...list,...extra]; sec.lastChild.remove();
+        sec.append(all.length?tablesList(all.slice(0,12),go):el('p',{class:'hint',text:'Tables you play while signed in show up here on all your devices.'})); });
+    } else if(recent.length){ const list=el('div',{class:'chips'}); for(const r of recent) list.append(el('button',{class:'chip',text:r.code,onclick:()=>{ if(!needName())return; roomCode=r.code; ignoreHash=true; location.hash=r.code; start(); }})); box.append(el('div',{class:'sec',style:'margin-top:16px'},[el('label',{text:'Your recent tables'}),list])); }
   }
   box.append(el('p',{class:'hint',style:'text-align:center;margin:18px 0 0'},[document.createTextNode('By playing you agree to the '),el('a',{href:'/terms.html',target:'_blank',rel:'noopener',style:'color:var(--gold2)',text:'Terms'}),document.createTextNode(' and '),el('a',{href:'/privacy.html',target:'_blank',rel:'noopener',style:'color:var(--gold2)',text:'Privacy Policy'}),document.createTextNode('.')]));
   $('#lobby').style.display='flex';
@@ -1374,7 +1389,7 @@ vp.addEventListener('pointerdown',e=>{
   if(ptrs.size===2){ // a second finger means zoom/pan: drop whatever one-finger action was starting
     envPending=null; if(envStroke){ envStroke=null; envEnd(); } if(envCircle){ envCircle.el.remove(); envCircle=null; }
     fogPending=null; if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
-  if(ptrs.size===1&&mode==='env'&&envTool!=='pan'&&amDM()){
+  if(ptrs.size===1&&mode==='env'&&envTool!=='pan'){
     const c=toCells(e.clientX,e.clientY); gesture=null; clearTimeout(lpTimer);
     const onTok=e.target.closest&&e.target.closest('.tok');
     if(onTok){ envPending={pid:e.pointerId,c,sx:e.clientX,sy:e.clientY,tokId:onTok.dataset.id}; return; }
@@ -1905,7 +1920,24 @@ async function loadAccount(){
   updateAccountBtn(); refreshLibViews();
   if(account&&$('#lobby').style.display==='flex') showLobby();
 }
-function setSignedOut(){ session=null; account=null; library=[]; ls.set('session',null); updateAccountBtn(); refreshLibViews(); }
+// ---- your tables (signed in): every table you play is saved to your account, so any device can open it ----
+let myTables=null;
+function saveTableVisit(){ if(!account||!roomCode) return; api('/api/tables',{body:{code:roomCode,dm:amDM()}}).then(()=>{ myTables=null; }).catch(()=>{}); }
+async function loadTables(){ if(!account) return []; try{ const j=await api('/api/tables'); myTables=j.tables||[]; }catch(e){ myTables=myTables||[]; } return myTables; }
+function ago(t){ const s=(Date.now()-t)/1000; if(s<90) return 'just now'; if(s<3600) return Math.round(s/60)+' min ago'; if(s<86400) return Math.round(s/3600)+' h ago'; const d=Math.round(s/86400); return d===1?'yesterday':d+' days ago'; }
+function tablesList(list,open){
+  const box=el('div');
+  for(const t of list){
+    const here=t.code===roomCode;
+    box.append(el('div',{class:'row',style:'align-items:center;gap:8px;margin-bottom:8px'},[
+      el('div',{style:'flex:1;min-width:0'},[el('div',{style:'font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap',text:t.code}),
+        el('div',{class:'hint',style:'margin:0',text:(t.dm?'DM':'Player')+' · '+(here?'open now':ago(t.at||0))})]),
+      here?el('span',{class:'hint',style:'margin:0',text:'You’re here'}):el('button',{class:'big',style:'flex:none;padding:0 16px',text:'Open',onclick:()=>open(t.code)})]));
+  }
+  return box;
+}
+function openTable(code){ if(code===roomCode) return; ignoreHash=false; location.hash=code; location.reload(); }
+function setSignedOut(){ myTables=null; session=null; account=null; library=[]; ls.set('session',null); updateAccountBtn(); refreshLibViews(); }
 // Your account carries your player identity, so you're the same player on every device.
 function adoptKey(k){
   if(!/^[0-9a-f]{32,64}$/.test(k||'')||k===myKey) return false;
@@ -2052,6 +2084,9 @@ function fillAccount(){
   if(pendingRecovery){ pbody.append(recoveryCard(pendingRecovery,()=>{ pendingRecovery=null; fillAccount(); })); return; }
   if(!account){ pbody.append(authForms((j,switching)=>{ if(j.recoveryCode&&!switching){ pendingRecovery=j.recoveryCode; } else if(j.recoveryCode) ls.set('pendingRecovery',j.recoveryCode); fillAccount(); })); return; }
   const out=el('div');
+  const tablesBox=el('div',{style:'margin-bottom:16px'});
+  const fillTables=list=>{ tablesBox.textContent=''; tablesBox.append(list.length?tablesList(list.slice(0,12),openTable):el('p',{class:'hint',text:'Tables you play while signed in show up here on all your devices.'})); };
+  if(myTables) fillTables(myTables); else { tablesBox.append(el('p',{class:'hint',text:'Loading…'})); loadTables().then(l=>{ if(mode==='account') fillTables(l); }); }
   const field=(ph,type='password')=>el('input',{class:'in',type,placeholder:ph,maxlength:'200'});
   const oldP=field('Current password'), newP=field('New password (8+ characters)'), pw2=field('Password'), pw3=field('Password to confirm');
   const msg=el('p',{class:'hint',style:'min-height:1em'});
@@ -2063,6 +2098,7 @@ function fillAccount(){
   out.append(
     el('div',{class:'ownerbox'},[el('div',{style:'font-weight:700;font-size:17px',text:'👤 '+account.username}),el('p',{class:'hint',style:'margin:4px 0 0',text:`${libLooks().length} saved characters & tokens · ${spells().length} spells`})]),
     el('button',{class:'big',style:'width:100%;margin-bottom:16px',text:'Open my library',onclick:showLibrary}),
+    el('label',{class:'lab',text:'Your tables'}),tablesBox,
     el('label',{class:'lab',text:'Change password'}),el('div',{class:'sec'},[oldP]),el('div',{class:'sec'},[newP]),
     el('button',{class:'big',style:'width:100%;margin-bottom:16px',text:'Change password',onclick:()=>run(async()=>{ await api('/api/auth/password',{body:{oldPassword:oldP.value,newPassword:newP.value}}); msg.style.color='var(--green)'; msg.textContent='Password changed.'; oldP.value=newP.value=''; })}),
     el('label',{class:'lab',text:'New recovery code'}),el('div',{class:'sec'},[pw2]),
@@ -2280,7 +2316,7 @@ function fillEnv(){
     el('div',{class:'sec'},[el('label',{text:'Element'}),kinds]),
     el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
     (envTool==='paint'||envTool==='erase')?el('div',{class:'sec'},[el('label',{text:'Brush size'}),sl,lab,envTool==='erase'?eraseWhat:null]):null,
-    el('div',{class:'row'},[el('button',{class:'big',text:'Clear all '+ENV_KINDS[envType].label.toLowerCase(),onclick:()=>envClearType(envType)}),clearAll])
+    amDM()?el('div',{class:'row'},[el('button',{class:'big',text:'Clear all '+ENV_KINDS[envType].label.toLowerCase(),onclick:()=>envClearType(envType)}),clearAll]):el('p',{class:'hint',text:'Only the DM can clear everything at once; you can erase with the brush.'})
   );
 }
 function startEnvAction(pid,c){
