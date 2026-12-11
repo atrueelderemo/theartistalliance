@@ -531,7 +531,10 @@ function undo(){
 }
 function updateUndoBtn(){ const b=$('#bUndo'); if(b) b.classList.toggle('dim',!undoStack.length); }
 
-function saveToken(id,patch){ const t=tokens.get(id); if(!t) return; record({k:'tok',id,before:pick(t,Object.keys(patch))},'tok:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(t,patch); render(); send({t:'tok',id,patch}); }
+function saveToken(id,patch){ const t=tokens.get(id); if(!t) return;
+  let fxBase=null; if(Array.isArray(patch.fx)){ fxBase=Array.isArray(t.fx)?t.fx:[]; patch={...patch,fx:patch.fx.map(f=>f&&!f.id?{...f,id:'f'+rid()}:f)}; }
+  record({k:'tok',id,before:pick(t,Object.keys(patch))},'tok:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(t,patch); render();
+  send(fxBase?{t:'tok',id,patch,fxBase}:{t:'tok',id,patch}); }
 function createToken(data){ data=amDM()?{...data,owner:data.owner||null,owners:Array.isArray(data.owners)?data.owners:(data.owner?[data.owner]:[])}:{...data,owner:myPid,owners:[myPid]}; const id='t'+rid(); record({k:'tokadd',id}); tokens.set(id,{...data}); render(); send({t:'tok',id,patch:data}); return id; }
 function deleteToken(id){ const t=tokens.get(id); if(t) record({k:'tokdel',id,data:{...t}}); tokens.delete(id); if(selected===id) select(null); render(); send({t:'tokdel',id}); }
 function saveMap(id,patch){ const m=maps.get(id); if(!m) return; record({k:'map',id,before:pick(m,Object.keys(patch))},'map:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(m,patch); render(); send({t:'map',id,patch}); }
@@ -1073,19 +1076,32 @@ window.addEventListener('resize',()=>drawFog());
 const FX_KINDS={glow:{icon:'✨',label:'Glow'},aura:{icon:'⭕',label:'Aura'},orbs:{icon:'🔮',label:'Orbiting orbs'},light:{icon:'🔥',label:'Light'}};
 const FX_COLORS=['#ffd36a','#ff8a3d','#ff4d5e','#ff6bd6','#a970ff','#4f8bff','#3ec6ff','#4fe39a','#b6ff5c','#ffffff'];
 function hexA(c,a){ const n=parseInt(c.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
-function cleanFx(list){ return (Array.isArray(list)?list:[]).filter(f=>f&&FX_KINDS[f.k]&&okColor(f.c)).slice(0,6); }
+function cleanFx(list){ return (Array.isArray(list)?list:[]).filter(f=>f&&FX_KINDS[f.k]&&okColor(f.c)).slice(0,8); }
+// Effects keep their own elements between updates (a countdown ticking or a new spell added doesn't restart
+// the others' animation). Big ones sit underneath; repeats of one kind are spread out so both show.
+const FX_ORDER={light:0,aura:1,glow:2,orbs:3};
+function makeFx(f,sz,c,n){
+  const r=clamp(num(f.r,10),0,120)/5*c; let d;
+  if(f.k==='glow'){ d=el('div',{class:'fx-glow'}); const w=sz*(1.7+0.35*n); d.style.width=d.style.height=w+'px'; d.style.setProperty('--fc',hexA(f.c,.95)); d.style.setProperty('--fc2',hexA(f.c,.45)); if(n) d.style.animationDelay=(-0.6*n)+'s'; }
+  else if(f.k==='aura'){ d=el('div',{class:'fx-aura'+(f.s==='dash'?' dash':'')}); const w=sz+2*r+(n?n*Math.max(4,c*.12):0); d.style.width=d.style.height=w+'px'; d.style.setProperty('--fa',hexA(f.c,.14)); d.style.setProperty('--fb',hexA(f.c,.75)); }
+  else if(f.k==='light'){ d=el('div',{class:'fx-light'}); const w=sz+4*r; d.style.width=d.style.height=w+'px'; d.style.setProperty('--fl1',hexA(f.c,.26)); d.style.setProperty('--fl2',hexA(f.c,.12)); }
+  else { d=el('div',{class:'fx-orbs'}); const k=clamp(Math.round(num(f.n,3)),1,8), w=sz*(1.55+0.4*n), o=sz*.28; d.style.width=d.style.height=w+'px'; d.style.setProperty('--fc',hexA(f.c,.95));
+    if(n%2) d.style.animationDirection='reverse';
+    for(let i=0;i<k;i++){ const a=(i/k+n*0.13)*Math.PI*2, b=el('i'); b.style.width=b.style.height=o+'px'; b.style.left=(w/2+Math.cos(a)*w/2)+'px'; b.style.top=(w/2+Math.sin(a)*w/2)+'px'; d.append(b); } }
+  return d;
+}
 function drawFx(wrap,t,sz,c){
-  const list=cleanFx(t.fx), key=JSON.stringify(list)+'|'+sz+'|'+c;
-  if(wrap.dataset.key===key) return; wrap.dataset.key=key; wrap.textContent='';
+  const list=cleanFx(t.fx).map((f,i)=>({f,i})).sort((a,b)=>(FX_ORDER[a.f.k]-FX_ORDER[b.f.k])||(a.i-b.i)).map(x=>x.f);
+  const key=JSON.stringify(list)+'|'+sz+'|'+c; if(wrap.dataset.key===key) return; wrap.dataset.key=key;
+  const old=new Map(); for(const d of wrap.children){ const a=old.get(d.dataset.v)||[]; a.push(d); old.set(d.dataset.v,a); }
+  const seen={}, keep=[];
   for(const f of list){
-    const r=clamp(num(f.r,10),0,120)/5*c; let d;
-    if(f.k==='glow'){ d=el('div',{class:'fx-glow'}); const w=sz*1.7; d.style.width=d.style.height=w+'px'; d.style.setProperty('--fc',hexA(f.c,.95)); d.style.setProperty('--fc2',hexA(f.c,.45)); }
-    else if(f.k==='aura'){ d=el('div',{class:'fx-aura'+(f.s==='dash'?' dash':'')}); const w=sz+2*r; d.style.width=d.style.height=w+'px'; d.style.setProperty('--fa',hexA(f.c,.14)); d.style.setProperty('--fb',hexA(f.c,.75)); }
-    else if(f.k==='light'){ d=el('div',{class:'fx-light'}); const w=sz+4*r; d.style.width=d.style.height=w+'px'; d.style.setProperty('--fl1',hexA(f.c,.26)); d.style.setProperty('--fl2',hexA(f.c,.12)); }
-    else { d=el('div',{class:'fx-orbs'}); const n=clamp(Math.round(num(f.n,3)),1,8), w=sz*1.55, o=sz*.28; d.style.width=d.style.height=w+'px'; d.style.setProperty('--fc',hexA(f.c,.95));
-      for(let i=0;i<n;i++){ const a=i/n*Math.PI*2, b=el('i'); b.style.width=b.style.height=o+'px'; b.style.left=(w/2+Math.cos(a)*w/2)+'px'; b.style.top=(w/2+Math.sin(a)*w/2)+'px'; d.append(b); } }
-    d.title=f.name||FX_KINDS[f.k].label; wrap.append(d);
+    const n=seen[f.k]=(seen[f.k]===undefined?0:seen[f.k]+1);
+    const v=[f.k,f.c,f.r,f.n,f.s,sz,c,n].join('|'), a=old.get(v);
+    const d=(a&&a.shift())||makeFx(f,sz,c,n); d.dataset.v=v; d.style.zIndex=FX_ORDER[f.k]*10+(f.k==='glow'?9-Math.min(n,9):Math.min(n,9)); d.title=f.name||FX_KINDS[f.k].label; keep.push(d);
   }
+  for(const d of [...wrap.children]) if(!keep.includes(d)) d.remove();
+  keep.forEach((d,i)=>{ if(wrap.children[i]!==d) wrap.insertBefore(d,wrap.children[i]||null); });
 }
 
 /* ---------------- environment: fire, ice, snow, smoke, poison ----------------
@@ -2097,7 +2113,7 @@ function buildFxAdd(u){
   box.append(el('span',{class:'lab',text:'Add an effect'}),kinds,el('span',{class:'lab',style:'margin-top:10px',text:'Color'}),cols,...extra,
     el('div',{style:'margin-top:10px'},[name]),
     el('button',{class:'big gold',style:'width:100%;margin-top:10px',text:'+ Add to token',onclick:()=>{
-      const t=tokens.get(u.id); if(!t) return; const cur=cleanFx(t.fx); if(cur.length>=6) return toast('A token can have up to 6 effects.');
+      const t=tokens.get(u.id); if(!t) return; const cur=cleanFx(t.fx); if(cur.length>=8) return toast('A token can have up to 8 effects.');
       const f={k:fxDraft.k,c:fxDraft.c}; if(f.k==='aura'||f.k==='light') f.r=fxDraft.r; if(f.k==='orbs') f.n=fxDraft.n; const nm=fxDraft.name.trim().slice(0,30); if(nm) f.name=nm;
       saveToken(u.id,{fx:[...cur,f]}); fxDraft.name=''; buildFxAdd(u); fillToken(); }}));
   if(!canEdit(tokens.get(u.id))) box.querySelectorAll('button,input').forEach(n=>n.disabled=true);
@@ -2209,7 +2225,7 @@ function spellSummary(sp){ const f=spellFx(sp), c=castOf(sp); const dur=(SPELL_D
 function castSpell(id,sp){
   const t=tokens.get(id); if(!t||!spellFx(sp)) return; // anyone can put a spell on any token
   const cur=cleanFx(t.fx).filter(f=>!(f.spell&&f.name===String(sp.name||'').slice(0,30))); // recasting refreshes it
-  if(cur.length>=6) return toast('A token can have up to 6 effects. Remove one first.');
+  if(cur.length>=8) return toast('A token can have up to 8 effects. Remove one first.');
   saveToken(id,{fx:[...cur,spellFx(sp)]}); fillToken(); toast(`${String(sp.name).slice(0,30)} on ${String(t.name||'token').slice(0,30)}.`);
 }
 // When the DM starts a new round, timed spells count down and end at zero.

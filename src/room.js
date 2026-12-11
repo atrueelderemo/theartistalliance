@@ -127,6 +127,15 @@ async function remember(store, meta, me) {
   await putMeta(store, meta);
 }
 
+const fxKey = (f) => (isObj(f) && typeof f.id === "string" ? f.id : JSON.stringify(f));
+function mergeFx(cur, base, next) {
+  const inBase = new Set(base.map(fxKey)), want = new Map(next.map((f) => [fxKey(f), f]));
+  const gone = new Set([...inBase].filter((k) => !want.has(k)));
+  const out = cur.filter((f) => !gone.has(fxKey(f))).map((f) => (want.has(fxKey(f)) ? want.get(fxKey(f)) : f));
+  for (const [k, f] of want) if (!inBase.has(k) && !out.some((g) => fxKey(g) === k)) out.push(f);
+  return out.filter(isObj).slice(0, 8);
+}
+
 export async function handleMessage(store, sockets, ws, raw) {
   if (typeof raw !== "string" || raw.length > MAX_MSG) return;
   let m;
@@ -230,10 +239,15 @@ export async function handleMessage(store, sockets, ws, raw) {
         const n = (await store.list("tok:")).size;
         if (n >= MAX_TOKENS) return deny(ws, "This table has too many tokens. Delete some first.");
       }
+      // Effects merge instead of overwrite: the client says which list it started from, so two
+      // people adding spells to one token at once (or the DM's round countdown) keep both.
+      let merged = false;
+      if (cur && Array.isArray(patch.fx) && Array.isArray(m.fxBase)) { patch.fx = mergeFx(Array.isArray(cur.fx) ? cur.fx : [], m.fxBase, patch.fx); merged = true; }
       const data = { ...(cur || {}), ...patch };
       if (JSON.stringify(data).length > 8000) return;
       await store.put(key, data);
       broadcast(sockets, { t: "tok", id: m.id, data }, ws);
+      if (merged && JSON.stringify(data.fx) !== JSON.stringify(m.patch.fx)) send(ws, { t: "tok", id: m.id, data });
       if (!cur && data.owner !== m.patch.owner) send(ws, { t: "tok", id: m.id, data }); // tell a player their new token is theirs
       return;
     }
