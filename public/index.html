@@ -63,8 +63,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #dropAsk .askbtn:hover{background:rgba(255,255,255,.1)}
 #dropHint{position:fixed;inset:10px;z-index:79;display:none;align-items:center;justify-content:center;border:3px dashed var(--gold,#d9a441);border-radius:20px;background:rgba(217,164,65,.08);color:#fff;font-size:22px;font-weight:700;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 body.dropping #dropHint{display:flex}
-#cast{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none}
-#env{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none}
+#cast{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none;transform-origin:0 0}
+#env{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none;transform-origin:0 0}
 #vp.envmode{cursor:crosshair}
 #vp.envmode.envpan{cursor:grab}
 .envcircle{position:absolute;border-radius:50%;border:3px dashed var(--ec);background:color-mix(in srgb,var(--ec) 18%,transparent);pointer-events:none}
@@ -1127,6 +1127,7 @@ function drawFx(wrap,t,sz,c){
 const ENV_KINDS={
   fire:{label:'Fire',icon:'🔥'}, ice:{label:'Ice',icon:'🧊'}, snow:{label:'Snow',icon:'❄️'},
   smoke:{label:'Smoke',icon:'💨'}, poison:{label:'Poison gas',icon:'☠️'}, lightning:{label:'Lightning',icon:'⚡'},
+  storm:{label:'Lightning storm',icon:'⛈️'},
 };
 const env=new Map(); for(const k in ENV_KINDS) env.set(k,new Map());   // type -> chunkKey -> bits
 const envDirty=new Map(); for(const k in ENV_KINDS) envDirty.set(k,new Set());
@@ -1183,6 +1184,7 @@ function envTile(type){
   if(type==='poison'){ g.fillStyle='rgba(40,120,30,.32)'; g.fillRect(0,0,256,256); for(let i=0;i<30;i++) blob(r()*256,r()*256,20+r()*50,r()<.5?'rgba(120,230,60,.4)':'rgba(20,80,20,.35)'); }
   if(type==='lightning'){ g.fillStyle='rgba(28,36,110,.34)'; g.fillRect(0,0,256,256); for(let i=0;i<26;i++) blob(r()*256,r()*256,18+r()*45,r()<.5?'rgba(90,130,255,.38)':'rgba(170,140,255,.25)');
     g.strokeStyle='rgba(190,215,255,.6)'; g.lineWidth=1.1; for(let i=0;i<14;i++){ let x=r()*256,y=r()*256; g.beginPath(); g.moveTo(x,y); for(let k=0;k<6;k++){ x+=(r()-.5)*40; y+=(r()-.5)*40; g.lineTo(x,y); } g.stroke(); } }
+  if(type==='storm'){ g.fillStyle='rgba(14,18,34,.5)'; g.fillRect(0,0,256,256); for(let i=0;i<34;i++) blob(r()*256,r()*256,25+r()*55,r()<.5?'rgba(70,80,110,.4)':'rgba(30,36,60,.45)'); }
   return envTiles[type]=c;
 }
 // fine cells of each element that are on screen (used to place particles)
@@ -1223,9 +1225,9 @@ function drawEnvBase(v,dpr,W,H){
   }
 }
 // ---- particles ----
-const envParts={fire:[],ice:[],snow:[],smoke:[],poison:[],lightning:[]};
-const ENV_CAP={fire:1400,ice:260,snow:900,smoke:220,poison:260,lightning:140};
-const ENV_RATE={fire:6,ice:0.9,snow:3,smoke:0.7,poison:0.8,lightning:2.6}; // new particles per square per second
+const envParts={fire:[],ice:[],snow:[],smoke:[],poison:[],lightning:[],storm:[]};
+const ENV_CAP={fire:1400,ice:260,snow:900,smoke:220,poison:260,lightning:140,storm:1500};
+const ENV_RATE={fire:6,ice:0.9,snow:3,smoke:0.7,poison:0.8,lightning:2.6,storm:9}; // new particles per square per second
 let envSprites=null;
 function sprite(r,stops){ const c=document.createElement('canvas'); c.width=c.height=r*2; const g=c.getContext('2d'), gr=g.createRadialGradient(r,r,0,r,r,r); for(const [o,col] of stops) gr.addColorStop(o,col); g.fillStyle=gr; g.fillRect(0,0,r*2,r*2); return c; }
 function envMakeSprites(){ envSprites={
@@ -1246,6 +1248,11 @@ function envSpawn(type,cells,n){
     if(type==='fire'){ const ember=Math.random()<.12; list.push({x,y,vx:(Math.random()-.5)*sq*.15,vy:-sq*(ember?1.2+Math.random():0.55+Math.random()*.5),age:0,life:ember?1.2+Math.random()*.8:0.55+Math.random()*.5,size:sq*(ember?.05:.22+Math.random()*.2),ember}); }
     else if(type==='ice') list.push({x,y,vx:0,vy:0,age:0,life:.9+Math.random()*.9,size:sq*(.08+Math.random()*.1)});
     else if(type==='snow') list.push({x,y:y-sq*.6,vx:sq*.12,vy:sq*(.25+Math.random()*.25),age:0,life:1.6+Math.random()*1.2,size:sq*(.035+Math.random()*.045),ph:Math.random()*6});
+    else if(type==='storm'){
+      if(Math.random()<0.004){ const h=sq*(3+Math.random()*3), pts=jag(0,-h,0,0,.22), br=[]; // a strike from the clouds, sometimes forked
+        for(let k=0;k<2;k++) if(Math.random()<.6){ const j=(4+Math.random()*(pts.length/2-6)|0)*2, a=Math.random()*Math.PI-Math.PI/2+Math.PI/2; br.push(jag(pts[j],pts[j+1],pts[j]+Math.cos(a)*sq*1.2*(Math.random()<.5?-1:1),pts[j+1]+sq*(.6+Math.random()),.3)); }
+        list.push({x,y,vx:0,vy:0,age:0,life:.35+Math.random()*.2,size:sq,bolt:pts,br}); }
+      else list.push({x:x-sq*.4,y:y-sq*.8,vx:sq*.9,vy:sq*5.5,age:0,life:.12+Math.random()*.12,size:sq*.35}); }
     else if(type==='lightning'){ const pts=[0,0]; let a=Math.random()*Math.PI*2, px=0, py=0; const len=sq*(.25+Math.random()*.6); for(let k=0;k<5;k++){ a+=(Math.random()-.5)*1.4; px+=Math.cos(a)*len/5; py+=Math.sin(a)*len/5; pts.push(px,py); } list.push({x,y,vx:0,vy:0,age:0,life:.07+Math.random()*.2,size:sq*.5,pts}); }
     else if(type==='smoke') list.push({x,y,vx:(Math.random()-.3)*sq*.12,vy:-sq*(.08+Math.random()*.12),age:0,life:2.5+Math.random()*2,size:sq*(.5+Math.random()*.5)});
     else { const bub=Math.random()<.3; list.push({x,y,vx:(Math.random()-.5)*sq*.1,vy:-sq*(bub?.35:.06),age:0,life:bub?.8+Math.random()*.6:2.5+Math.random()*2,size:sq*(bub?.06:.45+Math.random()*.45),bub}); }
@@ -1256,11 +1263,17 @@ function envDrawParticles(g,dpr,dt){
   const s=view.s*dpr, tx=view.tx*dpr, ty=view.ty*dpr;
   for(const type in envParts){
     const list=envParts[type]; if(!list.length) continue;
-    g.globalCompositeOperation=(type==='fire'||type==='ice'||type==='lightning')?'lighter':'source-over';
+    g.globalCompositeOperation=(type==='fire'||type==='ice'||type==='lightning'||type==='storm')?'lighter':'source-over';
     let w=0;
     for(let i=0;i<list.length;i++){
       const p=list[i]; p.age+=dt; if(p.age>=p.life) continue; list[w++]=p;
       const t=p.age/p.life; p.x+=p.vx*dt; p.y+=p.vy*dt;
+      if(type==='storm'){
+        if(p.bolt){ const fl=(Math.random()<.35?.3:1)*(1-t*.6), X=tx+p.x*s, Y=ty+p.y*s, sc=a=>a.map((v,i)=>(i%2?Y:X)+v*s);
+          const R=game.cell*2.2*s*(1+t); g.globalAlpha=.55*(1-t); g.drawImage(envSprites.glint,X-R,Y-R*.6,R*2,R*1.2);
+          drawBolt(g,sc(p.bolt),'#8fb0ff',Math.max(1.2,game.cell*.05*s),fl); for(const b of p.br) drawBolt(g,sc(b),'#8fb0ff',Math.max(.8,game.cell*.03*s),fl*.8); }
+        else { g.globalAlpha=.4*(1-t*.5); g.strokeStyle='#b9c8ff'; g.lineWidth=Math.max(1,.9*dpr); g.beginPath(); g.moveTo(tx+p.x*s,ty+p.y*s); g.lineTo(tx+(p.x-p.vx*.035)*s,ty+(p.y-p.vy*.035)*s); g.stroke(); }
+        continue; }
       if(type==='lightning'){ const fl=Math.random()<.3?.35:1; g.beginPath(); g.moveTo(tx+p.x*s,ty+p.y*s); for(let k=2;k<p.pts.length;k+=2) g.lineTo(tx+(p.x+p.pts[k])*s,ty+(p.y+p.pts[k+1])*s);
         g.globalAlpha=fl*.55; g.strokeStyle='#6f95ff'; g.lineWidth=Math.max(2,game.cell*.09*s); g.stroke(); g.globalAlpha=fl; g.strokeStyle='#eef4ff'; g.lineWidth=Math.max(1,game.cell*.025*s); g.stroke(); continue; }
       let spr, size=p.size, a=1;
@@ -1287,7 +1300,8 @@ function envFrame(now){
   const g=envCv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H);
   if(!any&&!hasParts){ envCv.style.display='none'; for(const k in envParts) envParts[k].length=0; envLast=0; return; }
   envCv.style.display='block';
-  const v=envViewRect(); envUpdateVisible(v); drawEnvBase(v,dpr,W,H); g.drawImage(envBase,0,0);
+  const v=envViewRect(); envUpdateVisible(v); drawEnvBase(v,dpr,W,H); g.drawImage(envBase,0,0); envDrawnView=drawnAt(envCv);
+  if(envSel) drawEnvSel(g,v,dpr);
   const dt=envLast?Math.min(.05,(now-envLast)/1000):0; envLast=now;
   const sqPx=game.cell*view.s;
   if(sqPx>=10&&!document.hidden){ // particles only when squares are big enough to see them
@@ -1407,6 +1421,7 @@ function castFrame(now){
   if(!castAnims.length&&!castParts.length&&!castPreview){ castCv.style.display='none'; castLast=0; return; }
   castCv.style.display='block';
   const dt=castLast?Math.min(.05,(now-castLast)/1000):0; castLast=now;
+  castDrawnView=drawnAt(castCv);
   const s=view.s*dpr; g.setTransform(s,0,0,s,view.tx*dpr,view.ty*dpr); // draw in board px
   if(!envSprites) envMakeSprites();
   if(castPreview) drawCastPreview(g,castPreview);
@@ -1622,8 +1637,14 @@ function contentBounds(){
   if(x0===Infinity){ x0=0;y0=0;x1=24;y1=16; }
   return [x0*c,y0*c,(x1-x0)*c,(y1-y0)*c];
 }
+// The element and spell layers redraw on the next frame; until then they're shifted with CSS so they stay
+// glued to the map while you pan and zoom instead of trailing behind it.
+function followView(cv,d){ if(!d) return; const k=view.s/d.s; cv.style.transform=(k===1&&d.tx===view.tx&&d.ty===view.ty)?'':`translate(${view.tx-d.tx*k}px,${view.ty-d.ty*k}px) scale(${k})`; }
+function drawnAt(cv){ cv.style.transform=''; return {tx:view.tx,ty:view.ty,s:view.s}; }
+let envDrawnView=null, castDrawnView=null;
 function applyView(){
   const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=t; mapsLayer.style.transform=t;
+  followView(envCv,envDrawnView); followView(castCv,castDrawnView); startEnvLoop();
   drawGrid(); drawFog();
 }
 // The grid is drawn line by line at the exact same spots the maps use, so it can't drift at any zoom.
@@ -1744,7 +1765,7 @@ vp.addEventListener('pointerdown',e=>{
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){ // a second finger means zoom/pan: drop whatever one-finger action was starting
     if(castAim) castAim.down=false;
-    envPending=null; if(envStroke){ envStroke=null; envEnd(); } if(envCircle){ envCircle.el.remove(); envCircle=null; }
+    envPending=null; if(envStroke){ envStroke=null; envEnd(); } if(envSelDrag) envSelEnd(); if(envCircle){ envCircle.el.remove(); envCircle=null; }
     fogPending=null; if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
   if(ptrs.size===1&&mode==='cast'&&castAim){
     gesture=null; clearTimeout(lpTimer); castAim.down=e.pointerId;
@@ -1755,6 +1776,11 @@ vp.addEventListener('pointerdown',e=>{
     const c=toCells(e.clientX,e.clientY); gesture=null; clearTimeout(lpTimer);
     const onTok=e.target.closest&&e.target.closest('.tok');
     if(onTok){ envPending={pid:e.pointerId,c,sx:e.clientX,sy:e.clientY,tokId:onTok.dataset.id}; return; }
+    if(envTool==='select'){
+      const f=envFineAt(c), on=envSel&&[...Array(9).keys()].some(i=>envSel.set.has((f.x+i%3-1)+','+(f.y+(i/3|0)-1)));
+      if(on||selectEnvAt(c)){ fillEnv(); envSelBegin(e.pointerId,c); return; }
+      fillEnv(); gesture={type:'pan',pid:e.pointerId,sx:e.clientX,sy:e.clientY,tx:view.tx,ty:view.ty,moved:true}; return; // empty spot: move the map
+    }
     startEnvAction(e.pointerId,c); return;
   }
   if(ptrs.size===1&&mode==='fog'&&game.fog&&fogTool!=='pan'&&canWrite!==false){
@@ -1797,6 +1823,7 @@ vp.addEventListener('pointermove',e=>{
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(castAim&&castAim.down===e.pointerId){ if(castAim.c) aimAt(e.clientX,e.clientY); return; }
   if(envPending&&envPending.pid===e.pointerId){ if(Math.hypot(e.clientX-envPending.sx,e.clientY-envPending.sy)<=6) return; const ep=envPending; envPending=null; startEnvAction(ep.pid,ep.c); }
+  if(envSelDrag&&envSelDrag.pid===e.pointerId){ envSelMove(toCells(e.clientX,e.clientY)); return; }
   if(envStroke&&envStroke.pid===e.pointerId){ const c=toCells(e.clientX,e.clientY); envStrokeTo(envStroke.last,c); envStroke.last=c; return; }
   if(envCircle&&envCircle.pid===e.pointerId){ const c=toCells(e.clientX,e.clientY); let r=Math.hypot(c.x-envCircle.c.x,c.y-envCircle.c.y); if(snap) r=Math.max(1,Math.round(r)); envCircle.r=r; drawEnvCircle(); return; }
   if(fogPending&&fogPending.pid===e.pointerId){ if(Math.hypot(e.clientX-fogPending.sx,e.clientY-fogPending.sy)<=6) return; const fp=fogPending; fogPending=null; startFogAction(fp.pid,fp.c); }
@@ -1843,6 +1870,7 @@ function pointerEnd(e){
   if(mapDrag&&mapDrag.pid===e.pointerId){ finishMapDrag(e.type==='pointercancel'); return; }
   if(castAim&&castAim.down===e.pointerId){ castAim.down=false; if(e.type!=='pointerup') return; if(castAim.c) fireCast(); else if(castAim.tok) castBuff(castAim.tok); return; }
   if(envPending&&envPending.pid===e.pointerId){ const ep=envPending; envPending=null; if(e.type==='pointerup') select(ep.tokId); return; }
+  if(envSelDrag&&envSelDrag.pid===e.pointerId){ envSelEnd(); return; }
   if(envStroke&&envStroke.pid===e.pointerId){ envStroke=null; envEnd(); return; }
   if(envCircle&&envCircle.pid===e.pointerId){ const d=envCircle; envCircle=null; d.el.remove();
     if(e.type==='pointerup'&&d.r>0.2){ envBegin(); envDisc(envType,d.c.x,d.c.y,d.r,true); envEnd(); envChanged(); queueEnvSend(); } return; }
@@ -1852,6 +1880,7 @@ function pointerEnd(e){
   if(calibDrag&&calibDrag.pid===e.pointerId){ calibDrag=null; fillMap(); return; }
   if(!gesture) return;
   if(gesture.type==='pan'&&gesture.pid===e.pointerId){
+    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&envAny()&&selectEnvAt(toCells(e.clientX,e.clientY))){ envTool='select'; select(null); showEnv(); gesture=null; return; }
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))){ if(mode==='map'){ if(selMap&&!(e.target.closest&&e.target.closest('.mapitem'))){ selMap=null; fillMap(); render(); } } else select(null); }
     gesture=null;
   } else if(gesture.type==='pinch'){
@@ -1921,11 +1950,11 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('resize',()=>{ if(!fitted) fit(); });
 
 /* ---------------- panels ---------------- */
-function openPanel(m,title){
+function openPanel(m,title){ if(m!=='env'&&envSel){ envSel=null; startEnvLoop(); }
   mode=m; render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
   for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bEnv','env'],['#bCast','cast'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bInvite','invite'],['#bAcct','account']]) $(b).classList.toggle('on',k===m);
 }
-function closePanel(){ castAim=null; if(castPreview){ castPreview=null; startCastLoop(); } mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bCast','#bBank','#bDice','#bTurns','#bInvite','#bAcct']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
+function closePanel(){ if(envSel){ envSel=null; startEnvLoop(); } castAim=null; if(castPreview){ castPreview=null; startCastLoop(); } mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bCast','#bBank','#bDice','#bTurns','#bInvite','#bAcct']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
 $('#pclose').onclick=closePanel;
 function select(id){
   selected=id&&tokens.has(id)?id:null; render();
@@ -2758,13 +2787,51 @@ function fillMap(){
 let envType='fire', envTool='paint', envBrush=clamp(num(ls.get('envr',1),1),0.25,6), envErase=false, envEraseAll=false;
 let envStroke=null, envCircle=null, envPending=null;
 function showEnv(){ select(null); openPanel('env','Elements'); render(); fillEnv(); }
+// Select: tap an element to pick up its whole connected patch, then drag it, change it or delete it.
+let envSel=null, envSelDrag=null; // envSel: {type, cells:[x,y,...], set:Set, path:Path2D}
+function envFineAt(c){ return {x:Math.floor(c.x*FOGR),y:Math.floor(c.y*FOGR)}; }
+function envTypeAt(x,y){ const order=[envType,...Object.keys(ENV_KINDS).filter(k=>k!==envType)];
+  for(let r=0;r<=3;r++) for(const t of order) for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){ if(Math.max(Math.abs(dx),Math.abs(dy))!==r) continue; if(envGet(t,x+dx,y+dy)) return {t,x:x+dx,y:y+dy}; }
+  return null; }
+function envFlood(t,x,y){
+  const seen=new Set([x+','+y]), q=[x,y], cells=[];
+  while(q.length&&cells.length<240000){ const cy=q.pop(), cx=q.pop(); cells.push(cx,cy);
+    for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const nx=cx+dx, ny=cy+dy, k=nx+','+ny; if(!seen.has(k)&&envGet(t,nx,ny)){ seen.add(k); q.push(nx,ny); } } }
+  return cells;
+}
+function setEnvSel(t,cells){
+  if(!cells||!cells.length){ envSel=null; startEnvLoop(); return; }
+  const set=new Set(); for(let i=0;i<cells.length;i+=2) set.add(cells[i]+','+cells[i+1]);
+  const path=new Path2D(); for(let i=0;i<cells.length;i+=2){ const x=cells[i], y=cells[i+1]; // outline: edges with no neighbour
+    if(!set.has(x+','+(y-1))){ path.moveTo(x,y); path.lineTo(x+1,y); } if(!set.has(x+','+(y+1))){ path.moveTo(x,y+1); path.lineTo(x+1,y+1); }
+    if(!set.has((x-1)+','+y)){ path.moveTo(x,y); path.lineTo(x,y+1); } if(!set.has((x+1)+','+y)){ path.moveTo(x+1,y); path.lineTo(x+1,y+1); } }
+  envSel={type:t,cells,set,path}; startEnvLoop();
+}
+function drawEnvSel(g,v,dpr){
+  const k=v.fs*dpr; g.save(); g.setTransform(k,0,0,k,v.ox*dpr,v.oy*dpr);
+  g.lineWidth=4*dpr/k; g.strokeStyle='rgba(0,0,0,.55)'; g.setLineDash([]); g.stroke(envSel.path);
+  g.lineWidth=2*dpr/k; g.strokeStyle='#f5cf86'; g.setLineDash([6*dpr/k,4*dpr/k]); g.lineDashOffset=-(performance.now()/40%10)*dpr/k; g.stroke(envSel.path);
+  g.restore();
+}
+function selectEnvAt(c){ const f=envFineAt(c), hit=envTypeAt(f.x,f.y); if(!hit){ setEnvSel(null); return false; } setEnvSel(hit.t,envFlood(hit.t,hit.x,hit.y)); return true; }
+function envSelSquares(){ return envSel?Math.max(1,Math.round(envSel.cells.length/2/(FOGR*FOGR))):0; }
+function envSelBegin(pid,c){ envBegin(); const S=envSel.cells; for(let i=0;i<S.length;i+=2) envSet(envSel.type,S[i],S[i+1],0);
+  envSelDrag={pid,start:envFineAt(c),d:{x:0,y:0},placed:[]}; envSelPlace(0,0); }
+function envSelPlace(dx,dy){ const D=envSelDrag, t=envSel.type, S=envSel.cells;
+  for(let i=0;i<D.placed.length;i+=2) envSet(t,D.placed[i],D.placed[i+1],0); D.placed=[];
+  for(let i=0;i<S.length;i+=2){ const x=S[i]+dx, y=S[i+1]+dy; if(!envGet(t,x,y)){ envSet(t,x,y,1); D.placed.push(x,y); } }
+  D.d={x:dx,y:dy}; envChanged(); }
+function envSelMove(c){ const D=envSelDrag, f=envFineAt(c); let dx=f.x-D.start.x, dy=f.y-D.start.y; if(snap){ dx=Math.round(dx/FOGR)*FOGR; dy=Math.round(dy/FOGR)*FOGR; } if(dx!==D.d.x||dy!==D.d.y) envSelPlace(dx,dy); }
+function envSelEnd(){ const D=envSelDrag; envSelDrag=null; if(!D) return; if(!D.d.x&&!D.d.y){ envBatch=null; return; } const moved=envSel.cells.map((v,i)=>v+(i%2?D.d.y:D.d.x)); envEnd(); queueEnvSend(); setEnvSel(envSel.type,moved); }
+function envSelChange(to){ if(!envSel||to===envSel.type) return; const S=envSel.cells; envBegin(); for(let i=0;i<S.length;i+=2){ envSet(envSel.type,S[i],S[i+1],0); envSet(to,S[i],S[i+1],1); } envEnd(); envChanged(); queueEnvSend(); setEnvSel(to,S); envType=to; fillEnv(); }
+function envSelDelete(){ if(!envSel) return; const S=envSel.cells; envBegin(); for(let i=0;i<S.length;i+=2) envSet(envSel.type,S[i],S[i+1],0); envEnd(); envChanged(); queueEnvSend(); setEnvSel(null); fillEnv(); }
 function fillEnv(){
   if(mode!=='env') return; pbody.textContent='';
   envErase=envTool==='erase';
   const kinds=el('div',{class:'chips'});
   for(const k in ENV_KINDS) kinds.append(el('button',{class:'chip'+(envType===k?' on':''),text:ENV_KINDS[k].icon+' '+ENV_KINDS[k].label,onclick:()=>{ envType=k; if(envTool==='erase'&&!envEraseAll){} fillEnv(); }}));
   const tools=el('div',{class:'chips'});
-  for(const [k,l] of [['paint','🖌 Paint'],['circle','◯ Circle'],['erase','🧽 Erase'],['pan','✋ Move map']]) tools.append(el('button',{class:'chip'+(envTool===k?' on':''),text:l,onclick:()=>{ envTool=k; render(); fillEnv(); }}));
+  for(const [k,l] of [['select','👆 Select'],['paint','🖌 Paint'],['circle','◯ Circle'],['erase','🧽 Erase'],['pan','✋ Move map']]) tools.append(el('button',{class:'chip'+(envTool===k?' on':''),text:l,onclick:()=>{ envTool=k; if(k!=='select') setEnvSel(null); render(); fillEnv(); }}));
   const fmt=v=>`${(v*2).toFixed(v*2%1?1:0)} squares across (${Math.round(v*2*5)} ft)`;
   const lab=el('span',{class:'hint',style:'margin:6px 0 0',text:fmt(envBrush)});
   const sl=el('input',{type:'range',min:'0.25',max:'6',step:'0.25'}); sl.value=envBrush;
@@ -2773,9 +2840,17 @@ function fillEnv(){
   for(const [all,l] of [[false,'Only '+ENV_KINDS[envType].label.toLowerCase()],[true,'Everything']]) eraseWhat.append(el('button',{class:'chip'+(envEraseAll===all?' on':''),text:l,onclick:()=>{ envEraseAll=all; fillEnv(); }}));
   let armed=false;
   const clearAll=el('button',{class:'big',text:'Clear everything',onclick:()=>{ if(!armed){ armed=true; clearAll.textContent='Tap again to clear'; setTimeout(()=>{armed=false;clearAll.textContent='Clear everything';},2500); return; } envClearType('all'); }});
-  const hint={paint:'Drag on the map to paint. Two fingers (or the mouse wheel) zoom and move.',circle:'Drag out from the center of the area — the size shows in feet (a fireball is 20 ft). With snapping on, it snaps to whole squares.',erase:'Drag over the map to erase.',pan:'Drag to move around the map.'}[envTool];
-  pbody.append(
-    el('p',{class:'hint',style:'margin:0 0 12px',text:'Paint fire, ice, snow, smoke or poison gas onto the map. Everyone sees it move live; fog of war still hides it.'}),
+  const hint={select:envSel?'Drag it to move it. Two fingers still zoom and move the map.':'Tap fire, ice, smoke or any element on the map to select that whole patch.',paint:'Drag on the map to paint. Two fingers (or the mouse wheel) zoom and move.',circle:'Drag out from the center of the area — the size shows in feet (a fireball is 20 ft). With snapping on, it snaps to whole squares.',erase:'Drag over the map to erase.',pan:'Drag to move around the map.'}[envTool];
+  let selBox=null;
+  if(envTool==='select'&&envSel){
+    const ch=el('div',{class:'chips'}); for(const k in ENV_KINDS) if(k!==envSel.type) ch.append(el('button',{class:'chip',text:ENV_KINDS[k].icon+' '+ENV_KINDS[k].label,onclick:()=>envSelChange(k)}));
+    const n=envSelSquares();
+    selBox=el('div',{class:'ownerbox'},[el('div',{style:'font-weight:700;font-size:16px',text:`${ENV_KINDS[envSel.type].icon} ${ENV_KINDS[envSel.type].label} · about ${n} square${n>1?'s':''}`}),
+      el('span',{class:'lab',style:'margin-top:10px',text:'Change it to'}),ch,
+      el('div',{class:'row',style:'margin-top:10px'},[el('button',{class:'big',text:'🗑 Delete it',onclick:envSelDelete}),el('button',{class:'big',text:'Done',onclick:()=>{ setEnvSel(null); fillEnv(); }})])]);
+  }
+  pbody.append(selBox||'',
+    el('p',{class:'hint',style:'margin:0 0 12px',text:'Paint fire, ice, snow, smoke, poison gas, lightning or a lightning storm onto the map. Everyone sees it move live; fog of war still hides it.'}),
     el('div',{class:'sec'},[el('label',{text:'Element'}),kinds]),
     el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
     (envTool==='paint'||envTool==='erase')?el('div',{class:'sec'},[el('label',{text:'Brush size'}),sl,lab,envTool==='erase'?eraseWhat:null]):null,
@@ -2793,7 +2868,7 @@ function startEnvAction(pid,c){
 function drawEnvCircle(){
   const d=envCircle; if(!d) return; const c=game.cell, R=d.r*c;
   d.el.style.left=(game.offX+d.c.x*c-R)+'px'; d.el.style.top=(game.offY+d.c.y*c-R)+'px'; d.el.style.width=d.el.style.height=(2*R)+'px';
-  d.el.style.setProperty('--ec',{fire:'#ff8a3d',ice:'#9fdcff',snow:'#ffffff',smoke:'#b9b9c4',poison:'#8cf05a',lightning:'#a9c4ff'}[envType]);
+  d.el.style.setProperty('--ec',{fire:'#ff8a3d',ice:'#9fdcff',snow:'#ffffff',smoke:'#b9b9c4',poison:'#8cf05a',lightning:'#a9c4ff',storm:'#8a9cd0'}[envType]);
   const sp=d.el.firstChild; sp.textContent=`${Math.round(d.r*5)} ft`; sp.style.fontSize=Math.max(12,14/view.s)+'px';
 }
 
