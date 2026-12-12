@@ -195,6 +195,7 @@ body.dropping #dropHint{display:flex}
 .ruler .rlock{pointer-events:auto;border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:8px;font-size:.62em;font-weight:700;line-height:1;padding:.35em .5em;cursor:pointer;touch-action:none}
 .ruler .rlock.ro{pointer-events:none;background:none}
 .ruler .rlab.pinned{pointer-events:auto;cursor:pointer}
+#vp,#vp *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none} /* iPad: a long press selects tokens, not text */
 #multibar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:23;display:none;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
   padding:8px 12px;border-radius:14px;background:rgba(24,21,26,.95);border:1px solid var(--gold);box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100vw - 16px)}
 #multibar.on{display:flex} #multibar b{color:var(--gold2)} #multibar .chip{height:32px;padding:0 10px}
@@ -2380,6 +2381,7 @@ function showToken(){
   const picPrev=el('div',{class:'pic'});
   const shapeHint=el('p',{class:'hint',text:'“Picture only” shows your image as-is — best with a character on a transparent background (PNG).'});
 
+  const multiBtn=el('button',{class:'big',text:'☑ Select several',title:'Start a group with this token — then tap others to add them',onclick:()=>{ closePanel(); toggleMulti(id); toast('Tap more tokens to add them, then drag one to move them all.'); }});
   const dup=el('button',{class:'big',text:'⧉ Duplicate',onclick:()=>{const t=tokens.get(id);const m=/^(.*?)(\d+)$/.exec(t.name||'');const nm=m?m[1]+(+m[2]+1):(t.name||'Token')+' 2';const c={...t,name:nm,x:num(t.x)+num(t.size,1),init:''};const nid=createToken(c);select(nid);}});
   let armed=false;
   const del=el('button',{class:'big red',text:'🗑 Delete',onclick:()=>{if(!armed){armed=true;del.textContent='Tap again to delete';setTimeout(()=>{armed=false;del.textContent='🗑 Delete';},2500);return;}deleteToken(id);}});
@@ -2404,7 +2406,9 @@ function showToken(){
     el('div',{class:'sec'},[el('label',{text:'Effects & spells on it'}),spellBox,fxList,fxAdd]),
     field('Notes',notes),
     saveBtn,
-    el('div',{class:'row'},[dup,del])
+    el('div',{class:'row',style:'margin-bottom:8px'},[multiBtn,dup]),
+    el('div',{class:'row'},[del]),
+    el('p',{class:'hint',style:'margin:8px 0 0',text:'Tip: hold a token (or Shift-click / right-click it) to select several, then drag one to move them all.'})
   );
   if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>{ if(n!==snapC&&n!==saveBtn) n.disabled=true; });
   if(!amDM()&&!isMine(t)){ del.disabled=true; del.title='Only the DM or its player can delete it'; }
