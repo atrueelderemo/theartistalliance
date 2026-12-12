@@ -425,11 +425,12 @@ export async function handleMessage(store, sockets, ws, raw) {
     }
     case "ruler": {
       // someone's measuring: show everyone else their ruler (nothing is stored)
-      if (m.end) { broadcast(sockets, { t: "ruler", from: me.id, end: true }, ws); return; }
+      const rid_ = typeof m.id === "string" && /^[A-Za-z0-9]{1,24}$/.test(m.id) ? m.id : undefined; // a locked ruler has its own id
+      if (m.end) { broadcast(sockets, { t: "ruler", from: me.id, id: rid_, end: true }, ws); return; }
       const pt = (p) => isObj(p) && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5;
       if (!pt(m.a) || !pt(m.b)) return;
       broadcast(sockets, { t: "ruler", from: me.id, a: { x: m.a.x, y: m.a.y }, b: { x: m.b.x, y: m.b.y }, s: m.s === "circle" ? "circle" : "line",
-        r: ["five", "alt", "exact"].includes(m.r) ? m.r : "five", color: me.color, name: me.name }, ws);
+        r: ["five", "alt", "exact"].includes(m.r) ? m.r : "five", color: me.color, name: me.name, id: rid_, pin: !!m.pin }, ws);
       return;
     }
     case "ping": {

@@ -191,6 +191,10 @@ body.dropping #dropHint{display:flex}
 .ruler .rlab{position:absolute;transform:translate(-50%,-130%);white-space:nowrap;background:rgba(18,16,22,.92);color:#fff;border:2px solid var(--rc);border-radius:10px;padding:.15em .55em;font-weight:800;line-height:1.15;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.5)}
 .ruler .rlab small{display:block;font-weight:600;font-size:.62em;color:var(--mute)}
 .ruler.fade{opacity:0}
+.ruler .rtop{display:flex;align-items:center;justify-content:center;gap:.35em}
+.ruler .rlock{pointer-events:auto;border:0;background:rgba(255,255,255,.12);border-radius:8px;font-size:.8em;line-height:1;padding:.2em .3em;cursor:pointer}
+.ruler .rlock.ro{pointer-events:none;background:none}
+.ruler .rlab.pinned{pointer-events:auto;cursor:pointer}
 #measurebar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:22;display:none;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
   padding:8px 10px;border-radius:14px;background:rgba(24,21,26,.95);border:1px solid var(--gold);box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100vw - 16px)}
 #measurebar.on{display:flex} #measurebar b{color:var(--gold2);white-space:nowrap}
@@ -581,14 +585,14 @@ function onMsg(m){
     case 'drag': if(typeof m.id==='string'&&tokens.has(m.id)&&Number.isFinite(m.x)&&Number.isFinite(m.y)){ remoteDrag.set(m.id,{x:m.x,y:m.y,live:true}); dragFrom.set(m.from,m.id); render(); } break;
     case 'dragend': { const id=dragFrom.get(m.from); dragFrom.delete(m.from); const r=id&&remoteDrag.get(id); if(r){ r.live=false; r.until=Date.now()+1200; setTimeout(render,1300); render(); } break; }
     case 'cast': if(m.o&&m.a){ playCast(m,false,false); toast(`${String(m.by||'Someone').slice(0,30)} casts ${String(m.n||'a spell').slice(0,40)}`); } break;
-    case 'ruler': if(typeof m.from==='string'){ const k='r:'+m.from;
-      if(m.end) fadeRuler(k); else if(m.a&&m.b&&[m.a.x,m.a.y,m.b.x,m.b.y].every(Number.isFinite)) drawRuler(k,{a:m.a,b:m.b,s:m.s==='circle'?'circle':'line',r:RULES[m.r]?m.r:'five',color:m.color,name:String(m.name||'').slice(0,20)}); } break;
+    case 'ruler': if(typeof m.from==='string'){ const k='r:'+m.from+(typeof m.id==='string'?':'+m.id:'');
+      if(m.end) fadeRuler(k,m.id?0:1200); else if(m.a&&m.b&&[m.a.x,m.a.y,m.b.x,m.b.y].every(Number.isFinite)) drawRuler(k,{a:m.a,b:m.b,s:m.s==='circle'?'circle':'line',r:RULES[m.r]?m.r:'five',color:m.color,name:String(m.name||'').slice(0,20),pinned:!!m.pin}); } break;
     case 'ping': if(Number.isFinite(m.x)&&Number.isFinite(m.y)) showPing(m.x,m.y,okColor(m.color)?m.color:'#e3ae55'); break;
     case 'reload': toast('The DM restored a backup — reloading…'); setTimeout(()=>location.reload(),900); break;
     case 'dmcode': if(typeof m.code==='string'){ dmCode=m.code; if(mode==='invite'){ const y=pbody.scrollTop; showInvite(); pbody.scrollTop=y; } } break;
     case 'bank': if(Array.isArray(m.items)){ bank=m.items; refreshLibViews(); } break;
     case 'meta': if(m.meta&&typeof m.meta==='object'){ const was=amDM(); meta=m.meta; applyRole(); if(mode==='invite'){ const y=pbody.scrollTop; showInvite(); pbody.scrollTop=y; } if(was!==amDM()){ saveTableVisit(); checkGate(); } if(was!==amDM()) toast(amDM()?'You’re now a DM for this table.':'You’re now a player at this table.'); } break;
-    case 'peers': peers=Array.isArray(m.peers)?m.peers:[];
+    case 'peers': peers=Array.isArray(m.peers)?m.peers:[]; for(const k of [...rulers.keys()]) if(k.startsWith('r:')&&!peers.some(p=>k.startsWith('r:'+p.id))) fadeRuler(k,0);
       for(const [from,id] of dragFrom) if(!peers.some(p=>p.id===from)){ dragFrom.delete(from); remoteDrag.delete(id); }
       renderPeople(); updateStatus(); render(); break;
     case 'error': if(m.msg) toast(String(m.msg).slice(0,140)); break;
@@ -1890,6 +1894,7 @@ function doRender(){
 const ptrs=new Map(); let gesture=null, lpTimer=null;
 const dist2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 vp.addEventListener('pointerdown',e=>{
+  if(e.target.closest&&e.target.closest('.rlock:not(.ro),.rlab.pinned')) return; // a ruler's lock
   if(localDrag&&e.pointerId!==localDrag.pid) return;
   try{vp.setPointerCapture(e.pointerId)}catch(_){}
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -2004,7 +2009,7 @@ function pointerEnd(e){
   ptrs.delete(e.pointerId); clearTimeout(lpTimer);
   if(localDrag&&localDrag.pid===e.pointerId){ finishDrag(e.type==='pointercancel'); return; }
   if(mapDrag&&mapDrag.pid===e.pointerId){ finishMapDrag(e.type==='pointercancel'); return; }
-  if(myRuler&&myRuler.pid===e.pointerId){ myRuler=null; fadeRuler('me'); sendRuler(true); return; }
+  if(myRuler&&myRuler.pid===e.pointerId){ myRuler=null; flushRuler(); return; } // it stays until you measure again or close Measure
   if(castAim&&castAim.down===e.pointerId){ castAim.down=false; if(e.type!=='pointerup') return; if(castAim.c) fireCast(); else if(castAim.tok) castBuff(castAim.tok); return; }
   if(envPending&&envPending.pid===e.pointerId){ const ep=envPending; envPending=null; if(e.type==='pointerup') select(ep.tokId); return; }
   if(envSelDrag&&envSelDrag.pid===e.pointerId){ envSelEnd(); return; }
@@ -2099,7 +2104,7 @@ function rulerFeet(a,b,rule){ const dx=Math.abs(b.x-a.x), dy=Math.abs(b.y-a.y);
 function rulerPoint(c){ return snap?{x:Math.floor(c.x)+.5,y:Math.floor(c.y)+.5}:{x:c.x,y:c.y}; }
 function drawRuler(key,r){
   let R=rulers.get(key); if(!R){ R={el:el('div',{class:'ruler'})}; rulers.set(key,R); fx.append(R.el); }
-  Object.assign(R,r); clearTimeout(R.timer); R.el.classList.remove('fade');
+  const fresh=Object.keys(r).length>0; Object.assign(R,r); if(fresh){ clearTimeout(R.timer); R.dying=false; R.el.classList.remove('fade'); } // a plain redraw (zoom) never revives one that's going away
   const c=game.cell, A={x:game.offX+R.a.x*c,y:game.offY+R.a.y*c}, B={x:game.offX+R.b.x*c,y:game.offY+R.b.y*c}, col=okColor(R.color)?R.color:'#e3ae55', w=Math.max(2,3/view.s);
   const ft=rulerFeet(R.a,R.b,R.r), sq=Math.round(Math.max(Math.abs(R.b.x-R.a.x),Math.abs(R.b.y-R.a.y))*10)/10, rad=Math.hypot(B.x-A.x,B.y-A.y);
   R.el.style.setProperty('--rc',col);
@@ -2107,14 +2112,23 @@ function drawRuler(key,r){
     <line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="rgba(0,0,0,.6)" stroke-width="${w*2.2}" stroke-linecap="round"/>
     <line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${w*3} ${w*2}"/>
     <circle cx="${A.x}" cy="${A.y}" r="${w*2.2}" fill="${col}" stroke="#fff" stroke-width="${w*.6}"/><circle cx="${B.x}" cy="${B.y}" r="${w*2.2}" fill="${col}" stroke="#fff" stroke-width="${w*.6}"/></svg>`;
-  const lab=el('div',{class:'rlab'},[document.createTextNode((R.s==='circle'?'radius ':'')+ft+' ft'),el('small',{text:(R.name?R.name+' · ':'')+(R.r==='exact'?'':sq+' sq · ')+RULES[R.r]})]);
+  const own=key==='me'||key.startsWith('pin:');
+  const lock=own?el('button',{class:'rlock',title:R.pinned?'Unlock — remove this ruler':'Lock — keep this ruler on the map',text:R.pinned?'🔒':'🔓',onclick:e=>{ e.stopPropagation(); if(R.pinned) unpinRuler(key); else pinRuler(); }})
+    :(R.pinned?el('span',{class:'rlock ro',text:'🔒'}):'');
+  const lab=el('div',{class:'rlab'+(R.pinned?' pinned':'')},[el('div',{class:'rtop'},[document.createTextNode((R.s==='circle'?'radius ':'')+ft+' ft'),lock]),el('small',{text:(R.name?R.name+' · ':'')+(R.r==='exact'?'':sq+' sq · ')+RULES[R.r]})]);
+  if(own&&R.pinned){ let last=0; lab.addEventListener('pointerup',()=>{ const n=Date.now(); if(n-last<350) unpinRuler(key); last=n; }); }
   lab.style.left=B.x+'px'; lab.style.top=B.y+'px'; lab.style.fontSize=Math.max(13,16/view.s)+'px'; R.el.append(lab);
 }
-function fadeRuler(key,ms=2600){ const R=rulers.get(key); if(!R) return; clearTimeout(R.timer); R.timer=setTimeout(()=>{ R.el.classList.add('fade'); R.timer=setTimeout(()=>{ R.el.remove(); rulers.delete(key); },550); },ms); }
-function redrawRulers(){ for(const [k,R] of rulers) if(!R.el.classList.contains('fade')) drawRuler(k,{}); }
+function fadeRuler(key,ms=2600){ const R=rulers.get(key); if(!R) return; clearTimeout(R.timer); R.dying=true; R.timer=setTimeout(()=>{ R.el.classList.add('fade'); R.timer=setTimeout(()=>{ R.el.remove(); rulers.delete(key); },550); },ms); }
+function pinRuler(){ const R=rulers.get('me'); if(!R) return; const id='p'+rid(), key='pin:'+id;
+  rulers.delete('me'); rulers.set(key,R); R.pinned=true; R.pinId=id; drawRuler(key,{});
+  send({t:'ruler',id,a:R.a,b:R.b,s:R.s,r:R.r,pin:true}); send({t:'ruler',end:true}); toast('🔒 Ruler locked. Tap the lock (or double-tap it) to remove it.'); }
+function unpinRuler(key){ const R=rulers.get(key); if(!R) return; fadeRuler(key,0); send({t:'ruler',id:R.pinId,end:true}); }
+function redrawRulers(){ for(const [k,R] of rulers) if(!R.dying) drawRuler(k,{}); }
 function sendRuler(end){ if(end){ clearTimeout(rulerSendT); rulerSendT=0; send({t:'ruler',end:true}); return; }
-  if(rulerSendT) return; rulerSendT=setTimeout(()=>{ rulerSendT=0; if(myRuler) send({t:'ruler',a:myRuler.a,b:myRuler.b,s:mShape,r:mRule}); },60); }
-function setMeasuring(on){ measuring=on; document.body.classList.toggle('measuring',on); $('#bMeasure').classList.toggle('on',on); fillMeasureBar(); if(on) select(null); }
+  if(rulerSendT) return; rulerSendT=setTimeout(flushRuler,60); }
+function flushRuler(){ clearTimeout(rulerSendT); rulerSendT=0; const R=rulers.get('me'); if(R&&!R.dying) send({t:'ruler',a:R.a,b:R.b,s:R.s,r:R.r}); }
+function setMeasuring(on){ if(!on&&rulers.has('me')){ fadeRuler('me',0); sendRuler(true); } measuring=on; document.body.classList.toggle('measuring',on); $('#bMeasure').classList.toggle('on',on); fillMeasureBar(); if(on) select(null); }
 function fillMeasureBar(){
   const bar=$('#measurebar'); bar.classList.toggle('on',measuring); bar.textContent=''; if(!measuring) return;
   const chip=(on,t,fn)=>el('button',{class:'chip'+(on?' on':''),text:t,onclick:fn});
