@@ -97,11 +97,29 @@ body.dropping #dropHint{display:flex}
 .fxadd{border:1px dashed var(--line);border-radius:14px;padding:12px}
 .calcard{border:1px solid #3ec6ff;border-radius:14px;padding:12px;background:#0f1d24;margin-bottom:16px}
 .tok.figure .face{inset:0;border:0;border-radius:0;background-color:transparent!important;background-size:contain;background-position:center bottom;
-  box-shadow:none;filter:drop-shadow(0 4px 5px rgba(0,0,0,.65));overflow:visible}
-.tok.figure.sel .face{outline:none;filter:drop-shadow(0 0 3px var(--gold2)) drop-shadow(0 0 3px var(--gold2)) drop-shadow(0 4px 5px rgba(0,0,0,.6))}
+  box-shadow:none;filter:var(--olf) drop-shadow(0 4px 5px rgba(0,0,0,.65));overflow:visible}
+.tok.figure.sel .face{outline:none;filter:var(--olf) drop-shadow(0 0 3px var(--gold2)) drop-shadow(0 0 3px var(--gold2)) drop-shadow(0 4px 5px rgba(0,0,0,.6))}
 .tok.figure.turn::before{inset:auto 0 -10% 0;height:28%;border-radius:50%}
 .tok.figure .hp{bottom:-8%}
-.tok.figure.dead .face{filter:grayscale(1) brightness(.55) drop-shadow(0 4px 5px rgba(0,0,0,.65))}
+.tok.figure.dead .face{filter:var(--olf) grayscale(1) brightness(.55) drop-shadow(0 4px 5px rgba(0,0,0,.65))}
+/* outline: a ring for round/square tokens, a traced edge for picture-only ones */
+.tok.ol:not(.figure) .face{box-shadow:0 0 0 var(--ow) var(--c),0 0 calc(var(--ow)*2.5) var(--c),0 3px 8px rgba(0,0,0,.55)}
+/* ghostly: see-through, pale, glowing, drifting */
+.tok.ghost{animation:ghostbob 3.4s ease-in-out infinite}
+.tok.ghost .face{opacity:.58;filter:var(--olf) grayscale(.55) brightness(1.35) drop-shadow(0 0 calc(var(--u)*.06) rgba(175,235,255,.95)) drop-shadow(0 0 calc(var(--u)*.14) rgba(120,210,255,.6))!important}
+@keyframes ghostbob{0%,100%{translate:0 0}50%{translate:0 calc(var(--u)*-.07)}}
+/* invisible: whoever controls it (and the DM) sees a faint dashed outline; everyone else only a shimmer */
+.tok.invis-own .face{opacity:.38}
+.tok.invis-own:not(.figure) .face{outline:max(2px,calc(var(--u)*.035)) dashed rgba(220,240,255,.9);outline-offset:2px}
+.tok.invis-own.figure .face{filter:drop-shadow(0 0 2px rgba(220,240,255,.95)) drop-shadow(0 0 1px rgba(220,240,255,.95))!important}
+.tok.invis-other .face{animation:shimmer 2.6s ease-in-out infinite;filter:blur(1px) brightness(1.6)!important}
+.tok.invis-other .lbl,.tok.invis-other .hp,.tok.invis-other .badge,.tok.invis-other .fxw{display:none!important}
+@keyframes shimmer{0%,100%{opacity:.05;scale:1}50%{opacity:.17;scale:1.04}}
+.tok .vtag{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:2px;white-space:nowrap;background:rgba(20,24,40,.85);color:#dff2ff;border:1px solid rgba(200,230,255,.5);border-radius:99px;padding:1px 7px;font-weight:700;pointer-events:none;display:none}
+.tok.invis-own .vtag{display:block}
+/* conditions that change how the token looks */
+.tok.prone .face{rotate:90deg;scale:.85}
+.tok.petrified .face{filter:var(--olf) grayscale(1) sepia(.25) brightness(.85) contrast(1.15) drop-shadow(0 4px 5px rgba(0,0,0,.65))!important}
 #addMenu{position:fixed;z-index:30;display:none;flex-direction:column;gap:6px;padding:8px;border-radius:14px;border:1px solid var(--line);
   background:rgba(24,21,26,.98);box-shadow:0 16px 40px rgba(0,0,0,.6);min-width:240px}
 #addMenu.open{display:flex}
@@ -141,8 +159,9 @@ body.dropping #dropHint{display:flex}
 .tok .hp{position:absolute;left:12%;right:12%;bottom:-2%;height:max(3px,calc(var(--u)*.09));background:rgba(0,0,0,.65);
   border-radius:99px;overflow:hidden;pointer-events:none}
 .tok .hp i{display:block;height:100%;background:var(--green);border-radius:99px}
-.tok .badge{position:absolute;top:-4%;right:-4%;min-width:34%;height:34%;border-radius:99px;background:#7a3fd0;color:#fff;
-  display:flex;align-items:center;justify-content:center;font-weight:700;border:2px solid #fff;pointer-events:none;padding:0 4%}
+.tok .badge{position:absolute;top:-6%;right:-10%;display:flex;align-items:center;gap:.1em;padding:.12em .3em;border-radius:99px;background:rgba(18,16,22,.86);
+  border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:700;pointer-events:none;line-height:1;box-shadow:0 2px 5px rgba(0,0,0,.5);z-index:2;white-space:nowrap}
+.tok .badge small{font-size:.7em;padding-left:.1em}
 .tok .dist{position:absolute;bottom:105%;left:50%;transform:translateX(-50%);background:var(--gold);color:#1a1205;
   font-weight:700;padding:.15em .6em;border-radius:.5em;white-space:nowrap;pointer-events:none}
 
@@ -353,7 +372,12 @@ const panel=$('#panel'), pbody=$('#pbody'), ptitle=$('#ptitle');
 
 const COLORS=['#c0392b','#e67e22','#d4ac0d','#27ae60','#16a085','#2980b9','#8e44ad','#d35490','#7f8c8d','#5d4037'];
 const KIND_COLOR={pc:'#2980b9',npc:'#27ae60',monster:'#c0392b',object:'#7f8c8d'};
-const CONDS=['Blinded','Charmed','Deafened','Frightened','Grappled','Incapacitated','Invisible','Paralyzed','Petrified','Poisoned','Prone','Restrained','Stunned','Unconscious','Concentrating','Blessed'];
+const CONDS=['Blinded','Charmed','Deafened','Frightened','Grappled','Incapacitated','Invisible','Paralyzed','Petrified','Poisoned','Prone','Restrained','Stunned','Unconscious','Exhausted','Concentrating','Blessed','Hasted','Raging','Hexed','Marked','Burning','Bleeding'];
+const COND_ICON={Blinded:'🕶️',Charmed:'💕',Deafened:'🔇',Frightened:'😱',Grappled:'🤼',Incapacitated:'💫',Invisible:'🫥',Paralyzed:'⚡',Petrified:'🗿',Poisoned:'🤢',Prone:'🛌',Restrained:'⛓️',Stunned:'😵',Unconscious:'💤',Exhausted:'🥱',Concentrating:'🧠',Blessed:'✨',Hasted:'⏩',Raging:'😤',Hexed:'🔮',Marked:'🎯',Burning:'🔥',Bleeding:'🩸'};
+const condIcon=c=>COND_ICON[c]||'🏷️';
+const VIS={'':'Normal',ghost:'👻 Ghostly',invis:'🫥 Invisible',hidden:'🙈 Hidden from players'};
+function tokVis(t){ const v=VIS[t.vis]!==undefined?t.vis:''; if(!v&&Array.isArray(t.conds)&&t.conds.includes('Invisible')) return 'invis'; return v; }
+function hiddenFromMe(t){ return tokVis(t)==='hidden'&&!amDM(); }
 const DEF_GAME={preset:null,seed:1,map:null,mapW:0,mapH:0,cell:70,offX:0,offY:0,cols:30,rows:20,grid:true,gridAlpha:0.35,gridStyle:'auto',turn:null,round:1};
 
 const ls={get(k,d){try{const v=localStorage.getItem('bm_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
@@ -1718,7 +1742,7 @@ function doRender(){
 
   for(const [id,t] of tokens){
     let e=els.get(id);
-    if(!e){ e=el('div',{class:'tok','data-id':id},[el('div',{class:'face'}),el('div',{class:'hp'},[el('i')]),el('div',{class:'badge'}),el('div',{class:'lbl'}),el('div',{class:'dist'}),el('div',{class:'fxw'})]); els.set(id,e); tokLayer.append(e); }
+    if(!e){ e=el('div',{class:'tok','data-id':id},[el('div',{class:'face'}),el('div',{class:'hp'},[el('i')]),el('div',{class:'badge'}),el('div',{class:'lbl'}),el('div',{class:'dist'}),el('div',{class:'fxw'}),el('div',{class:'vtag'})]); els.set(id,e); tokLayer.append(e); }
     const p=curPos(id,t), size=clamp(num(t.size,1),0.25,20), sz=size*c;
     e.style.width=e.style.height=sz+'px';
     e.style.left=(game.offX+p.x*c)+'px'; e.style.top=(game.offY+p.y*c)+'px';
@@ -1734,8 +1758,17 @@ function doRender(){
     lbl.textContent=t.name||''; lbl.style.fontSize=Math.max(9,c*0.19)+'px'; lbl.style.display=(t.name&&t.kind!=='object'||selected===id)&&t.name?'block':'none';
     const max=num(t.maxHp), cur=num(t.hp);
     if(max>0&&t.kind!=='object'){ hp.style.display='block'; const f=clamp(cur/max,0,1); hp.firstChild.style.width=(f*100)+'%'; hp.firstChild.style.background=f>.5?'#5fbf6a':f>.25?'#e3ae55':'#e0574f'; } else hp.style.display='none';
-    const conds=Array.isArray(t.conds)?t.conds.filter(x=>typeof x==='string'):[];
-    if(conds.length){ badge.style.display='flex'; badge.textContent=conds.length===1?conds[0][0]:String(conds.length); badge.style.fontSize=(Math.min(sz,c*1.5)*0.2)+'px'; badge.title=conds.join(', ');} else badge.style.display='none';
+    const conds=Array.isArray(t.conds)?t.conds.filter(x=>typeof x==='string').slice(0,24):[];
+    const ckey=conds.join('|'); if(badge.dataset.k!==ckey){ badge.dataset.k=ckey; badge.textContent=''; conds.slice(0,4).forEach(x=>badge.append(el('span',{text:condIcon(x)}))); if(conds.length>4) badge.append(el('small',{text:'+'+(conds.length-4)})); badge.title=conds.join(', '); }
+    badge.style.display=conds.length?'flex':'none'; badge.style.fontSize=Math.max(10,Math.min(sz,c*1.5)*0.2)+'px';
+    const ol=clamp(Math.round(num(t.ol,0)),0,2), ow=ol?Math.max(1.5,sz*(ol===1?.025:.05)):0, oc=okColor(t.color)?t.color:'#7f8c8d';
+    e.classList.toggle('ol',!!ol); e.style.setProperty('--ow',ow+'px');
+    e.style.setProperty('--olf',ol?`drop-shadow(${ow}px 0 0 ${oc}) drop-shadow(-${ow}px 0 0 ${oc}) drop-shadow(0 ${ow}px 0 ${oc}) drop-shadow(0 -${ow}px 0 ${oc})`:'drop-shadow(0 0 0 transparent)');
+    const vis=tokVis(t), ctl=canEdit(t), vt=e.children[6];
+    e.classList.toggle('ghost',vis==='ghost');
+    e.classList.toggle('invis-own',(vis==='invis'||vis==='hidden')&&ctl); e.classList.toggle('invis-other',vis==='invis'&&!ctl);
+    if(vis==='invis'||vis==='hidden'){ vt.textContent=vis==='hidden'?'🙈 Hidden':'🫥 Invisible'; vt.style.fontSize=Math.max(9,c*0.16)+'px'; }
+    e.classList.toggle('prone',conds.includes('Prone')); e.classList.toggle('petrified',conds.includes('Petrified'));
     const dragging=localDrag&&localDrag.id===id&&localDrag.moved;
     if(dragging){ const dd=Math.max(Math.abs(Math.round(p.x)-Math.round(localDrag.ox)),Math.abs(Math.round(p.y)-Math.round(localDrag.oy)))*5; dist.style.display='block'; dist.textContent=dd+' ft'; dist.style.fontSize=Math.max(11,c*0.22)+'px'; } else dist.style.display='none';
     e.classList.toggle('dragging',!!dragging || !!(remoteDrag.get(id)&&remoteDrag.get(id).live));
@@ -1748,7 +1781,7 @@ function doRender(){
     e.classList.toggle('img',!!img);
     e.style.zIndex=t.kind==='object'?1:(selected===id?6:3);
     const inFog=isInFog(t,p)&&!(localDrag&&localDrag.id===id);
-    e.style.display=inFog&&!seeThrough()?'none':''; e.classList.toggle('infog',inFog&&seeThrough());
+    e.style.display=(inFog&&!seeThrough())||hiddenFromMe(t)?'none':''; e.classList.toggle('infog',inFog&&seeThrough());
     e.classList.toggle('mine',isMine(t));
   }
   for(const [id,e] of els) if(!tokens.has(id)){ e.remove(); els.delete(id); }
@@ -2111,8 +2144,19 @@ function showToken(){
   acIn.addEventListener('change',()=>saveToken(id,{ac:num(acIn.value)}));
   initIn.addEventListener('change',()=>saveToken(id,{init:initIn.value===''?'':num(initIn.value)}));
   const rollInit=el('button',{class:'chip',text:'🎲 Roll',onclick:()=>{const v=d(20);initIn.value=v;saveToken(id,{init:v});toast(`${tokens.get(id).name||'Token'} rolled <b>${v}</b> for initiative`);}});
+  const togCond=c=>{const t=tokens.get(id);const cur=Array.isArray(t.conds)?t.conds.slice():[];const i=cur.indexOf(c);if(i>=0)cur.splice(i,1);else if(cur.length<24)cur.push(c);saveToken(id,{conds:cur});fillToken();};
   const conds=el('div',{class:'chips'}); const condBtns={};
-  for(const c of CONDS){ condBtns[c]=el('button',{class:'chip',text:c,onclick:()=>{const t=tokens.get(id);const cur=Array.isArray(t.conds)?t.conds.slice():[];const i=cur.indexOf(c);if(i>=0)cur.splice(i,1);else cur.push(c);saveToken(id,{conds:cur});fillToken();}}); conds.append(condBtns[c]); }
+  for(const c of CONDS){ condBtns[c]=el('button',{class:'chip',text:condIcon(c)+' '+c,onclick:()=>togCond(c)}); conds.append(condBtns[c]); }
+  const customConds=el('div',{class:'chips',style:'margin-top:6px'});
+  const custIn=el('input',{class:'in',maxlength:'20',placeholder:'Your own marker — e.g. Cursed'});
+  const addCust=()=>{ const v=custIn.value.trim().slice(0,20); if(!v) return; const t=tokens.get(id); const cur=Array.isArray(t.conds)?t.conds:[]; if(!cur.includes(v)) togCond(v); custIn.value=''; };
+  custIn.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addCust(); } });
+  const condBox=el('div',{},[conds,customConds,el('div',{class:'row',style:'margin-top:8px'},[custIn,el('button',{class:'big',style:'flex:none;padding:0 16px',text:'Add',onclick:addCust})])]);
+  const olBtns={}, ols=el('div',{class:'chips',style:'margin-top:8px'});
+  for(const [v,l] of [[0,'No outline'],[1,'Thin outline'],[2,'Thick outline']]){ olBtns[v]=el('button',{class:'chip',text:l,onclick:()=>{ saveToken(id,{ol:v}); fillToken(); }}); ols.append(olBtns[v]); }
+  const visBtns={}, viss=el('div',{class:'chips'});
+  for(const v in VIS){ if(v==='hidden'&&!amDM()) continue; visBtns[v]=el('button',{class:'chip',text:VIS[v],onclick:()=>{ const t=tokens.get(id); const patch={vis:v}; if(v!=='invis'&&Array.isArray(t.conds)&&t.conds.includes('Invisible')) patch.conds=t.conds.filter(x=>x!=='Invisible'); saveToken(id,patch); fillToken(); }}); viss.append(visBtns[v]); }
+  const visHint=el('p',{class:'hint'});
   const notes=el('textarea',{class:'in',maxlength:'2000',placeholder:'Notes, stats, loot…'});
   let notesT; notes.addEventListener('input',()=>{clearTimeout(notesT);notesT=setTimeout(()=>saveToken(id,{notes:notes.value.slice(0,2000)}),500);});
 
@@ -2133,21 +2177,22 @@ function showToken(){
     field('Name',name),
     el('div',{class:'sec'},[el('label',{text:'Character image'}),el('div',{class:'row'},[picPrev,picBtn,picRm,file])]),
     field('Type',kinds),
-    field('Color',sws),
+    field('Color & outline',el('div',{},[sws,ols])),
+    field('Appearance',el('div',{},[viss,visHint])),
     field('Size',el('div',{},[sizes,el('div',{class:'row',style:'margin-top:8px'},[el('span',{class:'hint',style:'margin:0',text:'Squares wide'}),sizeIn])])),
     el('div',{class:'sec'},[el('label',{class:'tog'},[el('span',{text:'Snap to squares when moving (just you)'}),snapC])]),
     field('Style',el('div',{},[shapes,shapeHint])),
     el('div',{class:'sec'},[el('label',{text:'Hit points'}),el('div',{class:'row'},[hpIn,el('span',{text:'/',style:'flex:none;color:var(--mute)'}),maxIn]),
       el('div',{class:'row',style:'margin-top:8px'},[el('button',{class:'big red',text:'− Damage',onclick:()=>adj(-1)}),amt,el('button',{class:'big green',text:'+ Heal',onclick:()=>adj(1)})])]),
     el('div',{class:'sec'},[el('div',{class:'row'},[el('div',{},[el('span',{class:'lab',text:'Armor class'}),acIn]),el('div',{},[el('span',{class:'lab',text:'Initiative'}),el('div',{class:'row'},[initIn,rollInit])])])]),
-    field('Conditions',conds),
+    field('Conditions & markers',condBox),
     el('div',{class:'sec'},[el('label',{text:'Effects (glows, auras, orbs, light)'}),fxList,fxAdd]),
     field('Notes',notes),
     saveBtn,
     el('div',{class:'row'},[dup,del])
   );
   if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>{ if(n!==snapC&&n!==saveBtn) n.disabled=true; });
-  tokUI={id,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,notes,picRm,picPrev,picBtn};
+  tokUI={id,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
   fillToken();
 }
 function setVal(inp,v){ if(document.activeElement!==inp) inp.value=v; }
@@ -2162,6 +2207,10 @@ function fillToken(){
   for(const s in u.shapeBtns) u.shapeBtns[s].classList.toggle('on',((t.shape==='figure'&&!t.img)?'circle':(t.shape||'circle'))===s);
   setVal(u.hpIn,num(t.hp)); setVal(u.maxIn,num(t.maxHp)); setVal(u.acIn,num(t.ac,10)); setVal(u.initIn,t.init===''||t.init==null?'':num(t.init));
   const cs=Array.isArray(t.conds)?t.conds:[]; for(const c in u.condBtns) u.condBtns[c].classList.toggle('on',cs.includes(c));
+  u.customConds.textContent=''; for(const c of cs.filter(c=>!CONDS.includes(c))) u.customConds.append(el('button',{class:'chip on',text:'🏷️ '+c+'  ✕',onclick:()=>u.togCond(c),disabled:canEdit(t)?null:'disabled'}));
+  const ol=clamp(Math.round(num(t.ol,0)),0,2); for(const v in u.olBtns) u.olBtns[v].classList.toggle('on',+v===ol);
+  const vis=tokVis(t); for(const v in u.visBtns) u.visBtns[v].classList.toggle('on',v===vis);
+  u.visHint.textContent={'':'',ghost:'See-through, pale and floating — for spirits, ghosts, or someone who’s astral projecting.',invis:'You and the DM see a faint outline; everyone else sees only a shimmer where it is.',hidden:'Players can’t see it at all, even in the turn order — for an ambush. Only the DM sees it.'}[vis];
   setVal(u.notes,typeof t.notes==='string'?t.notes:'');
   fillFxList(u,t); if(!u.fxAdd.firstChild) buildFxAdd(u);
   fillOwner(u,t); fillSwaps(u,t);
@@ -2261,7 +2310,7 @@ function buildFxAdd(u){
 /* ---- your library (account) + this table's bank ----
    Looks (characters and tokens) can come from your account library, which follows you to
    every table, or from the older per-table bank. Spells live only in the library. */
-const LOOK=['name','img','shape','color','size','fx','kind'];              // what Swap changes
+const LOOK=['name','img','shape','color','size','fx','kind','ol'];              // what Swap changes
 const SAVED=[...LOOK,'hp','maxHp','ac','notes'];                          // what Save keeps
 const libImgUrl=id=>'/api/lib/img/'+id;
 function lookImgUrl(look){ const d=look.data; if(look.src==='lib') return /^[A-Za-z0-9]{16,64}$/.test(d.libImg||'')?libImgUrl(d.libImg):null; return okId(d.img)?imgUrl(d.img):null; }
@@ -3006,8 +3055,8 @@ function fillTurns(){
     el('button',{class:'big gold',text:'Next ▶',onclick:()=>step(1)})]);
   pbody.append(head);
   if(!list.length) pbody.append(el('p',{class:'hint',text:'Set an initiative number on tokens below (or tap 🎲 on a token) to build the turn order.'}));
-  for(const [id,t] of list) pbody.append(turnRow(id,t,true));
-  const rest=[...tokens.entries()].filter(([,t])=>!(t.init!==''&&t.init!=null&&Number.isFinite(Number(t.init)))&&t.kind!=='object');
+  for(const [id,t] of list) if(!hiddenFromMe(t)) pbody.append(turnRow(id,t,true));
+  const rest=[...tokens.entries()].filter(([,t])=>!(t.init!==''&&t.init!=null&&Number.isFinite(Number(t.init)))&&t.kind!=='object'&&!hiddenFromMe(t));
   if(rest.length){ pbody.append(el('label',{class:'lab',style:'margin-top:14px',text:'Not in initiative'})); for(const [id,t] of rest) pbody.append(turnRow(id,t,false)); }
   pbody.append(el('div',{class:'row',style:'margin-top:14px'},[
     el('button',{class:'big',text:'🎲 Roll for monsters',onclick:()=>{for(const [id,t] of tokens) if(t.kind==='monster'){saveToken(id,{init:d(20)});} fillTurns();}}),

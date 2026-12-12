@@ -228,6 +228,7 @@ export async function handleMessage(store, sockets, ws, raw) {
           return deny(ws, "That isn't your token — only its owner or the DM can change it.");
         }
         delete patch.owner; delete patch.owners;
+        if (patch.vis === "hidden") patch.vis = "invis"; // only the DM can hide a token from players
         if (!cur) { patch.owner = me.pid; patch.owners = [me.pid]; } // a player's new token is theirs
       } else {
         if ("owners" in patch) {
