@@ -120,7 +120,12 @@ body.dropping #dropHint{display:flex}
 /* conditions that change how the token looks */
 .tok.riding .face{box-shadow:0 6px 10px rgba(0,0,0,.6)}
 .tok.riding.figure .face{filter:var(--olf) drop-shadow(0 7px 6px rgba(0,0,0,.7))}
-.tok.prone .face{rotate:90deg;scale:.85}
+.tok.prone .face{scale:.85}
+.tok .rot{position:absolute;top:-14%;left:-14%;width:max(22px,calc(var(--u)*.3));height:max(22px,calc(var(--u)*.3));border-radius:50%;display:none;align-items:center;justify-content:center;
+  background:var(--gold2);color:#1a1205;font-weight:900;font-size:max(13px,calc(var(--u)*.17));box-shadow:0 2px 6px rgba(0,0,0,.6);cursor:grab;z-index:3;touch-action:none}
+.tok.sel.canrot .rot{display:flex}
+.tok .rotdeg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(18,16,22,.9);color:#fff;border-radius:8px;padding:2px 7px;font-weight:800;font-size:max(12px,calc(var(--u)*.16));pointer-events:none;display:none;z-index:4}
+.tok.rotating .rotdeg{display:block}
 .tok.petrified .face{filter:var(--olf) grayscale(1) sepia(.25) brightness(.85) contrast(1.15) drop-shadow(0 4px 5px rgba(0,0,0,.65))!important}
 #addMenu{position:fixed;z-index:30;display:none;flex-direction:column;gap:6px;padding:8px;border-radius:14px;border:1px solid var(--line);
   background:rgba(24,21,26,.98);box-shadow:0 16px 40px rgba(0,0,0,.6);min-width:240px}
@@ -1863,7 +1868,7 @@ function doRender(){
 
   for(const [id,t] of tokens){
     let e=els.get(id);
-    if(!e){ e=el('div',{class:'tok','data-id':id},[el('div',{class:'face'}),el('div',{class:'hp'},[el('i')]),el('div',{class:'badge'}),el('div',{class:'lbl'}),el('div',{class:'dist'}),el('div',{class:'fxw'}),el('div',{class:'vtag'})]); els.set(id,e); tokLayer.append(e); }
+    if(!e){ e=el('div',{class:'tok','data-id':id},[el('div',{class:'face'}),el('div',{class:'hp'},[el('i')]),el('div',{class:'badge'}),el('div',{class:'lbl'}),el('div',{class:'dist'}),el('div',{class:'fxw'}),el('div',{class:'vtag'}),el('div',{class:'rot',title:'Drag to turn it (snaps every 15°; hold Shift for free turning)',text:'⟳'}),el('div',{class:'rotdeg'})]); els.set(id,e); tokLayer.append(e); }
     const p=curPos(id,t), size=clamp(num(t.size,1),0.25,20), sz=size*c;
     e.style.width=e.style.height=sz+'px';
     e.style.left=(game.offX+p.x*c)+'px'; e.style.top=(game.offY+p.y*c)+'px';
@@ -1889,7 +1894,9 @@ function doRender(){
     e.classList.toggle('ghost',vis==='ghost');
     e.classList.toggle('invis-own',(vis==='invis'||vis==='hidden')&&ctl); e.classList.toggle('invis-other',vis==='invis'&&!ctl);
     if(vis==='invis'||vis==='hidden'){ vt.textContent=vis==='hidden'?'🙈 Hidden':'🫥 Invisible'; vt.style.fontSize=Math.max(9,c*0.16)+'px'; }
-    e.classList.toggle('prone',conds.includes('Prone')); e.classList.toggle('petrified',conds.includes('Petrified'));
+    const rot=((rotDrag&&rotDrag.id===id?rotDrag.a:num(t.rot))%360+360)%360, prone=conds.includes('Prone');
+    face.style.rotate=(rot||prone)?(rot+(prone?90:0))+'deg':''; e.classList.toggle('canrot',canEdit(t)); e.classList.toggle('rotating',!!(rotDrag&&rotDrag.id===id)); if(rotDrag&&rotDrag.id===id) e.children[8].textContent=Math.round(rot)+'°';
+    e.classList.toggle('prone',prone); e.classList.toggle('petrified',conds.includes('Petrified'));
     const dragging=localDrag&&localDrag.id===id&&localDrag.moved;
     if(dragging){ const dd=Math.max(Math.abs(Math.round(p.x)-Math.round(localDrag.ox)),Math.abs(Math.round(p.y)-Math.round(localDrag.oy)))*5; dist.style.display='block'; dist.textContent=dd+' ft'; dist.style.fontSize=Math.max(11,c*0.22)+'px'; } else dist.style.display='none';
     e.classList.toggle('dragging',!!dragging || !!(remoteDrag.get(id)&&remoteDrag.get(id).live));
@@ -1954,6 +1961,8 @@ vp.addEventListener('pointerdown',e=>{
   if(ptrs.size===1&&mode==='map'&&calib){
     const c=toCells(e.clientX,e.clientY); calibDrag={pid:e.pointerId,a:c}; calib.rect={a:c,b:c}; drawCalib(); gesture=null; return;
   }
+  const rotEl=ptrs.size===1&&e.target.closest&&e.target.closest('.rot');
+  if(rotEl){ const id=rotEl.closest('.tok').dataset.id, t=tokens.get(id); if(t&&canEdit(t)){ gesture=null; clearTimeout(lpTimer); rotDrag={id,pid:e.pointerId,a:num(t.rot),start:num(t.rot)}; render(); return; } }
   const tokEl=e.target.closest&&e.target.closest('.tok');
   const mapEl=mode==='map'&&e.target.closest&&e.target.closest('.mapitem');
   if(ptrs.size===1&&mapEl){
@@ -1986,6 +1995,9 @@ vp.addEventListener('pointerdown',e=>{
 vp.addEventListener('pointermove',e=>{
   if(!ptrs.has(e.pointerId)) return;
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(rotDrag&&rotDrag.pid===e.pointerId){ const t=tokens.get(rotDrag.id); if(t){ const p=curPos(rotDrag.id,t), z=num(t.size,1), b=toBoard(e.clientX,e.clientY);
+      const cx=game.offX+(p.x+z/2)*game.cell, cy=game.offY+(p.y+z/2)*game.cell; let a=Math.atan2(b.y-cy,b.x-cx)*180/Math.PI+135; // the handle sits at the top-left corner
+      if(!e.shiftKey) a=Math.round(a/15)*15; rotDrag.a=(Math.round(a)%360+360)%360; render(); } return; }
   if(myRuler&&myRuler.pid===e.pointerId){ myRuler.b=rulerPoint(toCells(e.clientX,e.clientY)); drawRuler('me',{b:myRuler.b,s:mShape,r:mRule}); sendRuler(); return; }
   if(castAim&&castAim.down===e.pointerId){ if(castAim.c) aimAt(e.clientX,e.clientY); return; }
   if(envPending&&envPending.pid===e.pointerId){ if(Math.hypot(e.clientX-envPending.sx,e.clientY-envPending.sy)<=6) return; const ep=envPending; envPending=null; startEnvAction(ep.pid,ep.c); }
@@ -2034,6 +2046,7 @@ function pointerEnd(e){
   ptrs.delete(e.pointerId); clearTimeout(lpTimer);
   if(localDrag&&localDrag.pid===e.pointerId){ finishDrag(e.type==='pointercancel'); return; }
   if(mapDrag&&mapDrag.pid===e.pointerId){ finishMapDrag(e.type==='pointercancel'); return; }
+  if(rotDrag&&rotDrag.pid===e.pointerId){ const d=rotDrag; rotDrag=null; if(e.type==='pointerup'&&d.a!==d.start) saveToken(d.id,{rot:d.a}); render(); if(mode==='token') fillToken(); return; }
   if(myRuler&&myRuler.pid===e.pointerId){ myRuler=null; flushRuler(); fillMeasureBar(); return; } // it stays until you measure again or close Measure
   if(castAim&&castAim.down===e.pointerId){ castAim.down=false; if(e.type!=='pointerup') return; if(castAim.c) fireCast(); else if(castAim.tok) castBuff(castAim.tok); return; }
   if(envPending&&envPending.pid===e.pointerId){ const ep=envPending; envPending=null; if(e.type==='pointerup') select(ep.tokId); return; }
@@ -2124,6 +2137,7 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); return; }
   if(e.key==='Escape'){ if(multi.size) clearMulti(); else if(mode==='map'&&selMap){ selMap=null; fillMap(); render(); } else select(null); }
   if((e.key==='Delete'||e.key==='Backspace')&&selected&&canEdit(tokens.get(selected))) deleteToken(selected);
+  if((e.key==='r'||e.key==='R')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(multi.size||selected)) rotateBy(multi.size?[...multi]:[selected],e.shiftKey?-45:45);
 });
 window.addEventListener('resize',()=>{ if(!fitted) fit(); });
 
@@ -2192,7 +2206,8 @@ function closePanel(){ setTimeout(()=>{ if(typeof fillMultiBar==='function') fil
 $('#pclose').onclick=closePanel;
 // Multi-select: hold a token (or Shift/Ctrl/⌘-click, or right-click) to start a group; tap more to add them;
 // drag any one of them and the whole group moves.
-const multi=new Set();
+const multi=new Set(); let rotDrag=null;
+function rotateBy(ids,deg){ ids=ids.filter(id=>{ const t=tokens.get(id); return t&&canEdit(t); }); if(!ids.length) return; grouped(()=>{ for(const id of ids){ const t=tokens.get(id); saveToken(id,{rot:((num(t.rot)+deg)%360+360)%360}); } }); if(mode==='token') fillToken(); }
 function toggleMulti(id){ const t=tokens.get(id); if(!t||!canEdit(t)) return; if(multi.has(id)) multi.delete(id); else multi.add(id); if(navigator.vibrate) try{ navigator.vibrate(12); }catch(_){}
   if(multi.size&&mode==='token') closePanel(); render(); fillMultiBar(); if(mode==='turns') fillTurns(); }
 function groupHp(sign,a){ a=Math.abs(Math.round(num(a))); if(!a) return; const ids=[...multi].filter(id=>{ const t=tokens.get(id); return t&&canEdit(t)&&t.kind!=='object'; }); if(!ids.length) return;
@@ -2399,6 +2414,10 @@ function showToken(){
   const del=el('button',{class:'big red',text:'🗑 Delete',onclick:()=>{if(!armed){armed=true;del.textContent='Tap again to delete';setTimeout(()=>{armed=false;del.textContent='🗑 Delete';},2500);return;}deleteToken(id);}});
 
   const rideBox=el('div',{class:'sec'}), spellBox=el('div');
+  const rotLab=el('span',{style:'flex:none;min-width:44px;text-align:center;font-weight:800'});
+  const rb=(t,d,title)=>el('button',{class:'chip',style:'flex:none',text:t,title,onclick:()=>rotateBy([id],d)});
+  const rotRow=el('div',{class:'row',style:'flex-wrap:wrap;gap:6px'},[rb('↺ 90°',-90,'Turn left 90°'),rb('↺ 45°',-45,'Turn left 45°'),rotLab,rb('45° ↻',45,'Turn right 45°'),rb('90° ↻',90,'Turn right 90°'),
+    el('button',{class:'chip',style:'flex:none',text:'Reset',onclick:()=>{ saveToken(id,{rot:0}); fillToken(); }})]);
   pbody.append(
     ownerBox,
     swapBox,
@@ -2408,6 +2427,7 @@ function showToken(){
     field('Type',kinds),
     field('Color & outline',el('div',{},[sws,ols])),
     field('Appearance',el('div',{},[viss,visHint])),
+    field('Rotate',rotRow),
     field('Size',el('div',{},[sizes,el('div',{class:'row',style:'margin-top:8px'},[el('span',{class:'hint',style:'margin:0',text:'Squares wide'}),sizeIn])])),
     el('div',{class:'sec'},[el('label',{class:'tog'},[el('span',{text:'Snap to squares when moving (just you)'}),snapC])]),
     field('Style',el('div',{},[shapes,shapeHint])),
@@ -2424,7 +2444,7 @@ function showToken(){
   );
   if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>{ if(n!==snapC&&n!==saveBtn) n.disabled=true; });
   if(!amDM()&&!isMine(t)){ del.disabled=true; del.title='Only the DM or its player can delete it'; }
-  tokUI={id,rideBox,spellBox,modIn,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
+  tokUI={id,rotLab,rideBox,spellBox,modIn,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
   fillToken();
 }
 function setVal(inp,v){ if(document.activeElement!==inp) inp.value=v; }
@@ -2445,6 +2465,7 @@ function fillToken(){
   u.visHint.textContent={'':'',ghost:'See-through, pale and floating — for spirits, ghosts, or someone who’s astral projecting.',invis:'You and the DM see a faint outline; everyone else sees only a shimmer where it is.',hidden:'Players can’t see it at all, even in the turn order — for an ambush. Only the DM sees it.'}[vis];
   setVal(u.notes,typeof t.notes==='string'?t.notes:'');
   fillFxList(u,t); if(!u.fxAdd.firstChild) buildFxAdd(u);
+  if(u.rotLab) u.rotLab.textContent=Math.round(((num(t.rot)%360)+360)%360)+'°';
   fillOwner(u,t); fillSwaps(u,t); fillRide(u,t); fillSpellOn(u,t);
   u.picRm.style.display=t.img?'':'none';
   u.picBtn.textContent=t.img?'🖼 Change image':'🖼 Upload image';
