@@ -1300,6 +1300,10 @@ const SHAPE_SIZES={line:[30,60,100,120],cone:[15,30,60,90],burst:[5,10,15,20,30,
 const SHAPE_DEF={ray:0,line:100,cone:15,burst:20,self:10};
 function castOf(sp){ const c=sp&&sp.cast; if(!c||!SHAPES[c.shape]) return null; const dmg=DMG[c.dmg]?c.dmg:'force';
   return {shape:c.shape,dmg,size:c.shape==='ray'?0:clamp(num(c.size,SHAPE_DEF[c.shape]),5,300),leave:!!c.leave&&!!DMG[dmg].env}; }
+// Charge spells (Melf's Minute Meteors): the first cast puts the charges on you as orbiting orbs;
+// each cast after that throws one, until they run out.
+function spellCharges(sp){ const n=Math.round(num(sp&&sp.charges,0)); return castOf(sp)&&sp.fx&&sp.fx.k==='orbs'&&n>=1?clamp(n,1,8):0; }
+function chargeFx(id,sp){ const t=tokens.get(id); if(!t) return null; const nm=String(sp.name||'').slice(0,30); return cleanFx(t.fx).find(f=>f.spell&&f.name===nm&&f.k==='orbs')||null; }
 function spellIcon(sp){ const c=castOf(sp); if(c) return DMG[c.dmg].icon; const f=spellFx(sp); return f?FX_KINDS[f.k].icon:'✨'; }
 function spellColor(sp){ const c=castOf(sp); if(c) return DMG[c.dmg].c; const f=spellFx(sp); return f?f.c:'#ffd36a'; }
 const ATTACK_SPELLS=[
@@ -1312,6 +1316,7 @@ const ATTACK_SPELLS=[
   {name:'Lightning Bolt',level:3,fx:{k:'none'},rounds:0,cast:{shape:'line',dmg:'lightning',size:100}},
   {name:'Fireball',level:3,fx:{k:'none'},rounds:0,cast:{shape:'burst',dmg:'fire',size:20}},
   {name:'Cone of Cold',level:5,fx:{k:'none'},rounds:0,cast:{shape:'cone',dmg:'cold',size:60}},
+  {name:'Melf’s Minute Meteors',level:3,fx:{k:'orbs',c:'#ff7a1a',n:6},rounds:100,conc:true,charges:6,cast:{shape:'burst',dmg:'fire',size:5}},
   {name:'Cloudkill',level:5,fx:{k:'none'},rounds:0,conc:true,cast:{shape:'burst',dmg:'poison',size:20,leave:true}},
 ];
 // ---- geometry, in squares ----
@@ -1500,16 +1505,23 @@ function fillCast(){
   for(const s of sp){
     const dot=el('div',{class:'bpic',style:'width:40px;height:40px;font-size:18px',text:spellIcon(s.data)}); dot.style.setProperty('--c',hexA(spellColor(s.data),.9));
     rows.append(el('div',{class:'bankrow'},[dot,el('div',{class:'nm'},[el('b',{text:String(s.data.name).slice(0,40)}),el('small',{text:spellSummary(s.data)})]),
-      el('button',{text:'Cast',onclick:()=>startAim(s.data)})]));
+      el('button',{text:(()=>{ const ch=spellCharges(s.data), f=ch&&cid&&chargeFx(cid,s.data); return f?`Throw (${f.n} left)`:'Cast'; })(),onclick:()=>startAim(s.data)})]));
   }
   pbody.append(el('div',{class:'sec'},[el('label',{text:'Your spells'}),sp.length?rows:el('p',{class:'hint',text:'No spells yet.'})]));
-  if(!sp.some(s=>castOf(s.data))) pbody.append(el('button',{class:'big',style:'width:100%;margin-bottom:10px',text:'⚡ Add 10 attack spells (Fireball, Lightning Bolt…)',onclick:async e=>{ e.target.disabled=true; for(const s of ATTACK_SPELLS){ try{ await libPut('spell','s'+rid(),s); }catch(err){ toast(err.message); break; } } fillCast(); }}));
+  const have=new Set(sp.map(s=>String(s.data.name))), missing=ATTACK_SPELLS.filter(s=>!have.has(s.name));
+  if(missing.length) pbody.append(el('button',{class:'big',style:'width:100%;margin-bottom:10px',text:missing.length===1?`☄️ Add ${missing[0].name}`:`⚡ Add ${missing.length} ready-made attack spells (${missing.slice(0,2).map(s=>s.name).join(', ')}…)`,onclick:async e=>{ e.target.disabled=true; for(const s of missing){ try{ await libPut('spell','s'+rid(),s); }catch(err){ toast(err.message); break; } } fillCast(); }}));
   pbody.append(el('button',{class:'big',style:'width:100%',text:'Make or change spells',onclick:()=>{ libTab='spells'; showLibrary(); }}));
 }
 function startAim(sp){
   const c=castOf(sp), cid=casterId();
   if(!c&&!spellFx(sp)) return toast('This spell has no shape or token effect yet — edit it in your library.');
   if(c&&!cid) return toast('Pick who’s casting first.');
+  if(spellCharges(sp)&&!chargeFx(cid,sp)){ // first cast: the charges appear around you
+    castSpell(cid,sp); const o=tokCenter(cid);
+    playCast({s:'self',d:c.dmg,z:5,ts:o.z,o:{x:o.x,y:o.y},a:{x:o.x,y:o.y}},false,false);
+    sendLive({t:'cast',s:'self',d:c.dmg,z:5,ts:o.z,o:{x:o.x,y:o.y},a:{x:o.x,y:o.y},n:String(sp.name||'a spell').slice(0,40),by:String(tokens.get(cid).name||'').slice(0,30)});
+    fillCast(); return;
+  }
   castAim={sp,c,aim:null,down:false,tok:null};
   if(c&&c.shape==='self'){ const o=tokCenter(cid); castAim.aim={x:o.x,y:o.y}; fireCast(); return; }
   fillCast();
@@ -1526,6 +1538,8 @@ function fireCast(){
   const t=tokens.get(cid), o=tokCenter(cid);
   const m={t:'cast',s:ca.c.shape,d:ca.c.dmg,z:ca.c.size,ts:o.z,o:{x:o.x,y:o.y},a:{x:ca.aim.x,y:ca.aim.y},n:String(ca.sp.name||'a spell').slice(0,40),by:String(t.name||myName||'').slice(0,30)};
   playCast(m,true,ca.c.leave); sendLive(m);
+  if(spellCharges(ca.sp)){ const f=chargeFx(cid,ca.sp); if(f){ const rest=cleanFx(t.fx).filter(g=>g.id?g.id!==f.id:g!==f); const left=num(f.n,1)-1;
+    saveToken(cid,{fx:left>0?[...rest,{...f,n:left}]:rest}); if(left<=0) toast(`That was the last of ${String(ca.sp.name).slice(0,30)}.`); } }
   castAim=null; castPreview=null; fillCast();
 }
 function castBuff(id){
@@ -2216,11 +2230,12 @@ const STARTER_SPELLS=[
 ];
 function spellFx(sp){ const f=sp.fx||{}; if(f.k==='none') return null; const out={k:FX_KINDS[f.k]?f.k:'glow',c:okColor(f.c)?f.c:'#ffd36a',name:String(sp.name||'Spell').slice(0,30),spell:1};
   if(out.k==='aura'||out.k==='light') out.r=clamp(num(f.r,10),0,120); if(out.k==='orbs') out.n=clamp(Math.round(num(f.n,3)),1,8);
-  const r=Math.round(num(sp.rounds,0)); if(r>0) out.left=r; if(sp.conc) out.conc=1; return out; }
+  const r=Math.round(num(sp.rounds,0)); if(r>0) out.left=r; if(sp.conc) out.conc=1; if(spellCharges(sp)&&out.k==='orbs') out.n=spellCharges(sp); return out; }
 function spellSummary(sp){ const f=spellFx(sp), c=castOf(sp); const dur=(SPELL_DUR.find(d=>d[0]===num(sp.rounds,0))||[0,`${num(sp.rounds,0)} rounds`])[1];
   const parts=[`${LEVELS[clamp(Math.round(num(sp.level,0)),0,9)]}${num(sp.level,0)?' level':''}`];
   if(c) parts.push(`${DMG[c.dmg].icon} ${DMG[c.dmg].label} ${SHAPES[c.shape].label.toLowerCase()}${c.size?` ${c.size} ft`:''}${c.leave?' · leaves '+ENV_KINDS[DMG[c.dmg].env].label.toLowerCase():''}`);
   if(f){ parts.push(`${FX_KINDS[f.k].icon} ${FX_KINDS[f.k].label}${f.r?` ${f.r} ft`:''}`); parts.push(dur); }
+  if(spellCharges(sp)) parts.push(`${spellCharges(sp)} charges`);
   if(sp.conc) parts.push('Concentration'); return parts.join(' · '); }
 function castSpell(id,sp){
   const t=tokens.get(id); if(!t||!spellFx(sp)) return; // anyone can put a spell on any token
@@ -2377,6 +2392,7 @@ function spellEditor(){
   }
   kids.push(el('div',{class:'sec'},[el('span',{class:'lab',text:cs.shape?'Effect it puts on a token (optional)':'Effect on the token'}),chipRow([['none','None'],...Object.keys(FX_KINDS).map(k=>[k,FX_KINDS[k].icon+' '+FX_KINDS[k].label])],f.k,v=>f.k=v)]));
   if(f.k!=='none') kids.push(el('div',{class:'sec'},[el('span',{class:'lab',text:'Color'}),cols]));
+  if(cs.shape&&f.k==='orbs') kids.push(el('div',{class:'sec'},[el('span',{class:'lab',text:'Charges — first cast puts them on you as orbs, each cast after throws one'}),chipRow([[0,'Off'],[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6'],[8,'8']],Math.round(num(d.charges,0)),v=>d.charges=v)]));
   if(f.k==='none'&&!cs.shape) kids.push(el('p',{class:'hint',text:'Pick a shape or a token effect so the spell does something on the map.'}));
   if(f.k==='aura'||f.k==='light') kids.push(el('div',{class:'sec'},[el('span',{class:'lab',text:f.k==='aura'?'Reaches (from the token’s edge)':'Bright light (dim reaches twice as far)'}),chipRow([5,10,15,20,30,60].map(r=>[r,r+' ft']),num(f.r,10),v=>f.r=v)]));
   if(f.k==='orbs') kids.push(el('div',{class:'sec'},[el('span',{class:'lab',text:'How many orbs'}),chipRow([1,2,3,4,5,6].map(n=>[n,String(n)]),num(f.n,3),v=>f.n=v)]));
