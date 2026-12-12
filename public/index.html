@@ -192,9 +192,16 @@ body.dropping #dropHint{display:flex}
 .ruler .rlab small{display:block;font-weight:600;font-size:.62em;color:var(--mute)}
 .ruler.fade{opacity:0}
 .ruler .rtop{display:flex;align-items:center;justify-content:center;gap:.35em}
-.ruler .rlock{pointer-events:auto;border:0;background:rgba(255,255,255,.12);border-radius:8px;font-size:.8em;line-height:1;padding:.2em .3em;cursor:pointer}
+.ruler .rlock{pointer-events:auto;border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:8px;font-size:.62em;font-weight:700;line-height:1;padding:.35em .5em;cursor:pointer;touch-action:none}
 .ruler .rlock.ro{pointer-events:none;background:none}
 .ruler .rlab.pinned{pointer-events:auto;cursor:pointer}
+#multibar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:23;display:none;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
+  padding:8px 12px;border-radius:14px;background:rgba(24,21,26,.95);border:1px solid var(--gold);box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100vw - 16px)}
+#multibar.on{display:flex} #multibar b{color:var(--gold2)} #multibar .chip{height:32px;padding:0 10px}
+body:has(#measurebar.on) #multibar{bottom:70px}
+.tok.multi::after{content:"";position:absolute;inset:-10%;border-radius:50%;border:max(2px,calc(var(--u)*.05)) dashed var(--gold2);box-shadow:0 0 12px rgba(245,207,134,.6);pointer-events:none;animation:multispin 6s linear infinite}
+.tok.multi.square::after{border-radius:14%}
+@keyframes multispin{to{transform:rotate(360deg)}}
 #measurebar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:22;display:none;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
   padding:8px 10px;border-radius:14px;background:rgba(24,21,26,.95);border:1px solid var(--gold);box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100vw - 16px)}
 #measurebar.on{display:flex} #measurebar b{color:var(--gold2);white-space:nowrap}
@@ -431,6 +438,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div id="initbar" class="ui"></div>
 <div id="dicestage"></div>
 <div id="measurebar" class="ui"></div>
+<div id="multibar" class="ui"></div>
 <div id="people" class="ui"><span id="roomname"></span><div id="status"><span class="dot"></span><span id="stxt">Connecting…</span></div><div id="avatars"></div></div>
 <div id="ro" class="ui"></div>
 
@@ -1798,6 +1806,7 @@ function topMapAt(x,y){ let best=null,bz=-Infinity; for(const [id,m] of maps){ i
 function tokensOnMap(mid){ const out=[]; for(const [id,t] of tokens){ const z=clamp(num(t.size,1),0.25,20); if(topMapAt(num(t.x)+z/2,num(t.y)+z/2)===mid) out.push(id); } return out; }
 function curPos(id,t,depth=0){
   if(localDrag&&localDrag.id===id) return {x:localDrag.x,y:localDrag.y};
+  if(localDrag&&localDrag.moved&&multi.size>1&&multi.has(id)&&multi.has(localDrag.id)&&!(t.on&&multi.has(t.on))) return {x:num(t.x)+localDrag.x-localDrag.ox,y:num(t.y)+localDrag.y-localDrag.oy};
   if(mapDrag&&mapDrag.moved&&mapDrag.carry.includes(id)){ const d=mapMoveDelta(mapDrag); return {x:num(t.x)+d.x,y:num(t.y)+d.y}; }
   const r=remoteDrag.get(id);
   if(r){ if(r.live||r.until>Date.now()) return r; remoteDrag.delete(id); }
@@ -1872,7 +1881,7 @@ function doRender(){
     const dragging=localDrag&&localDrag.id===id&&localDrag.moved;
     if(dragging){ const dd=Math.max(Math.abs(Math.round(p.x)-Math.round(localDrag.ox)),Math.abs(Math.round(p.y)-Math.round(localDrag.oy)))*5; dist.style.display='block'; dist.textContent=dd+' ft'; dist.style.fontSize=Math.max(11,c*0.22)+'px'; } else dist.style.display='none';
     e.classList.toggle('dragging',!!dragging || !!(remoteDrag.get(id)&&remoteDrag.get(id).live));
-    e.classList.toggle('sel',selected===id);
+    e.classList.toggle('sel',selected===id); e.classList.toggle('multi',multi.has(id));
     e.classList.toggle('turn',game.turn===id);
     e.classList.toggle('dead',max>0&&cur<=0&&t.kind!=='object');
     e.classList.toggle('square',t.shape==='square');
@@ -1945,7 +1954,11 @@ vp.addEventListener('pointerdown',e=>{
   if(ptrs.size===1){
     if(tokEl){
       const id=tokEl.dataset.id, t=tokens.get(id);
-      if(t&&canEdit(t)){ const p=curPos(id,t); localDrag={id,pid:e.pointerId,sx:e.clientX,sy:e.clientY,ox:p.x,oy:p.y,x:p.x,y:p.y,moved:false}; gesture=null; return; }
+      if(t&&canEdit(t)){ const p=curPos(id,t); localDrag={id,pid:e.pointerId,sx:e.clientX,sy:e.clientY,ox:p.x,oy:p.y,x:p.x,y:p.y,moved:false}; gesture=null;
+        if(e.button===2){ localDrag=null; toggleMulti(id); return; } // right-click adds/removes it from the group
+        if(e.shiftKey||e.ctrlKey||e.metaKey){ toggleMulti(id); localDrag.held=true; return; }
+        const ld=localDrag; clearTimeout(lpTimer); lpTimer=setTimeout(()=>{ if(localDrag===ld&&!ld.moved){ ld.held=true; toggleMulti(id); } },480); // hold = add to the group
+        return; }
       if(t) select(id); // someone else's token: look, don't touch
     }
     gesture={type:'pan',pid:e.pointerId,sx:e.clientX,sy:e.clientY,tx:view.tx,ty:view.ty,moved:false};
@@ -2009,7 +2022,7 @@ function pointerEnd(e){
   ptrs.delete(e.pointerId); clearTimeout(lpTimer);
   if(localDrag&&localDrag.pid===e.pointerId){ finishDrag(e.type==='pointercancel'); return; }
   if(mapDrag&&mapDrag.pid===e.pointerId){ finishMapDrag(e.type==='pointercancel'); return; }
-  if(myRuler&&myRuler.pid===e.pointerId){ myRuler=null; flushRuler(); return; } // it stays until you measure again or close Measure
+  if(myRuler&&myRuler.pid===e.pointerId){ myRuler=null; flushRuler(); fillMeasureBar(); return; } // it stays until you measure again or close Measure
   if(castAim&&castAim.down===e.pointerId){ castAim.down=false; if(e.type!=='pointerup') return; if(castAim.c) fireCast(); else if(castAim.tok) castBuff(castAim.tok); return; }
   if(envPending&&envPending.pid===e.pointerId){ const ep=envPending; envPending=null; if(e.type==='pointerup') select(ep.tokId); return; }
   if(envSelDrag&&envSelDrag.pid===e.pointerId){ envSelEnd(); return; }
@@ -2031,6 +2044,7 @@ function pointerEnd(e){
   }
 }
 vp.addEventListener('pointermove',e=>{ if(castAim&&castAim.c&&!ptrs.size&&e.pointerType==='mouse') aimAt(e.clientX,e.clientY); });
+vp.addEventListener('contextmenu',e=>e.preventDefault()); // right-click on the map is ours (it selects tokens)
 vp.addEventListener('pointerup',pointerEnd);
 vp.addEventListener('pointercancel',pointerEnd);
 // How far the map moves, matching where it will land when dropped (whole squares when snapping).
@@ -2060,10 +2074,16 @@ function finishMapDrag(cancel){
   fillMap();
 }
 function finishDrag(cancel){
-  const d=localDrag; localDrag=null;
+  const d=localDrag; localDrag=null; clearTimeout(lpTimer);
   sendDragEnd();
-  if(!d.moved){ if(!cancel) select(d.id); render(); return; }
+  if(!d.moved){ if(cancel||d.held){ render(); return; } if(multi.size){ toggleMulti(d.id); return; } select(d.id); render(); return; } // with a group going, a tap adds/removes
   if(cancel){ render(); return; }
+  if(multi.size>1&&multi.has(d.id)){ // move the whole group by the same amount
+    let dx=d.x-d.ox, dy=d.y-d.oy; if(snap){ dx=Math.round(dx); dy=Math.round(dy); }
+    const ids=[...multi].filter(id=>{ const t=tokens.get(id); return t&&canEdit(t)&&!(t.on&&multi.has(t.on)); });
+    grouped(()=>{ for(const id of ids){ const t=tokens.get(id); saveToken(id,{x:Math.round((num(t.x)+(id===d.id?0:0)+dx)*1000)/1000,y:Math.round((num(t.y)+dy)*1000)/1000}); } });
+    render(); return;
+  }
   let x=d.x,y=d.y;
   if(snap){ const t=tokens.get(d.id); const s=num(t&&t.size,1); if(s<1){ x=Math.round(x*2)/2; y=Math.round(y*2)/2; } else { x=Math.round(x); y=Math.round(y); } }
   x=Math.round(x*1000)/1000; y=Math.round(y*1000)/1000;
@@ -2090,7 +2110,7 @@ $('#bMine').onclick=()=>{
 document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName)) return;
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); return; }
-  if(e.key==='Escape'){ if(mode==='map'&&selMap){ selMap=null; fillMap(); render(); } else select(null); }
+  if(e.key==='Escape'){ if(multi.size) clearMulti(); else if(mode==='map'&&selMap){ selMap=null; fillMap(); render(); } else select(null); }
   if((e.key==='Delete'||e.key==='Backspace')&&selected&&canEdit(tokens.get(selected))) deleteToken(selected);
 });
 window.addEventListener('resize',()=>{ if(!fitted) fit(); });
@@ -2114,16 +2134,18 @@ function drawRuler(key,r){
     <line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${w*3} ${w*2}"/>
     <circle cx="${A.x}" cy="${A.y}" r="${w*2.2}" fill="${col}" stroke="#fff" stroke-width="${w*.6}"/><circle cx="${B.x}" cy="${B.y}" r="${w*2.2}" fill="${col}" stroke="#fff" stroke-width="${w*.6}"/></svg>`;
   const own=key==='me'||key.startsWith('pin:');
-  const lock=own?el('button',{class:'rlock',title:R.pinned?'Unlock — remove this ruler':'Lock — keep this ruler on the map',text:R.pinned?'🔒':'🔓',onclick:e=>{ e.stopPropagation(); if(R.pinned) unpinRuler(key); else pinRuler(); }})
-    :(R.pinned?el('span',{class:'rlock ro',text:'🔒'}):'');
-  const lab=el('div',{class:'rlab'+(R.pinned?' pinned':'')},[el('div',{class:'rtop'},[document.createTextNode((R.s==='circle'?'radius ':'')+ft+' ft'),lock]),el('small',{text:(R.name?R.name+' · ':'')+(R.r==='exact'?'':sq+' sq · ')+RULES[R.r]})]);
+  let lockEl='';
+  if(own){ lockEl=el('button',{class:'rlock',title:R.pinned?'Unlock — remove this ruler':'Lock — keep this ruler on the map',text:R.pinned?'🔒':'🔓 Lock'});
+    lockEl.addEventListener('pointerup',e=>{ e.stopPropagation(); e.preventDefault(); if(R.pinned) unpinRuler(key); else pinRuler(); }); } // on finger lift: works on iPad after a drag too
+  else if(R.pinned) lockEl=el('span',{class:'rlock ro',text:'🔒'});
+  const lab=el('div',{class:'rlab'+(R.pinned?' pinned':'')},[el('div',{class:'rtop'},[document.createTextNode((R.s==='circle'?'radius ':'')+ft+' ft'),lockEl]),el('small',{text:(R.name?R.name+' · ':'')+(R.r==='exact'?'':sq+' sq · ')+RULES[R.r]})]);
   if(own&&R.pinned){ let last=0; lab.addEventListener('pointerup',()=>{ const n=Date.now(); if(n-last<350) unpinRuler(key); last=n; }); }
   lab.style.left=B.x+'px'; lab.style.top=B.y+'px'; lab.style.fontSize=Math.max(13,16/view.s)+'px'; R.el.append(lab);
 }
 function fadeRuler(key,ms=2600){ const R=rulers.get(key); if(!R) return; clearTimeout(R.timer); R.dying=true; R.timer=setTimeout(()=>{ R.el.classList.add('fade'); R.timer=setTimeout(()=>{ R.el.remove(); rulers.delete(key); },550); },ms); }
 function pinRuler(){ const R=rulers.get('me'); if(!R) return; const id='p'+rid(), key='pin:'+id;
   rulers.delete('me'); rulers.set(key,R); R.pinned=true; R.pinId=id; drawRuler(key,{});
-  send({t:'ruler',id,a:R.a,b:R.b,s:R.s,r:R.r,pin:true}); send({t:'ruler',end:true}); toast('🔒 Ruler locked. Tap the lock (or double-tap it) to remove it.'); }
+  send({t:'ruler',id,a:R.a,b:R.b,s:R.s,r:R.r,pin:true}); send({t:'ruler',end:true}); toast('🔒 Ruler locked. Tap the lock (or double-tap it) to remove it.'); fillMeasureBar(); }
 function unpinRuler(key){ const R=rulers.get(key); if(!R) return; fadeRuler(key,0); send({t:'ruler',id:R.pinId,end:true}); }
 function redrawRulers(){ for(const [k,R] of rulers) if(!R.dying) drawRuler(k,{}); }
 function sendRuler(end){ if(end){ clearTimeout(rulerSendT); rulerSendT=0; send({t:'ruler',end:true}); return; }
@@ -2136,6 +2158,8 @@ function fillMeasureBar(){
   bar.append(el('b',{text:'📏 Drag to measure'}),
     chip(mShape==='line','━ Line',()=>{ mShape='line'; ls.set('mshape',mShape); fillMeasureBar(); }),chip(mShape==='circle','◯ Range',()=>{ mShape='circle'; ls.set('mshape',mShape); fillMeasureBar(); }),
     ...Object.keys(RULES).map(k=>chip(mRule===k,RULES[k],()=>{ mRule=k; ls.set('mrule',mRule); fillMeasureBar(); })),
+    el('button',{class:'chip gold',text:'🔒 Lock ruler',title:'Keep the ruler you just drew on the map',disabled:rulers.has('me')&&!rulers.get('me').dying?null:'disabled',onclick:pinRuler}),
+    ...([...rulers.keys()].some(k=>k.startsWith('pin:'))?[el('button',{class:'chip',text:'🧹 Clear locked',onclick:()=>{ for(const k of [...rulers.keys()]) if(k.startsWith('pin:')) unpinRuler(k); fillMeasureBar(); }})]:[]),
     el('button',{class:'chip',text:'✕ Done',onclick:()=>setMeasuring(false)}));
 }
 $('#bMeasure').onclick=()=>setMeasuring(!measuring);
@@ -2148,13 +2172,28 @@ const phone=()=>matchMedia('(max-width:720px)').matches;
 function miniPanel(on){ panel.classList.toggle('mini',on); $('#pmini').textContent=on?'▴ Show':'▾ Hide'; }
 $('#panel header').addEventListener('click',e=>{ if(e.target.closest('#pclose')||!phone()) return; miniPanel(!panel.classList.contains('mini')); });
 vp.addEventListener('pointerdown',()=>{ if(phone()&&panel.classList.contains('open')&&!panel.classList.contains('mini')) miniPanel(true); },true);
-function openPanel(m,title){ miniPanel(false); if(m!=='env'&&envSel){ envSel=null; startEnvLoop(); }
+function openPanel(m,title){ miniPanel(false); if(measuring) setMeasuring(false); // another tool: unlocked rulers fade if(m!=='env'&&envSel){ envSel=null; startEnvLoop(); }
   mode=m; render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
   for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bEnv','env'],['#bCast','cast'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bInvite','invite'],['#bAcct','account']]) $(b).classList.toggle('on',k===m);
 }
 function closePanel(){ if(envSel){ envSel=null; startEnvLoop(); } castAim=null; if(castPreview){ castPreview=null; startCastLoop(); } mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bCast','#bBank','#bDice','#bTurns','#bInvite','#bAcct']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
 $('#pclose').onclick=closePanel;
+// Multi-select: hold a token (or Shift/Ctrl/⌘-click, or right-click) to start a group; tap more to add them;
+// drag any one of them and the whole group moves.
+const multi=new Set();
+function toggleMulti(id){ const t=tokens.get(id); if(!t||!canEdit(t)) return; if(multi.has(id)) multi.delete(id); else multi.add(id); if(navigator.vibrate) try{ navigator.vibrate(12); }catch(_){}
+  if(multi.size&&mode==='token') closePanel(); render(); fillMultiBar(); }
+function clearMulti(){ if(!multi.size) return; multi.clear(); render(); fillMultiBar(); }
+function fillMultiBar(){
+  const bar=$('#multibar'); for(const id of [...multi]) if(!tokens.has(id)) multi.delete(id);
+  bar.classList.toggle('on',multi.size>0); bar.textContent=''; if(!multi.size) return;
+  const canDel=[...multi].filter(id=>amDM()||isMine(tokens.get(id)));
+  bar.append(el('b',{text:`${multi.size} selected`}),el('span',{class:'hint',style:'margin:0',text:'Drag one to move them all · tap or hold to add more'}),
+    canDel.length?el('button',{class:'chip',text:'🗑 Delete',onclick:e=>{ if(e.target.dataset.armed){ grouped(()=>{ for(const id of canDel) deleteToken(id); }); clearMulti(); return; } e.target.dataset.armed='1'; e.target.textContent='Tap again to delete '+canDel.length; setTimeout(()=>{ if(e.target.isConnected){ delete e.target.dataset.armed; e.target.textContent='🗑 Delete'; } },2500); }}):'',
+    el('button',{class:'chip',text:'✕ Clear',onclick:clearMulti}));
+}
 function select(id){
+  if(!id) clearMulti();
   selected=id&&tokens.has(id)?id:null; render();
   if(selected) showToken(); else if(mode==='token') closePanel();
 }
