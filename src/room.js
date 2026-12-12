@@ -53,6 +53,8 @@ function sendCodeTo(sockets, meta) { // DMs (every device they've unlocked) get 
 const isDM = (meta, me) => !!me.pid && meta.dm.includes(me.pid);
 // A token's players: `owners` (any number), plus the older single `owner`.
 const owns = (t, pid) => !!t && !!pid && (t.owner === pid || (Array.isArray(t.owners) && t.owners.includes(pid)));
+// Who can move/change it: its players, or anyone when the DM leaves it open to everyone (the default).
+const controls = (t, pid) => owns(t, pid) || (!!t && t.all === true);
 const send = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch (e) { /* closed */ } };
 const deny = (ws, msg) => send(ws, { t: "error", msg });
 
@@ -223,14 +225,16 @@ export async function handleMessage(store, sockets, ws, raw) {
       const patch = { ...m.patch };
       if (!isDM(meta, me)) {
         const onlyFx = cur && Object.keys(patch).length === 1 && Array.isArray(patch.fx) && patch.fx.length <= 8;
-        if (cur && !owns(cur, me.pid) && !onlyFx) { // anyone may put a spell effect on any token (Bless an ally)
+        if (cur && !controls(cur, me.pid) && !onlyFx) { // anyone may put a spell effect on any token (Bless an ally)
           send(ws, { t: "tok", id: m.id, data: cur });
           return deny(ws, "That isn't your token — only its owner or the DM can change it.");
         }
-        delete patch.owner; delete patch.owners;
+        const wantAll = patch.all;
+        delete patch.owner; delete patch.owners; delete patch.all; // only the DM decides who controls a token
         if (patch.vis === "hidden") patch.vis = "invis"; // only the DM can hide a token from players
-        if (!cur) { patch.owner = me.pid; patch.owners = [me.pid]; } // a player's new token is theirs
+        if (!cur) { patch.owner = me.pid; patch.owners = [me.pid]; patch.all = wantAll !== false; } // a player's new token is theirs (and open to all unless it's their character)
       } else {
+        if ("all" in patch) patch.all = patch.all === true;
         if ("owners" in patch) {
           patch.owners = Array.isArray(patch.owners) ? [...new Set(patch.owners.filter(okPid))].slice(0, 12) : [];
           patch.owner = patch.owners[0] || null;
@@ -379,7 +383,7 @@ export async function handleMessage(store, sockets, ws, raw) {
     case "drag": {
       if (!okId(m.id) || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
       const cur = await store.get("tok:" + m.id);
-      if (cur && !owns(cur, me.pid) && !isDM(await getMeta(store), me)) return;
+      if (cur && !controls(cur, me.pid) && !isDM(await getMeta(store), me)) return;
       broadcast(sockets, { t: "drag", from: me.id, id: m.id, x: m.x, y: m.y }, ws);
       return;
     }

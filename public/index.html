@@ -408,7 +408,7 @@ if(!/^[0-9a-f]{32,64}$/.test(myKey||'')){ const a=new Uint8Array(20); crypto.get
 const amDM=()=>!!myPid&&Array.isArray(meta.dm)&&meta.dm.includes(myPid);
 const ownersOf=t=>t?[...new Set([t.owner,...(Array.isArray(t.owners)?t.owners:[])].filter(Boolean))]:[];
 const isMine=t=>!!t&&!!myPid&&ownersOf(t).includes(myPid);
-const canEdit=t=>amDM()||isMine(t);
+const canEdit=t=>amDM()||isMine(t)||(!!t&&t.all===true); // all: anyone at the table can move it
 const seeThrough=()=>dmView&&amDM();
 const playerName=pid=>String((meta.players&&meta.players[pid]&&meta.players[pid].name)||'a player').slice(0,24);
 let fogSoft=!!ls.get('fogsoft',false), fogSoftR=clamp(num(ls.get('fogsoftr',1.5),1.5),0.25,10);
@@ -575,7 +575,7 @@ function saveToken(id,patch){ const t=tokens.get(id); if(!t) return;
   let fxBase=null; if(Array.isArray(patch.fx)){ fxBase=Array.isArray(t.fx)?t.fx:[]; patch={...patch,fx:patch.fx.map(f=>f&&!f.id?{...f,id:'f'+rid()}:f)}; }
   record({k:'tok',id,before:pick(t,Object.keys(patch))},'tok:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(t,patch); render();
   send(fxBase?{t:'tok',id,patch,fxBase}:{t:'tok',id,patch}); }
-function createToken(data){ data=amDM()?{...data,owner:data.owner||null,owners:Array.isArray(data.owners)?data.owners:(data.owner?[data.owner]:[])}:{...data,owner:myPid,owners:[myPid]}; const id='t'+rid(); record({k:'tokadd',id}); tokens.set(id,{...data}); render(); send({t:'tok',id,patch:data}); return id; }
+function createToken(data){ data={all:true,...data}; data=amDM()?{...data,owner:data.owner||null,owners:Array.isArray(data.owners)?data.owners:(data.owner?[data.owner]:[])}:{...data,owner:myPid,owners:[myPid]}; const id='t'+rid(); record({k:'tokadd',id}); tokens.set(id,{...data}); render(); send({t:'tok',id,patch:data}); return id; }
 function deleteToken(id){ const t=tokens.get(id); if(t) record({k:'tokdel',id,data:{...t}}); tokens.delete(id); if(selected===id) select(null); render(); send({t:'tokdel',id}); }
 function saveMap(id,patch){ const m=maps.get(id); if(!m) return; record({k:'map',id,before:pick(m,Object.keys(patch))},'map:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(m,patch); render(); send({t:'map',id,patch}); }
 function createMap(data,id){ id=id||'m'+rid(); record({k:'mapadd',id}); maps.set(id,{...data}); render(); send({t:'map',id,patch:data}); return id; }
@@ -1640,7 +1640,7 @@ function showGate(step,force){
       const nm=name.value.trim().slice(0,30); if(!nm){ name.focus(); return toast('Give your character a name.'); }
       go.disabled=true; let img=null; if(pic){ img=await upload(pic,TOKEN_PX); if(!img){ go.disabled=false; return; } }
       const {x,y}=centerCell();
-      const id=createToken({name:nm,kind:'pc',color:myColor,size:1,shape:img?'figure':'circle',x,y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img,createdBy:myId||null});
+      const id=createToken({all:false,name:nm,kind:'pc',color:myColor,size:1,shape:img?'figure':'circle',x,y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img,createdBy:myId||null});
       hideGate(); select(id); saveToLibrary(tokens.get(id)); }});
     box.append(el('div',{class:'sec',style:'margin-top:6px'},[el('label',{text:looks.length?'Or make a new one':'Make your character'}),name]),picBtn,file,go,watch);
   }
@@ -1649,7 +1649,7 @@ function showGate(step,force){
 async function placeCharacter(look){
   const d=look.data, {x,y}=centerCell(num(d.size,1)), t={x,y,init:'',conds:[]};
   for(const k of SAVED) t[k]=k==='fx'?cleanFx(d.fx):(d[k]===undefined?null:d[k]);
-  t.kind='pc'; t.img=await tableImgFor(look);
+  t.kind='pc'; t.all=false; t.img=await tableImgFor(look);
   const id=createToken(t); hideGate(); select(id); toast(`${String(d.name||'Your character').slice(0,30)} joined the table.`);
 }
 
@@ -2192,6 +2192,7 @@ function showToken(){
     el('div',{class:'row'},[dup,del])
   );
   if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>{ if(n!==snapC&&n!==saveBtn) n.disabled=true; });
+  if(!amDM()&&!isMine(t)){ del.disabled=true; del.title='Only the DM or its player can delete it'; }
   tokUI={id,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
   fillToken();
 }
@@ -2252,22 +2253,24 @@ async function upload(f,maxDim=600,quiet){
 let fxDraft={k:'glow',c:'#ffd36a',r:10,n:3,name:''};
 function fillOwner(u,t){
   const box=u.ownerBox; box.textContent='';
-  const owners=ownersOf(t);
+  const owners=ownersOf(t), all=t.all===true;
   const names=ps=>{ const n=ps.map(playerName); return n.length<=1?(n[0]||''):n.slice(0,-1).join(', ')+' & '+n[n.length-1]; };
   if(amDM()){
     const chips=el('div',{class:'chips'});
-    chips.append(el('button',{class:'chip on',text:'👑 DM',disabled:'disabled',title:'The DM can always move and change every token',style:'opacity:1'}));
+    chips.append(el('button',{class:'chip'+(all?' on':''),text:'🌐 Everyone',onclick:()=>{ saveToken(u.id,{all:true}); fillToken(); }}));
+    chips.append(el('button',{class:'chip'+(!all&&!owners.length?' on':''),text:'👑 DM only',onclick:()=>{ saveToken(u.id,{all:false,owners:[],owner:null}); fillToken(); }}));
     const players=Object.keys(meta.players||{}).filter(p=>!meta.dm.includes(p)||owners.includes(p)).sort((a,b)=>playerName(a).localeCompare(playerName(b)));
-    for(const p of players) chips.append(el('button',{class:'chip'+(owners.includes(p)?' on':''),text:playerName(p),onclick:()=>{
-      const next=owners.includes(p)?owners.filter(x=>x!==p):[...owners,p];
-      saveToken(u.id,{owners:next,owner:next[0]||null}); fillToken(); }}));
-    box.append(el('span',{class:'lab',text:'Who controls this token'}),chips,
-      el('p',{class:'hint',text:players.length?'The DM always controls every token. Tap players to let them control it too — you can pick more than one.':'The DM always controls every token. Players show up here once they’ve joined this table.'}));
+    for(const p of players) chips.append(el('button',{class:'chip'+(!all&&owners.includes(p)?' on':''),text:playerName(p),onclick:()=>{
+      const on=!all&&owners.includes(p), next=on?owners.filter(x=>x!==p):(all?[p]:[...owners,p]);
+      saveToken(u.id,{all:false,owners:next,owner:next[0]||null}); fillToken(); }}));
+    const who=all?'Anyone at the table can move and change it.':owners.length?`Only ${names(owners)} and you can move it.`:'Only you can move it.';
+    box.append(el('span',{class:'lab',text:'Who can move this token'}),chips,
+      el('p',{class:'hint',text:who+(players.length?' Tap players to limit it to them — you can pick more than one.':' Players show up here once they’ve joined.')}));
   } else {
     const mine=owners.includes(myPid), others=owners.filter(p=>p!==myPid);
-    const text=mine?'★ Your token'+(others.length?` · shared with ${names(others)}`:''):(owners.length?`Belongs to ${names(owners)}`:'Controlled by the DM');
+    const text=mine?'★ Your token'+(others.length?` · shared with ${names(others)}`:''):(all?'Anyone can move it':owners.length?`Belongs to ${names(owners)}`:'Controlled by the DM');
     box.append(el('div',{style:'font-weight:700;color:'+(mine?'var(--gold2)':'var(--text)'),text}),
-      el('p',{class:'hint',style:'margin:4px 0 0',text:mine?'You and the DM can move and change it.':'Only its players or the DM can move or change it.'}));
+      el('p',{class:'hint',style:'margin:4px 0 0',text:all?(mine?'It’s yours, and the DM has let everyone move it.':'The DM has let everyone at the table move and change it.'):mine?'You and the DM can move and change it.':'Only its players or the DM can move or change it.'}));
   }
 }
 function fillFxList(u,t){
