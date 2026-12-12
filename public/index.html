@@ -184,6 +184,27 @@ body.dropping #dropHint{display:flex}
 .btn.dim{opacity:.45}
 .btn.primary{background:linear-gradient(180deg,#e9b45c,#c98d34);color:#1a1205;border-color:#f0c47a}
 .brand{font-family:Cinzel,serif;font-weight:700;letter-spacing:.06em;color:var(--gold2);padding:0 12px 0 10px}
+#dicestage{position:fixed;inset:0;z-index:85;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.droll{display:flex;flex-direction:column;align-items:center;gap:10px;transition:opacity .45s,transform .45s}
+.droll.out{opacity:0;transform:translateY(-20px) scale(.96)}
+.dtray{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:92vw}
+.die3{filter:drop-shadow(0 10px 14px rgba(0,0,0,.6));will-change:transform}
+.die3.land svg{animation:dpop .35s ease-out}
+.die3.drop{opacity:.35;filter:grayscale(1) drop-shadow(0 6px 8px rgba(0,0,0,.5));transition:opacity .3s}
+@keyframes dpop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+.dlabel{display:flex;flex-direction:column;align-items:center;padding:8px 18px 10px;border-radius:16px;background:rgba(18,16,22,.9);border:1px solid var(--line);
+  box-shadow:0 12px 30px rgba(0,0,0,.55);opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;min-width:150px}
+.droll.done .dlabel{opacity:1;transform:none}
+.dwho{font-size:13px;font-weight:600;color:var(--mute)} .dtot{font:700 40px/1.05 Cinzel,serif;color:var(--gold2)} .dexp{font-size:12px;color:var(--mute)}
+.dflag{margin-top:2px;font:700 15px Cinzel,serif;letter-spacing:.06em}
+.droll.crit .dtot,.droll.crit .dflag{color:#ffd75e;text-shadow:0 0 18px rgba(255,200,60,.9)}
+.droll.crit.done .dtray{position:relative}
+.droll.crit.done .dtray::before{content:"";position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;z-index:-1;
+  background:repeating-conic-gradient(rgba(255,215,94,.45) 0 8deg,transparent 8deg 22deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 70%);mask:radial-gradient(circle,#000 20%,transparent 70%);animation:dspin 4s linear infinite}
+@keyframes dspin{to{transform:rotate(360deg)}}
+.droll.fumble .dtot,.droll.fumble .dflag{color:#ff6b62}
+.droll.fumble.done .dtray{animation:dshake .45s}
+@keyframes dshake{0%,100%{transform:none}20%{transform:translateX(-8px) rotate(-3deg)}40%{transform:translateX(7px) rotate(3deg)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
 #initbar{position:fixed;left:12px;z-index:12;display:none;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:6px 8px;border-radius:16px;
   background:rgba(24,21,26,.92);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.45);touch-action:pan-x}
 body:has(#panel.open) #initbar{max-width:calc(100vw - 390px)}
@@ -200,6 +221,7 @@ body:has(#panel.open) #initbar{max-width:calc(100vw - 390px)}
 .ibit.down .ibav{filter:grayscale(1) brightness(.6)}
 .ibit.drag{z-index:2;opacity:.9;background:rgba(255,255,255,.08)}
 .ibctl{display:flex;gap:6px;flex:none} .ibctl .btn{height:38px;padding:0 12px}
+.ibwait{align-self:center;padding:0 8px;font-weight:700;color:var(--gold2);white-space:nowrap}
 .turnrow .mv{width:30px;height:30px;flex:none;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:11px;padding:0}
 #people{top:12px;right:12px;display:flex;align-items:center;gap:8px;height:42px;padding:0 10px 0 12px;border-radius:12px;
   border:1px solid var(--line);background:rgba(28,25,30,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -385,6 +407,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 </div>
 
 <div id="initbar" class="ui"></div>
+<div id="dicestage"></div>
 <div id="people" class="ui"><span id="roomname"></span><div id="status"><span class="dot"></span><span id="stxt">Connecting…</span></div><div id="avatars"></div></div>
 <div id="ro" class="ui"></div>
 
@@ -518,13 +541,13 @@ function onMsg(m){
       if(selected&&!tokens.has(selected)) select(null);
       if(selMap&&!maps.has(selMap)) selMap=null;
       migrateLegacyMap();
-      lastTurn=game.turn; applyRole(); upgradeFog(); render(); refreshPanels(); renderPeople(); updateStatus(); saveTableVisit(); setTimeout(checkGate,0);
+      lastTurn=game.turn; lastCall=game.rollCall; applyRole(); upgradeFog(); render(); refreshPanels(); renderPeople(); updateStatus(); saveTableVisit(); setTimeout(checkGate,0);
       if(!everConnected){ everConnected=true; fitted=false; setTimeout(fit,30); }
       break;
     }
     case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); $('#bMine').style.display=[...tokens.values()].some(isMine)?'':'none'; render(); if(mode==='token'&&selected===m.id) fillToken(); if(mode==='turns') fillTurns(); } break;
     case 'tokdel': tokens.delete(m.id); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
-    case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); upgradeFog(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); announceTurn(); break; }
+    case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); upgradeFog(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); announceTurn(); announceCall(); break; }
     case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); render(); if(mode==='map') fillMap(); } break;
     case 'fog': if(m.chunks&&typeof m.chunks==='object'){ for(const k in m.chunks){ const b=m.chunks[k]; if(b==null) fog.delete(k); else if(/^[0-9a-f]{64}$/.test(b)&&!fogDirty.has(k)) fog.set(k,fromHex(b)); } render(); } break;
     case 'env': if(env.has(m.type)&&m.chunks&&typeof m.chunks==='object'){ const mm=env.get(m.type), d=envDirty.get(m.type);
@@ -534,7 +557,7 @@ function onMsg(m){
     case 'fogclear': fog.clear(); fogDirty.clear(); render(); break;
     case 'mapdel': maps.delete(m.id); if(selMap===m.id) selMap=null; render(); if(mode==='map') fillMap(); break;
     case 'roll': { const r=m.roll; if(!r||typeof r!=='object') break;
-      if(myRolls>0&&r.name===myName){ myRolls--; r.mine=true; } else rollToast(r);
+      if(myRolls>0&&r.name===myName){ myRolls--; r.mine=true; } else showDiceRoll(r);
       rolls.unshift(r); rolls=rolls.slice(0,40); if(mode==='dice') renderLog(); break; }
     case 'drag': if(typeof m.id==='string'&&tokens.has(m.id)&&Number.isFinite(m.x)&&Number.isFinite(m.y)){ remoteDrag.set(m.id,{x:m.x,y:m.y,live:true}); dragFrom.set(m.from,m.id); render(); } break;
     case 'dragend': { const id=dragFrom.get(m.from); dragFrom.delete(m.from); const r=id&&remoteDrag.get(id); if(r){ r.live=false; r.until=Date.now()+1200; setTimeout(render,1300); render(); } break; }
@@ -571,7 +594,7 @@ function sanitizeGame(){
   if(game.preset&&!Object.prototype.hasOwnProperty.call(PRESETS,game.preset)) game.preset=null;
   game.seed=Math.abs(Math.round(num(game.seed,1)))||1;
   game.fog=!!game.fog;
-  game.order=Array.isArray(game.order)?game.order.filter(okId).slice(0,200):[];
+  game.order=Array.isArray(game.order)?game.order.filter(okId).slice(0,200):[]; game.rollCall=!!game.rollCall;
   if(!['auto','dark','light'].includes(game.gridStyle)) game.gridStyle=game.gridLight?'light':'auto';
 }
 
@@ -2185,7 +2208,9 @@ function showToken(){
   const acIn=el('input',{class:'in',type:'number',style:'text-align:center'}), initIn=el('input',{class:'in',type:'number',style:'text-align:center',placeholder:'—'});
   acIn.addEventListener('change',()=>saveToken(id,{ac:num(acIn.value)}));
   initIn.addEventListener('change',()=>saveToken(id,{init:initIn.value===''?'':num(initIn.value)}));
-  const rollInit=el('button',{class:'chip',text:'🎲 Roll',onclick:()=>{const v=d(20);initIn.value=v;saveToken(id,{init:v});toast(`${tokens.get(id).name||'Token'} rolled <b>${v}</b> for initiative`);}});
+  const rollInit=el('button',{class:'chip',text:'🎲 Roll',onclick:()=>{ const v=rollInitFor(id); if(v!=null) initIn.value=v; }});
+  const modIn=el('input',{class:'in',type:'number',style:'text-align:center',placeholder:'+0',title:'Initiative bonus (your Dex modifier, plus anything else)'});
+  modIn.addEventListener('change',()=>saveToken(id,{initMod:clamp(Math.round(num(modIn.value)),-10,20)}));
   const togCond=c=>{const t=tokens.get(id);const cur=Array.isArray(t.conds)?t.conds.slice():[];const i=cur.indexOf(c);if(i>=0)cur.splice(i,1);else if(cur.length<24)cur.push(c);saveToken(id,{conds:cur});fillToken();};
   const conds=el('div',{class:'chips'}); const condBtns={};
   for(const c of CONDS){ condBtns[c]=el('button',{class:'chip',text:condIcon(c)+' '+c,onclick:()=>togCond(c)}); conds.append(condBtns[c]); }
@@ -2226,7 +2251,7 @@ function showToken(){
     field('Style',el('div',{},[shapes,shapeHint])),
     el('div',{class:'sec'},[el('label',{text:'Hit points'}),el('div',{class:'row'},[hpIn,el('span',{text:'/',style:'flex:none;color:var(--mute)'}),maxIn]),
       el('div',{class:'row',style:'margin-top:8px'},[el('button',{class:'big red',text:'− Damage',onclick:()=>adj(-1)}),amt,el('button',{class:'big green',text:'+ Heal',onclick:()=>adj(1)})])]),
-    el('div',{class:'sec'},[el('div',{class:'row'},[el('div',{},[el('span',{class:'lab',text:'Armor class'}),acIn]),el('div',{},[el('span',{class:'lab',text:'Initiative'}),el('div',{class:'row'},[initIn,rollInit])])])]),
+    el('div',{class:'sec'},[el('div',{class:'row'},[el('div',{},[el('span',{class:'lab',text:'Armor class'}),acIn]),el('div',{},[el('span',{class:'lab',text:'Initiative · bonus'}),el('div',{class:'row'},[initIn,modIn,rollInit])])])]),
     field('Conditions & markers',condBox),
     el('div',{class:'sec'},[el('label',{text:'Effects (glows, auras, orbs, light)'}),fxList,fxAdd]),
     field('Notes',notes),
@@ -2235,7 +2260,7 @@ function showToken(){
   );
   if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>{ if(n!==snapC&&n!==saveBtn) n.disabled=true; });
   if(!amDM()&&!isMine(t)){ del.disabled=true; del.title='Only the DM or its player can delete it'; }
-  tokUI={id,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
+  tokUI={id,modIn,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
   fillToken();
 }
 function setVal(inp,v){ if(document.activeElement!==inp) inp.value=v; }
@@ -2248,7 +2273,7 @@ function fillToken(){
   for(const s in u.sizeBtns) u.sizeBtns[s].classList.toggle('on',num(t.size,1)===+s);
   setVal(u.sizeIn,num(t.size,1));
   for(const s in u.shapeBtns) u.shapeBtns[s].classList.toggle('on',((t.shape==='figure'&&!t.img)?'circle':(t.shape||'circle'))===s);
-  setVal(u.hpIn,num(t.hp)); setVal(u.maxIn,num(t.maxHp)); setVal(u.acIn,num(t.ac,10)); setVal(u.initIn,t.init===''||t.init==null?'':num(t.init));
+  setVal(u.hpIn,num(t.hp)); setVal(u.maxIn,num(t.maxHp)); setVal(u.acIn,num(t.ac,10)); setVal(u.initIn,t.init===''||t.init==null?'':num(t.init)); setVal(u.modIn,num(t.initMod)?fmtMod(num(t.initMod)):'');
   const cs=Array.isArray(t.conds)?t.conds:[]; for(const c in u.condBtns) u.condBtns[c].classList.toggle('on',cs.includes(c));
   u.customConds.textContent=''; for(const c of cs.filter(c=>!CONDS.includes(c))) u.customConds.append(el('button',{class:'chip on',text:'🏷️ '+c+'  ✕',onclick:()=>u.togCond(c),disabled:canEdit(t)?null:'disabled'}));
   const ol=clamp(Math.round(num(t.ol,0)),0,2); for(const v in u.olBtns) u.olBtns[v].classList.toggle('on',+v===ol);
@@ -3050,22 +3075,77 @@ function showDice(){
     el('div',{class:'sec'},[label]),
     grid,
     el('div',{id:'result'},[el('div',{class:'tot'}),el('div',{class:'det'})]),
+    (()=>{ const c=el('input',{type:'checkbox'}); c.checked=diceAnim; c.addEventListener('change',()=>{ diceAnim=c.checked; ls.set('diceAnim',diceAnim); }); return el('div',{class:'sec',style:'margin-top:12px'},[el('label',{class:'tog'},[el('span',{text:'Show dice rolling across the screen (just you)'}),c])]); })(),
     el('div',{class:'sec',style:'margin-top:16px'},[el('label',{text:'Table rolls'}),el('div',{class:'log',id:'log'})])
   );
   renderLog();
 }
 const fmtMod=m=>m>0?'+'+m:m<0?String(m):'±0';
+// One roller for everything: the Dice panel, initiative, anything else. Everyone sees it animate.
+function rollDice({sides,count=1,mod=0,mode='normal',label=''}){
+  let rs=[], total=0, kept=null;
+  if(sides===20&&mode!=='normal'&&count===1){ const a=d(20),b=d(20); rs=[a,b]; kept=mode==='adv'?Math.max(a,b):Math.min(a,b); total=kept; } else { mode='normal'; for(let i=0;i<count;i++){ const v=d(sides); rs.push(v); total+=v; } }
+  total+=mod;
+  const expr=`${count>1?count:''}d${sides}${mod?fmtMod(mod):''}${mode==='adv'?' (adv)':mode==='dis'?' (dis)':''}`;
+  const crit=sides===20&&count===1&&(kept??rs[0])===20, fumble=sides===20&&count===1&&(kept??rs[0])===1;
+  const r={color:myColor,expr,rolls:rs,total,mode,sides,mod,label:label||'',crit,fumble,ts:Date.now()};
+  showDiceRoll({...r,name:myName,mine:true});
+  if(connected){ myRolls++; send({t:'roll',roll:r}); } else { rolls.unshift({id:rid(),...r,name:myName,mine:true}); rolls=rolls.slice(0,40); renderLog(); }
+  return r;
+}
 function doRoll(sides,label){
-  let rs=[], total=0, kept=null, mode='normal';
-  if(sides===20&&dMode!=='normal'&&dCount===1){ const a=d(20),b=d(20); rs=[a,b]; kept=dMode==='adv'?Math.max(a,b):Math.min(a,b); total=kept; mode=dMode; }
-  else { for(let i=0;i<dCount;i++){const v=d(sides);rs.push(v);total+=v;} }
-  total+=dMod;
-  const expr=`${dCount>1?dCount:''}d${sides}${dMod?fmtMod(dMod):''}${mode==='adv'?' (adv)':mode==='dis'?' (dis)':''}`;
-  const crit=sides===20&&dCount===1&&(kept??rs[0])===20, fumble=sides===20&&dCount===1&&(kept??rs[0])===1;
-  const r={color:myColor,expr,rolls:rs,total,mode,label:label||'',crit,fumble,ts:Date.now()};
-  const res=$('#result'); if(res){ res.style.display='block'; res.className=crit?'crit':fumble?'fumble':''; res.querySelector('.tot').textContent=total; res.querySelector('.det').textContent=(label?label+' · ':'')+expr+'  →  ['+rs.join(', ')+']'+(crit?'  NAT 20!':fumble?'  Nat 1…':''); }
-  if(connected){ myRolls++; send({t:'roll',roll:r}); }
-  else { rolls.unshift({id:rid(),...r,name:myName,mine:true}); rolls=rolls.slice(0,40); renderLog(); }
+  const r=rollDice({sides,count:dCount,mod:dMod,mode:dMode,label});
+  const res=$('#result'); if(res){ res.style.display='block'; res.className=r.crit?'crit':r.fumble?'fumble':''; res.querySelector('.tot').textContent=r.total; res.querySelector('.det').textContent=(label?label+' · ':'')+r.expr+'  →  ['+r.rolls.join(', ')+']'+(r.crit?'  NAT 20!':r.fumble?'  Nat 1…':''); }
+}
+// ---- the dice animation ----
+let diceAnim=ls.get('diceAnim',true)!==false;
+const DIE_D={
+  4:'M50 6 L94 88 L6 88 Z',
+  6:'M18 10 H82 Q90 10 90 18 V82 Q90 90 82 90 H18 Q10 90 10 82 V18 Q10 10 18 10 Z',
+  8:'M50 4 L94 50 L50 96 L6 50 Z',
+  10:'M50 4 L95 44 L50 96 L5 44 Z',
+  12:(()=>{ let p=''; for(let k=0;k<5;k++){ const a=(-90+72*k)*Math.PI/180; p+=(k?'L':'M')+(50+46*Math.cos(a)).toFixed(1)+' '+(53+46*Math.sin(a)).toFixed(1)+' '; } return p+'Z'; })(),
+  20:(()=>{ let p=''; for(let k=0;k<6;k++){ const a=(-90+60*k)*Math.PI/180; p+=(k?'L':'M')+(50+47*Math.cos(a)).toFixed(1)+' '+(50+47*Math.sin(a)).toFixed(1)+' '; } return p+'Z'; })(),
+};
+const DIE_LINES={4:'',6:'',8:'M6 50 H94',10:'M5 44 L50 60 L95 44 M50 60 V96',12:'M50 22 L72 38 L64 64 L36 64 L28 38 Z',20:'M50 22 L76 66 L24 66 Z M50 3 V22 M91 73 L76 66 M9 73 L24 66 M9 27 L24 66 M91 27 L76 66 M50 97 L24 66 M50 97 L76 66'};
+function dieEl(sides,color,px){
+  const k=DIE_D[sides]?sides:(sides===100?10:20), NS='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(NS,'svg'); svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('width',px); svg.setAttribute('height',px);
+  const gid='dg'+rid(); svg.innerHTML=`<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="#151218"/></linearGradient></defs>
+    <path d="${DIE_D[k]}" fill="url(#${gid})" stroke="rgba(255,255,255,.85)" stroke-width="3" stroke-linejoin="round"/>
+    <path d="${DIE_LINES[k]}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-linejoin="round"/>
+    <text x="50" y="${k===4?70:k===20?58:k===10?44:56}" text-anchor="middle" dominant-baseline="middle" font-family="Cinzel,serif" font-weight="700" font-size="${k===4?26:sides===100?24:30}" fill="#fff" stroke="rgba(0,0,0,.55)" stroke-width="1.2">?</text>`;
+  const w=el('div',{class:'die3'}); w.append(svg); return w;
+}
+function showDiceRoll(r){
+  if(!diceAnim) return rollToast(r);
+  const stage=$('#dicestage'); while(stage.children.length>=3) stage.firstChild.remove();
+  const sides=[4,6,8,10,12,20,100].includes(num(r.sides))?num(r.sides):(/d(\d+)/.exec(String(r.expr||''))||[])[1]|0||20;
+  const rs=(Array.isArray(r.rolls)?r.rolls:[]).slice(0,12).map(n=>num(n));
+  const color=okColor(r.color)?r.color:'#7a3fd0', px=rs.length<=3?86:rs.length<=6?64:46;
+  const card=el('div',{class:'droll'+(r.crit?' crit':r.fumble?' fumble':'')}), tray=el('div',{class:'dtray'});
+  const kept=r.mode==='adv'?Math.max(...rs):r.mode==='dis'?Math.min(...rs):null;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let landed=0; const dur=i=>reduce?0:950+i*90;
+  rs.forEach((v,i)=>{
+    const d=dieEl(sides,color,px), txt=d.querySelector('text'); tray.append(d);
+    const side=Math.random()<.5?-1:1, sx=side*(innerWidth*.35+Math.random()*120), sy=120+Math.random()*120, r0=side*(540+Math.random()*540);
+    if(!reduce) d.animate([
+      {transform:`translate(${sx}px,${sy}px) rotate(${r0}deg) scale(.45)`,opacity:0},
+      {transform:`translate(${sx*.45}px,-70px) rotate(${r0*.45}deg) scale(1.08)`,opacity:1,offset:.38},
+      {transform:`translate(${sx*.12}px,0px) rotate(${r0*.12}deg) scale(1)`,offset:.66},
+      {transform:`translate(${sx*.03}px,-16px) rotate(${r0*.03}deg) scale(1)`,offset:.84},
+      {transform:'translate(0,0) rotate(0deg) scale(1)',opacity:1}],{duration:dur(i),easing:'cubic-bezier(.25,.75,.35,1)',fill:'both'});
+    const flick=setInterval(()=>{ txt.textContent=String(1+Math.floor(Math.random()*sides)); },60);
+    setTimeout(()=>{ clearInterval(flick); txt.textContent=String(v); d.classList.add('land'); if(kept!==null&&rs.length===2&&(v!==kept||(i===1&&rs[0]===rs[1]))) d.classList.add('drop');
+      if(++landed===rs.length) card.classList.add('done'); },dur(i));
+  });
+  const who=rollWho(r), lbl=r.label?String(r.label).slice(0,40):'';
+  card.append(tray,el('div',{class:'dlabel'},[el('span',{class:'dwho',text:who+(lbl?' · '+lbl:'')}),el('b',{class:'dtot',text:String(num(r.total))}),
+    el('span',{class:'dexp',text:String(r.expr||'').slice(0,40)+(rs.length>1||num(r.mod)?'  ['+rs.join(', ')+']':'')}),
+    r.crit?el('span',{class:'dflag',text:'NAT 20!'}):r.fumble?el('span',{class:'dflag',text:'Nat 1…'}):'']));
+  stage.append(card);
+  setTimeout(()=>{ card.classList.add('out'); setTimeout(()=>card.remove(),500); },dur(rs.length-1)+(r.crit||r.fumble?3200:2400));
 }
 function rollWho(r){ return r.mine?'You':String(r.name||'Someone').slice(0,24); }
 function renderLog(){
@@ -3115,9 +3195,11 @@ function fillTurns(){
   const rest=[...tokens.entries()].filter(([,t])=>!(t.init!==''&&t.init!=null&&Number.isFinite(Number(t.init)))&&t.kind!=='object'&&!hiddenFromMe(t));
   if(rest.length){ pbody.append(el('label',{class:'lab',style:'margin-top:14px',text:'Not in initiative'})); for(const [id,t] of rest) pbody.append(turnRow(id,t,false)); }
   pbody.append(el('div',{class:'row',style:'margin-top:14px'},[
-    el('button',{class:'big',text:'🎲 Roll for monsters',onclick:()=>{for(const [id,t] of tokens) if(t.kind==='monster'){saveToken(id,{init:d(20)});} fillTurns();}}),
-    el('button',{class:'big',text:'End combat',onclick:()=>{for(const [id,t] of tokens) if(t.init!==''&&t.init!=null) saveToken(id,{init:''}); saveGame({turn:null,round:1}); fillTurns();}})]));
-  if(ro){ pbody.querySelectorAll('button').forEach(n=>n.disabled=true); pbody.append(el('p',{class:'hint',text:'The DM runs the turn order. You can set initiative for your own tokens, and end your own turn from the bar at the top.'})); }
+    el('button',{class:'big',text:'📣 Call for initiative',onclick:callInitiative}),
+    el('button',{class:'big',text:'🎲 Roll for monsters',onclick:()=>{ rollMonsters(); fillTurns(); }})]),
+    el('button',{class:'big',style:'width:100%;margin-top:8px',text:'End combat',onclick:()=>{for(const [id,t] of tokens) if(t.init!==''&&t.init!=null) saveToken(id,{init:''}); saveGame({turn:null,round:1,order:[],rollCall:false}); fillTurns();}}));
+  if(ro&&needInit().length) pbody.append(el('button',{class:'big gold',style:'width:100%;margin-top:10px',text:'🎲 Roll my initiative',onclick:()=>{ for(const [id] of needInit()) rollInitFor(id); setTimeout(fillTurns,50); }}));
+  if(ro){ pbody.querySelectorAll('button:not(.gold)').forEach(n=>n.disabled=true); pbody.querySelectorAll('.sec.row button').forEach(n=>n.disabled=true); pbody.append(el('p',{class:'hint',text:'The DM runs the turn order. You can set initiative for your own tokens, and end your own turn from the bar at the top.'})); }
   else if(list.length>1) pbody.append(el('p',{class:'hint',text:'Use ▲▼ here, or drag the pictures in the bar at the top, to change the order. Ties and readied actions are easy to fix that way.'}));
 }
 function turnRow(id,t,inList){
@@ -3133,6 +3215,11 @@ function turnRow(id,t,inList){
   row.addEventListener('click',e=>{ if(e.target===ini) return; const c=game.cell; const s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+s/2)*c); });
   return row;
 }
+function rollInitFor(id){ const t=tokens.get(id); if(!t||!canEdit(t)) return null; const mod=clamp(Math.round(num(t.initMod)),-10,20);
+  const r=rollDice({sides:20,mod,label:`${String(t.name||'Token').slice(0,24)} — Initiative`}); saveToken(id,{init:r.total}); return r.total; }
+function needInit(){ return [...tokens.entries()].filter(([,t])=>isMine(t)&&t.kind!=='object'&&!inInit(t)); }
+function callInitiative(){ saveGame({rollCall:true}); toast('🎲 Everyone was asked to roll initiative.'); }
+function rollMonsters(){ let n=0; for(const [id,t] of tokens) if(t.kind==='monster'&&!inInit(t)){ saveToken(id,{init:d(20)+clamp(Math.round(num(t.initMod)),-10,20)}); n++; } toast(n?`Rolled initiative for ${n} monster${n>1?'s':''}.`:'Every monster already has initiative.'); }
 function canEndTurn(){ const t=game.turn&&tokens.get(game.turn); return !!t&&!amDM()&&isMine(t); }
 function step(dir){
   const list=initList(); if(!list.length) return toast('Give tokens an initiative number first (Turns → 🎲).');
@@ -3140,7 +3227,7 @@ function step(dir){
   if(i<0){ i=dir>0?0:list.length-1; }
   else { i+=dir; if(i>=list.length){i=0;round++;} if(i<0){i=list.length-1;round=Math.max(1,round-1);} }
   const [id,t]=list[i]; const newRound=round>game.round;
-  grouped(()=>{ saveGame({turn:id,round}); if(newRound) tickSpells(); });
+  grouped(()=>{ saveGame(game.rollCall?{turn:id,round,rollCall:false}:{turn:id,round}); if(newRound) tickSpells(); });
   announceTurn(null);
   const c=game.cell, s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+s/2)*c);
   fillTurns();
@@ -3148,6 +3235,8 @@ function step(dir){
 
 /* ---- the initiative bar: everyone sees the order during a fight ---- */
 let lastTurn=null;
+let lastCall=false;
+function announceCall(){ if(game.rollCall&&!lastCall&&!amDM()&&needInit().length) toast('🎲 <b>Roll for initiative!</b>'); lastCall=game.rollCall; }
 function announceTurn(prev){
   const id=game.turn, t=id&&tokens.get(id); if(!t||id===lastTurn){ lastTurn=id; return; } lastTurn=id;
   if(hiddenFromMe(t)) return;
@@ -3158,10 +3247,10 @@ const initBar=$('#initbar'); let ibDrag=null;
 function placeInitBar(){ const b=$('#bar').getBoundingClientRect(); initBar.style.top=(b.bottom+8)+'px'; }
 window.addEventListener('resize',placeInitBar);
 function renderInitBar(){
-  const list=initList().filter(([,t])=>!hiddenFromMe(t)), going=!!(game.turn&&tokens.has(game.turn));
-  const show=list.length>0&&(going||amDM());
+  const list=initList().filter(([,t])=>!hiddenFromMe(t)), going=!!(game.turn&&tokens.has(game.turn)), need=amDM()?[]:needInit();
+  const show=(list.length>0&&(going||amDM()||game.rollCall))||(game.rollCall&&(amDM()||need.length>0));
   initBar.style.display=show?'flex':'none'; if(!show||ibDrag) return; placeInitBar();
-  const key=JSON.stringify([game.turn,game.round,amDM(),canEndTurn(),list.map(([id,t])=>[id,t.name,t.img,t.color,t.hp,t.maxHp,tokVis(t),canEdit(t)])]); if(initBar.dataset.k===key) return; initBar.dataset.k=key;
+  const key=JSON.stringify([game.turn,game.round,game.rollCall,need.length,amDM(),canEndTurn(),list.map(([id,t])=>[id,t.name,t.img,t.color,t.hp,t.maxHp,tokVis(t),canEdit(t)])]); if(initBar.dataset.k===key) return; initBar.dataset.k=key;
   initBar.textContent='';
   initBar.append(el('div',{class:'ibround'},[el('small',{text:'Round'}),el('b',{text:going?String(game.round):'—'})]));
   const strip=el('div',{class:'ibstrip'});
@@ -3174,9 +3263,15 @@ function renderInitBar(){
       el('span',{text:unseen?'???':String(t.name||'Token').slice(0,12)})]);
     strip.append(it);
   }
+  if(!list.length) strip.append(el('span',{class:'ibwait',text:amDM()?'Waiting for initiative rolls…':'Roll for initiative!'}));
   initBar.append(strip);
   const ctl=el('div',{class:'ibctl'});
-  if(amDM()){ if(going) ctl.append(el('button',{class:'btn',text:'◀',title:'Back a turn',onclick:()=>step(-1)})); ctl.append(el('button',{class:'btn gold',text:going?'Next ▶':'⚔ Start',onclick:()=>step(1)})); }
+  if(need.length) ctl.append(el('button',{class:'btn gold',text:'🎲 Roll initiative',onclick:()=>{ for(const [id] of need) rollInitFor(id); }}));
+  if(amDM()){
+    if(!going){ ctl.append(el('button',{class:'btn',text:'🎲 Monsters',title:'Roll for monsters without initiative',onclick:rollMonsters})); if(!game.rollCall) ctl.append(el('button',{class:'btn',text:'📣 Call',title:'Ask everyone to roll initiative',onclick:callInitiative})); }
+    if(going) ctl.append(el('button',{class:'btn',text:'◀',title:'Back a turn',onclick:()=>step(-1)}));
+    if(list.length) ctl.append(el('button',{class:'btn gold',text:going?'Next ▶':'⚔ Start',onclick:()=>step(1)}));
+  }
   else if(canEndTurn()) ctl.append(el('button',{class:'btn gold',text:'End my turn ▶',onclick:endMyTurn}));
   if(ctl.children.length) initBar.append(ctl);
   const cur=strip.querySelector('.cur'); if(cur) requestAnimationFrame(()=>{ const r=cur.offsetLeft-strip.clientWidth/2+cur.offsetWidth/2; strip.scrollTo({left:r,behavior:'smooth'}); });
