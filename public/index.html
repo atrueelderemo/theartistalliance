@@ -234,8 +234,24 @@ body.lowpeople #toasts{bottom:64px}
   #people{top:auto;bottom:12px}
   #toasts{bottom:64px}
 }
+#pmini{display:none}
 @media (max-width:720px){
-  #panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:58vh}
+  /* phones: one scrolling row of icon buttons, and a bottom sheet that tucks away while you use the map */
+  #bar{left:8px;right:8px;top:8px;max-width:none;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-right:28px}
+  #bar::-webkit-scrollbar{display:none}
+  #bar .btn{flex:none;height:40px;padding:0 11px}
+  #bar .btn .t{display:none}
+  #bar .btn.gold .t{display:inline}
+  #panel{top:auto;left:6px;right:6px;bottom:6px;width:auto;max-width:none;max-height:44vh;transition:max-height .2s ease}
+  #panel header{padding:6px 12px 8px;cursor:pointer;position:relative}
+  #panel header::before{content:"";position:absolute;top:5px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:99px;background:rgba(255,255,255,.25)}
+  #panel header h2{margin-top:8px;font-size:15px}
+  #pmini{display:inline-block;margin-left:auto;margin-right:10px;color:var(--mute);font-size:13px;font-weight:600}
+  #panel.mini{max-height:56px}
+  body:has(#panel.open) #people{display:none}
+  #panel.mini #pbody{display:none}
+  #panel.mini header{border-bottom:0}
   .brand{display:none}
   .btn{padding:0 11px;gap:5px}
   #people{top:auto;bottom:12px}
@@ -354,7 +370,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div id="ro" class="ui"></div>
 
 <div id="panel" class="ui">
-  <header><h2 id="ptitle"></h2><button class="x" id="pclose" aria-label="Close">×</button></header>
+  <header><h2 id="ptitle"></h2><span id="pmini">▾ Hide</span><button class="x" id="pclose" aria-label="Close">×</button></header>
   <div id="pbody"></div>
 </div>
 
@@ -1983,7 +1999,12 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('resize',()=>{ if(!fitted) fit(); });
 
 /* ---------------- panels ---------------- */
-function openPanel(m,title){ if(m!=='env'&&envSel){ envSel=null; startEnvLoop(); }
+// Phones: the panel shrinks to a bar while you touch the map (paint, aim, move), and grows back when you tap the bar.
+const phone=()=>matchMedia('(max-width:720px)').matches;
+function miniPanel(on){ panel.classList.toggle('mini',on); $('#pmini').textContent=on?'▴ Show':'▾ Hide'; }
+$('#panel header').addEventListener('click',e=>{ if(e.target.closest('#pclose')||!phone()) return; miniPanel(!panel.classList.contains('mini')); });
+vp.addEventListener('pointerdown',()=>{ if(phone()&&panel.classList.contains('open')&&!panel.classList.contains('mini')) miniPanel(true); },true);
+function openPanel(m,title){ miniPanel(false); if(m!=='env'&&envSel){ envSel=null; startEnvLoop(); }
   mode=m; render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
   for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bEnv','env'],['#bCast','cast'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bInvite','invite'],['#bAcct','account']]) $(b).classList.toggle('on',k===m);
 }
@@ -2874,7 +2895,7 @@ function envSelPlace(dx,dy){ const D=envSelDrag, t=envSel.type, S=envSel.cells;
   for(let i=0;i<S.length;i+=2){ const x=S[i]+dx, y=S[i+1]+dy; if(!envGet(t,x,y)){ envSet(t,x,y,1); D.placed.push(x,y); } }
   D.d={x:dx,y:dy}; envChanged(); }
 function envSelMove(c){ const D=envSelDrag, f=envFineAt(c); let dx=f.x-D.start.x, dy=f.y-D.start.y; if(snap){ dx=Math.round(dx/FOGR)*FOGR; dy=Math.round(dy/FOGR)*FOGR; } if(dx!==D.d.x||dy!==D.d.y) envSelPlace(dx,dy); }
-function envSelEnd(){ const D=envSelDrag; envSelDrag=null; if(!D) return; if(!D.d.x&&!D.d.y){ envBatch=null; return; } const moved=envSel.cells.map((v,i)=>v+(i%2?D.d.y:D.d.x)); envEnd(); queueEnvSend(); setEnvSel(envSel.type,moved); }
+function envSelEnd(){ const D=envSelDrag; envSelDrag=null; if(!D) return; if(!D.d.x&&!D.d.y){ envBatch=null; miniPanel(false); return; } const moved=envSel.cells.map((v,i)=>v+(i%2?D.d.y:D.d.x)); envEnd(); queueEnvSend(); setEnvSel(envSel.type,moved); }
 function envSelChange(to){ if(!envSel||to===envSel.type) return; const S=envSel.cells; envBegin(); for(let i=0;i<S.length;i+=2){ envSet(envSel.type,S[i],S[i+1],0); envSet(to,S[i],S[i+1],1); } envEnd(); envChanged(); queueEnvSend(); setEnvSel(to,S); envType=to; fillEnv(); }
 function envSelDelete(){ if(!envSel) return; const S=envSel.cells; envBegin(); for(let i=0;i<S.length;i+=2) envSet(envSel.type,S[i],S[i+1],0); envEnd(); envChanged(); queueEnvSend(); setEnvSel(null); fillEnv(); }
 function fillEnv(){
