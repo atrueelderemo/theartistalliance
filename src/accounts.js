@@ -136,6 +136,16 @@ export async function handleAccount(store, req) {
     u.salt = rand(16); u.hash = await pbkdf2(np, u.salt); await store.put("user:" + s.username, u);
     return ok({ ok: true });
   }
+  if (path === "/api/auth/username" && method === "POST") { // change your username; password, library and sign-ins all stay
+    const bad = await checkPassword(store, s.username, u, String(b.password || "")); if (bad) return err(401, bad === "Wrong username or password." ? "Your password isn’t right." : bad);
+    const nu = clean(b.username, 40).toLowerCase();
+    if (!USER_RE.test(nu)) return err(400, "Usernames are 3–20 letters, numbers, dots, dashes or underscores.");
+    if (nu === s.username) return ok(pub(u, nu));
+    if (await store.get("user:" + nu)) return err(409, "That username is taken.");
+    await store.put("user:" + nu, u); await store.delete("user:" + s.username);
+    for (const [k, x] of await store.list("sess:")) if (x.uid === u.uid) { x.username = nu; await store.put(k, x); }
+    return ok(pub(u, nu));
+  }
   if (path === "/api/auth/recovery-code" && method === "POST") { // make a new recovery code (old one stops working)
     const bad = await checkPassword(store, s.username, u, String(b.password || "")); if (bad) return err(401, bad === "Wrong username or password." ? "Your password isn’t right." : bad);
     const code = recoveryCode(); u.rsalt = rand(16); u.rhash = await pbkdf2(normCode(code), u.rsalt); await store.put("user:" + s.username, u);

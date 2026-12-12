@@ -248,10 +248,25 @@ export async function handleMessage(store, sockets, ws, raw) {
       // people adding spells to one token at once (or the DM's round countdown) keep both.
       let merged = false;
       if (cur && Array.isArray(patch.fx) && Array.isArray(m.fxBase)) { patch.fx = mergeFx(Array.isArray(cur.fx) ? cur.fx : [], m.fxBase, patch.fx); merged = true; }
+      if ("on" in patch) patch.on = okId(patch.on) && patch.on !== m.id ? patch.on : null;
+      if ("mount" in patch) patch.mount = patch.mount === true;
       const data = { ...(cur || {}), ...patch };
       if (JSON.stringify(data).length > 8000) return;
       await store.put(key, data);
       broadcast(sockets, { t: "tok", id: m.id, data }, ws);
+      // Riders go wherever their mount goes (a horse, a boat): shift everything riding on it, all the way up.
+      const dx = cur ? Number(data.x) - Number(cur.x) : 0, dy = cur ? Number(data.y) - Number(cur.y) : 0;
+      if (cur && Number.isFinite(dx) && Number.isFinite(dy) && (dx || dy)) {
+        const all = await store.list("tok:"), seen = new Set([m.id]), todo = [m.id];
+        while (todo.length) {
+          const mid = todo.shift();
+          for (const [k, t] of all) {
+            const rid_ = k.slice(4); if (!t || t.on !== mid || seen.has(rid_)) continue; seen.add(rid_); todo.push(rid_);
+            const moved = { ...t, x: Math.round((Number(t.x) + dx) * 1000) / 1000, y: Math.round((Number(t.y) + dy) * 1000) / 1000 };
+            await store.put(k, moved); all.set(k, moved); broadcast(sockets, { t: "tok", id: rid_, data: moved }, ws);
+          }
+        }
+      }
       if (merged && JSON.stringify(data.fx) !== JSON.stringify(m.patch.fx)) send(ws, { t: "tok", id: m.id, data });
       if (!cur && data.owner !== m.patch.owner) send(ws, { t: "tok", id: m.id, data }); // tell a player their new token is theirs
       return;
@@ -406,6 +421,15 @@ export async function handleMessage(store, sockets, ws, raw) {
       const z = Number(m.z), ts = Number(m.ts);
       broadcast(sockets, { t: "cast", s: m.s, d: m.d, z: Number.isFinite(z) ? Math.max(0, Math.min(300, z)) : 0, ts: Number.isFinite(ts) ? Math.max(0.25, Math.min(10, ts)) : 1,
         o: { x: m.o.x, y: m.o.y }, a: { x: m.a.x, y: m.a.y }, n: clean(m.n, 40) || "a spell", by: clean(m.by, 30) || me.name, color: me.color }, ws);
+      return;
+    }
+    case "ruler": {
+      // someone's measuring: show everyone else their ruler (nothing is stored)
+      if (m.end) { broadcast(sockets, { t: "ruler", from: me.id, end: true }, ws); return; }
+      const pt = (p) => isObj(p) && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5;
+      if (!pt(m.a) || !pt(m.b)) return;
+      broadcast(sockets, { t: "ruler", from: me.id, a: { x: m.a.x, y: m.a.y }, b: { x: m.b.x, y: m.b.y }, s: m.s === "circle" ? "circle" : "line",
+        r: ["five", "alt", "exact"].includes(m.r) ? m.r : "five", color: me.color, name: me.name }, ws);
       return;
     }
     case "ping": {
