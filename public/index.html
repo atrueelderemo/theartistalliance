@@ -222,6 +222,9 @@ body:has(#panel.open) #initbar{max-width:calc(100vw - 390px)}
 .ibit.drag{z-index:2;opacity:.9;background:rgba(255,255,255,.08)}
 .ibctl{display:flex;gap:6px;flex:none} .ibctl .btn{height:38px;padding:0 12px}
 .ibwait{align-self:center;padding:0 8px;font-weight:700;color:var(--gold2);white-space:nowrap}
+.ielist{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.ierow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.06)}
+.ienm{flex:1;min-width:0;display:flex;flex-direction:column} .ienm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ienm small{color:var(--mute);font-size:12px}
 .turnrow .mv{width:30px;height:30px;flex:none;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:11px;padding:0}
 #people{top:12px;right:12px;display:flex;align-items:center;gap:8px;height:42px;padding:0 10px 0 12px;border-radius:12px;
   border:1px solid var(--line);background:rgba(28,25,30,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -341,7 +344,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .turnrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#16131a;border:1px solid #2a252e;margin-bottom:6px}
 .turnrow.cur{border-color:var(--gold);background:#2a2214}
 .turnrow .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.turnrow .ini{width:58px;height:34px;text-align:center}
+.turnrow .ini{width:68px;height:40px;text-align:center;font-size:17px;font-weight:700;flex:none}
+.turnrow .ini:placeholder-shown{border-color:var(--gold);border-style:dashed}
 .turnrow .hpx{font-size:12px;color:var(--mute);width:58px;text-align:right}
 
 #toasts{left:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:min(360px,calc(100vw - 24px))}
@@ -3190,22 +3194,28 @@ function fillTurns(){
     el('button',{class:'big',text:'◀ Back',onclick:()=>step(-1)}),
     el('button',{class:'big gold',text:going?'Next ▶':'⚔ Start',onclick:()=>step(1)})]);
   pbody.append(head);
-  if(!list.length) pbody.append(el('p',{class:'hint',text:'Set an initiative number on tokens below (or tap 🎲 on a token) to build the turn order.'}));
+  if(!list.length) pbody.append(el('p',{class:'hint',text:'Type each person’s initiative in the boxes below as they call it out — Enter jumps to the next one. Or 📣 call for initiative and let players roll.'}));
   for(const [id,t] of list) if(!hiddenFromMe(t)) pbody.append(turnRow(id,t,true));
   const rest=[...tokens.entries()].filter(([,t])=>!(t.init!==''&&t.init!=null&&Number.isFinite(Number(t.init)))&&t.kind!=='object'&&!hiddenFromMe(t));
-  if(rest.length){ pbody.append(el('label',{class:'lab',style:'margin-top:14px',text:'Not in initiative'})); for(const [id,t] of rest) pbody.append(turnRow(id,t,false)); }
+  if(rest.length){ pbody.append(el('label',{class:'lab',style:'margin-top:14px',text:'Not in the fight yet — type a number to add them'})); for(const [id,t] of rest) pbody.append(turnRow(id,t,false)); }
   pbody.append(el('div',{class:'row',style:'margin-top:14px'},[
-    el('button',{class:'big',text:'📣 Call for initiative',onclick:callInitiative}),
+    el('button',{class:'big',text:'✎ Type in initiative',onclick:showInitEntry}),
+    el('button',{class:'big',text:'📣 Call for initiative',onclick:callInitiative})]),
+    el('div',{class:'row',style:'margin-top:8px'},[
     el('button',{class:'big',text:'🎲 Roll for monsters',onclick:()=>{ rollMonsters(); fillTurns(); }})]),
     el('button',{class:'big',style:'width:100%;margin-top:8px',text:'End combat',onclick:()=>{for(const [id,t] of tokens) if(t.init!==''&&t.init!=null) saveToken(id,{init:''}); saveGame({turn:null,round:1,order:[],rollCall:false}); fillTurns();}}));
   if(ro&&needInit().length) pbody.append(el('button',{class:'big gold',style:'width:100%;margin-top:10px',text:'🎲 Roll my initiative',onclick:()=>{ for(const [id] of needInit()) rollInitFor(id); setTimeout(fillTurns,50); }}));
   if(ro){ pbody.querySelectorAll('button:not(.gold)').forEach(n=>n.disabled=true); pbody.querySelectorAll('.sec.row button').forEach(n=>n.disabled=true); pbody.append(el('p',{class:'hint',text:'The DM runs the turn order. You can set initiative for your own tokens, and end your own turn from the bar at the top.'})); }
   else if(list.length>1) pbody.append(el('p',{class:'hint',text:'Use ▲▼ here, or drag the pictures in the bar at the top, to change the order. Ties and readied actions are easy to fix that way.'}));
 }
+let turnsFocus=null;
 function turnRow(id,t,inList){
-  const ini=el('input',{class:'in ini',type:'number',placeholder:'—','data-tid':id}); ini.value=inList?num(t.init):''; if(!canEdit(t)) ini.disabled=true;
-  ini.addEventListener('change',()=>{saveToken(id,{init:ini.value===''?'':num(ini.value)});ini.blur();setTimeout(fillTurns,0);});
-  ini.addEventListener('blur',()=>setTimeout(fillTurns,0));
+  const ini=el('input',{class:'in ini',type:'number',inputmode:'numeric',enterkeyhint:'next',placeholder:'Init','data-tid':id,title:'Type their initiative'}); ini.value=inList?num(t.init):''; if(!canEdit(t)) ini.disabled=true;
+  const save=()=>{ const cur=tokens.get(id); if(!cur) return; const v=ini.value.trim()===''?'':Math.round(num(ini.value)); if(v!==(inInit(cur)?num(cur.init):'')) saveToken(id,{init:v}); };
+  ini.addEventListener('change',save);
+  ini.addEventListener('keydown',e=>{ if(e.key!=='Enter') return; e.preventDefault(); // Enter: save and go to the next person
+    const all=[...pbody.querySelectorAll('input.ini:not(:disabled)')], nx=all[all.indexOf(ini)+1]; turnsFocus=nx?nx.dataset.tid:null; save(); ini.blur(); });
+  ini.addEventListener('blur',()=>setTimeout(()=>{ fillTurns(); if(turnsFocus){ const n=pbody.querySelector(`input.ini[data-tid="${turnsFocus}"]`); turnsFocus=null; if(n){ n.focus(); n.select&&n.select(); } } },0));
   const row=el('div',{class:'turnrow'+(game.turn===id?' cur':'')},[
     el('span',{class:'cd',style:`width:14px;height:14px;border-radius:50%;flex:none;background:${okColor(t.color)?t.color:'#888'}`}),
     el('span',{class:'nm',text:(game.turn===id?'▶ ':'')+(t.name||'Token')}),
@@ -3220,6 +3230,30 @@ function rollInitFor(id){ const t=tokens.get(id); if(!t||!canEdit(t)) return nul
 function needInit(){ return [...tokens.entries()].filter(([,t])=>isMine(t)&&t.kind!=='object'&&!inInit(t)); }
 function callInitiative(){ saveGame({rollCall:true}); toast('🎲 Everyone was asked to roll initiative.'); }
 function rollMonsters(){ let n=0; for(const [id,t] of tokens) if(t.kind==='monster'&&!inInit(t)){ saveToken(id,{init:d(20)+clamp(Math.round(num(t.initMod)),-10,20)}); n++; } toast(n?`Rolled initiative for ${n} monster${n>1?'s':''}.`:'Every monster already has initiative.'); }
+// The DM types in everyone's initiative (for players without a device of their own): one list, Enter goes to the next.
+function showInitEntry(){
+  const box=dropAsk.querySelector('.box'); box.textContent='';
+  const rows=[...tokens.entries()].filter(([,t])=>t.kind!=='object'&&!hiddenFromMe(t)&&canEdit(t))
+    .sort((a,b)=>(a[1].kind==='pc'?0:1)-(b[1].kind==='pc'?0:1)||String(a[1].name).localeCompare(String(b[1].name)));
+  const close=()=>{ dropAsk.classList.remove('open'); document.removeEventListener('keydown',esc); };
+  const esc=e=>{ if(e.key==='Escape') close(); }; document.addEventListener('keydown',esc);
+  const list=el('div',{class:'ielist'}), inputs=[];
+  rows.forEach(([id,t],k)=>{
+    const av=el('div',{class:'ibav',text:okId(t.img)?'':initials(t.name)}); av.style.setProperty('--c',okColor(t.color)?t.color:'#7f8c8d'); if(okId(t.img)) av.style.backgroundImage=`url("${imgUrl(t.img)}")`;
+    const inp=el('input',{class:'in',type:'number',inputmode:'numeric',enterkeyhint:k<rows.length-1?'next':'done',placeholder:'—',style:'width:78px;flex:none;text-align:center;font-size:18px;font-weight:700'});
+    inp.value=inInit(t)?num(t.init):''; inputs.push(inp);
+    const save=()=>{ const cur=tokens.get(id); if(!cur) return; const v=inp.value.trim()===''?'':Math.round(num(inp.value)); if(v!==(inInit(cur)?num(cur.init):'')) saveToken(id,{init:v}); };
+    inp.addEventListener('change',save); inp.addEventListener('blur',save);
+    inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); save(); const nx=inputs[k+1]; if(nx) nx.focus(); else { inp.blur(); close(); } } });
+    const roll=el('button',{class:'chip',text:'🎲',title:'Roll it for them',onclick:()=>{ const v=rollInitFor(id); if(v!=null) inp.value=v; }});
+    const bonus=num(t.initMod); 
+    list.append(el('div',{class:'ierow'},[av,el('div',{class:'ienm'},[el('b',{text:String(t.name||'Token').slice(0,28)}),el('small',{text:({pc:'Player',npc:'NPC',monster:'Monster'}[t.kind]||'')+(bonus?` · bonus ${fmtMod(bonus)}`:'')})]),roll,inp]));
+  });
+  box.append(el('h3',{text:'Type in initiative'}),el('p',{class:'hint',style:'margin:-6px 0 12px',text:'Type each number as people call it out — Enter jumps to the next. Leave it empty to keep someone out of the fight.'}),
+    rows.length?list:el('p',{class:'hint',text:'Add some tokens first.'}),
+    el('button',{class:'big gold',style:'width:100%;margin-top:12px',text:'Done',onclick:()=>{ inputs.forEach(i=>i.dispatchEvent(new Event('change'))); close(); }}));
+  dropAsk.classList.add('open'); const first=inputs.find(i=>i.value==='')||inputs[0]; if(first&&!phone()) setTimeout(()=>first.focus(),50);
+}
 function canEndTurn(){ const t=game.turn&&tokens.get(game.turn); return !!t&&!amDM()&&isMine(t); }
 function step(dir){
   const list=initList(); if(!list.length) return toast('Give tokens an initiative number first (Turns → 🎲).');
@@ -3268,6 +3302,7 @@ function renderInitBar(){
   const ctl=el('div',{class:'ibctl'});
   if(need.length) ctl.append(el('button',{class:'btn gold',text:'🎲 Roll initiative',onclick:()=>{ for(const [id] of need) rollInitFor(id); }}));
   if(amDM()){
+    ctl.append(el('button',{class:'btn',text:'✎ Type in',title:'Type in everyone’s initiative',onclick:showInitEntry}));
     if(!going){ ctl.append(el('button',{class:'btn',text:'🎲 Monsters',title:'Roll for monsters without initiative',onclick:rollMonsters})); if(!game.rollCall) ctl.append(el('button',{class:'btn',text:'📣 Call',title:'Ask everyone to roll initiative',onclick:callInitiative})); }
     if(going) ctl.append(el('button',{class:'btn',text:'◀',title:'Back a turn',onclick:()=>step(-1)}));
     if(list.length) ctl.append(el('button',{class:'btn gold',text:going?'Next ▶':'⚔ Start',onclick:()=>step(1)}));
