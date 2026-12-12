@@ -249,7 +249,12 @@ body:has(#panel.open) #initbar{max-width:calc(100vw - 390px)}
 .ielist{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch}
 .ierow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.06)}
 .ienm{flex:1;min-width:0;display:flex;flex-direction:column} .ienm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ienm small{color:var(--mute);font-size:12px}
-.turnrow .mv{width:30px;height:30px;flex:none;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:11px;padding:0}
+.turnrow .mvs{display:flex;flex-direction:column;gap:2px;flex:none}
+.turnrow .mv{width:26px;height:19px;flex:none;border-radius:6px;border:1px solid var(--line);background:var(--panel2);font-size:9px;padding:0;line-height:1}
+.turnrow .hpb{flex:none;height:32px;padding:0 9px;border-radius:9px;border:1px solid var(--line);background:#120f14;font-size:13px;font-weight:700;color:var(--hpc,#5fbf6a);white-space:nowrap}
+.turnrow .hpb.on{border-color:var(--gold)} .turnrow .hpb.down{color:#e0574f;text-decoration:line-through}
+.turnrow .hpb:disabled{opacity:1;cursor:default}
+.hped{margin:-2px 0 8px;padding:10px;border:1px solid var(--gold);border-top:0;border-radius:0 0 12px 12px;background:#1c1720}
 #people{top:12px;right:12px;display:flex;align-items:center;gap:8px;height:42px;padding:0 10px 0 12px;border-radius:12px;
   border:1px solid var(--line);background:rgba(28,25,30,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #status{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
@@ -365,10 +370,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .lg .n.crit{color:#7ff08c} .lg .n.fumble{color:var(--red)}
 .lg .cd{width:10px;height:10px;border-radius:50%;flex:none}
 
-.turnrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#16131a;border:1px solid #2a252e;margin-bottom:6px}
+.turnrow{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px;border-radius:12px;background:#16131a;border:1px solid #2a252e;margin-bottom:6px}
 .turnrow.cur{border-color:var(--gold);background:#2a2214}
-.turnrow .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.turnrow .ini{width:68px;height:40px;text-align:center;font-size:17px;font-weight:700;flex:none}
+.turnrow .nm{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.turnrow .ini{width:56px;height:40px;text-align:center;font-size:17px;font-weight:700;flex:none}
+.turnrow .ini,.hped input{padding:0 4px;-moz-appearance:textfield;appearance:textfield}
+.turnrow .ini::-webkit-outer-spin-button,.turnrow .ini::-webkit-inner-spin-button,.hped input::-webkit-outer-spin-button,.hped input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .turnrow .ini:placeholder-shown{border-color:var(--gold);border-style:dashed}
 .turnrow .hpx{font-size:12px;color:var(--mute);width:58px;text-align:right}
 
@@ -476,7 +483,7 @@ const okId=s=>typeof s==='string'&&/^[A-Za-z0-9_.:@+~-]{1,200}$/.test(s);
 const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const el=(tag,props={},kids=[])=>{const e=document.createElement(tag);for(const k in props){if(k==='class')e.className=props[k];else if(k==='text')e.textContent=props[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),props[k]);else if(k==='style')e.style.cssText=props[k];else e.setAttribute(k,props[k]);}for(const c of [].concat(kids))if(c!=null)e.append(c);return e;};
+const el=(tag,props={},kids=[])=>{const e=document.createElement(tag);for(const k in props){if(props[k]==null)continue;if(k==='class')e.className=props[k];else if(k==='text')e.textContent=props[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),props[k]);else if(k==='style')e.style.cssText=props[k];else e.setAttribute(k,props[k]);}for(const c of [].concat(kids))if(c!=null)e.append(c);return e;};
 
 let canWrite=true, assets=true, myId=null;
 let game={...DEF_GAME};
@@ -3388,15 +3395,33 @@ function turnRow(id,t,inList){
   ini.addEventListener('keydown',e=>{ if(e.key!=='Enter') return; e.preventDefault(); // Enter: save and go to the next person
     const all=[...pbody.querySelectorAll('input.ini:not(:disabled)')], nx=all[all.indexOf(ini)+1]; turnsFocus=nx?nx.dataset.tid:null; save(); ini.blur(); });
   ini.addEventListener('blur',()=>setTimeout(()=>{ fillTurns(); if(turnsFocus){ const n=pbody.querySelector(`input.ini[data-tid="${turnsFocus}"]`); turnsFocus=null; if(n){ n.focus(); n.select&&n.select(); } } },0));
+  const max=num(t.maxHp), hp=num(t.hp), f=max>0?clamp(hp/max,0,1):1, can=canEdit(t);
+  const hpBtn=el('button',{class:'hpb'+(hpOpen===id?' on':'')+(max>0&&hp<=0?' down':''),title:can?'Damage or heal':'Hit points',disabled:can?null:'disabled',
+    text:max>0?`❤ ${hp}/${max}`:'❤ —',onclick:e=>{ e.stopPropagation(); hpOpen=hpOpen===id?null:id; fillTurns(); if(hpOpen){ const a=pbody.querySelector(`input.hpamt[data-tid="${id}"]`); if(a) a.focus(); } }});
+  hpBtn.style.setProperty('--hpc',f>.5?'#5fbf6a':f>.25?'#e3ae55':'#e0574f');
   const row=el('div',{class:'turnrow'+(game.turn===id?' cur':'')},[
-    el('span',{class:'cd',style:`width:14px;height:14px;border-radius:50%;flex:none;background:${okColor(t.color)?t.color:'#888'}`}),
-    el('span',{class:'nm',text:(game.turn===id?'▶ ':'')+(t.name||'Token')}),
-    el('span',{class:'hpx',text:num(t.maxHp)>0?`${num(t.hp)}/${num(t.maxHp)} hp`:''}),
+    el('span',{class:'cd',style:`width:12px;height:12px;border-radius:50%;flex:none;background:${okColor(t.color)?t.color:'#888'}`}),
+    el('span',{class:'nm',title:String(t.name||'Token'),text:(game.turn===id?'▶ ':'')+(t.name||'Token')}),
+    hpBtn,
     ini,
-    ...(inList&&amDM()?[el('button',{class:'mv',text:'▲',title:'Earlier',onclick:e=>{ e.stopPropagation(); moveInOrder(id,-1); }}),el('button',{class:'mv',text:'▼',title:'Later',onclick:e=>{ e.stopPropagation(); moveInOrder(id,1); }})]:[])]);
-  row.addEventListener('click',e=>{ if(e.target===ini) return; const c=game.cell; const s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+s/2)*c); });
-  return row;
+    ...(inList&&amDM()?[el('div',{class:'mvs'},[el('button',{class:'mv',text:'▲',title:'Earlier',onclick:e=>{ e.stopPropagation(); moveInOrder(id,-1); }}),el('button',{class:'mv',text:'▼',title:'Later',onclick:e=>{ e.stopPropagation(); moveInOrder(id,1); }})])]:[])]);
+  row.addEventListener('click',e=>{ if(e.target.closest('button,input')) return; const c=game.cell; const s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+s/2)*c); });
+  if(hpOpen!==id||!can) return row;
+  // damage / heal right here
+  const amt=el('input',{class:'in hpamt',type:'number',inputmode:'numeric',min:'0',placeholder:'Amount','data-tid':id,enterkeyhint:'done'});
+  const apply=sign=>{ const cur=tokens.get(id); const a=Math.abs(Math.round(num(amt.value))); if(!cur||!a) return amt.focus();
+    let h=num(cur.hp)+sign*a; const mx=num(cur.maxHp); if(sign>0&&mx>0) h=Math.min(h,mx); if(sign<0) h=Math.max(0,h);
+    saveToken(id,{hp:h}); toast(`${String(cur.name||'Token').slice(0,24)} ${sign<0?'takes':'heals'} <b>${a}</b> → ${h}${mx>0?'/'+mx:''} hp`); amt.value=''; hpOpen=id; fillTurns(); };
+  amt.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); amt.blur(); apply(-1); } });
+  const mx=el('input',{class:'in',type:'number',inputmode:'numeric',min:'0','data-tid':id,style:'width:64px;flex:none;text-align:center'}); mx.value=max||'';
+  mx.addEventListener('change',()=>{ const v=Math.max(0,Math.round(num(mx.value))); const cur=tokens.get(id); const patch={maxHp:v}; if(!num(cur.maxHp)||num(cur.hp)>v) patch.hp=v; saveToken(id,patch); fillTurns(); });
+  const hpSet=el('input',{class:'in',type:'number',inputmode:'numeric','data-tid':id,style:'width:64px;flex:none;text-align:center'}); hpSet.value=hp;
+  hpSet.addEventListener('change',()=>{ saveToken(id,{hp:Math.round(num(hpSet.value))}); fillTurns(); });
+  return el('div',{},[row,el('div',{class:'hped'},[
+    el('div',{class:'row'},[amt,el('button',{class:'big red',style:'flex:none;padding:0 12px',text:'− Damage',onclick:()=>apply(-1)}),el('button',{class:'big green',style:'flex:none;padding:0 12px',text:'+ Heal',onclick:()=>apply(1)})]),
+    el('div',{class:'row',style:'margin-top:8px;justify-content:flex-end;gap:6px'},[el('span',{class:'hint',style:'margin:0;flex:1',text:'Enter = damage. Or set it:'}),el('span',{class:'hint',style:'margin:0;flex:none',text:'HP'}),hpSet,el('span',{class:'hint',style:'margin:0;flex:none',text:'of'}),mx])])]);
 }
+let hpOpen=null;
 function rollInitFor(id){ const t=tokens.get(id); if(!t||!canEdit(t)) return null; const mod=clamp(Math.round(num(t.initMod)),-10,20);
   const r=rollDice({sides:20,mod,label:`${String(t.name||'Token').slice(0,24)} — Initiative`}); saveToken(id,{init:r.total}); return r.total; }
 function needInit(){ return [...tokens.entries()].filter(([,t])=>isMine(t)&&t.kind!=='object'&&!inInit(t)); }
