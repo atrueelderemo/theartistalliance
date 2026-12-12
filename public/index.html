@@ -255,6 +255,9 @@ body:has(#panel.open) #initbar{max-width:calc(100vw - 390px)}
 .ielist{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch}
 .ierow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.06)}
 .ienm{flex:1;min-width:0;display:flex;flex-direction:column} .ienm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ienm small{color:var(--mute);font-size:12px}
+.turnrow .more{width:30px;height:32px;flex:none;border-radius:9px;border:1px solid var(--line);background:#120f14;font-weight:900;padding:0;color:var(--mute)}
+.turnrow .more.on{border-color:var(--gold);color:var(--gold2)}
+.grpbar .chips .chip{height:30px}
 .turnrow .pick{width:24px;height:24px;flex:none;border-radius:50%;border:2px solid var(--pc);background:transparent;color:#1a1205;font-weight:900;font-size:13px;padding:0;line-height:1}
 .turnrow .pick.on{background:var(--gold2);border-color:var(--gold2)}
 .grpbar{position:sticky;top:-14px;z-index:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px;padding:8px 10px;border-radius:12px;background:#2a2214;border:1px solid var(--gold)}
@@ -3411,7 +3414,12 @@ function fillTurns(){
     el('button',{class:'big gold',text:going?'Next ▶':'⚔ Start',onclick:()=>step(1)})]);
   pbody.append(head);
   if(multi.size){ const n=[...multi].filter(id=>tokens.has(id)).length;
-    pbody.append(el('div',{class:'grpbar'},[el('div',{class:'row',style:'width:100%'},[el('b',{text:`☑ ${n} selected`}),el('button',{class:'chip',style:'flex:none',text:'✕ Clear',onclick:clearMulti})]),el('div',{class:'row',style:'width:100%;margin-top:6px'},hpBar(false))])); }
+    const sel=[...multi].map(id=>[id,tokens.get(id)]).filter(([,t])=>t&&canEdit(t));
+    const gc=el('div',{class:'chips',style:'margin-top:8px;display:'+(grpCondOpen?'flex':'none')});
+    for(const c of CONDS){ const all=sel.length&&sel.every(([,t])=>Array.isArray(t.conds)&&t.conds.includes(c)), some=sel.some(([,t])=>Array.isArray(t.conds)&&t.conds.includes(c));
+      gc.append(el('button',{class:'chip'+(all?' on':''),style:some&&!all?'border-style:dashed;border-color:var(--gold)':'',text:condIcon(c)+' '+c,title:all?'Remove from all selected':'Add to all selected',onclick:()=>{
+        grouped(()=>{ for(const [id,t] of sel){ const cs=Array.isArray(t.conds)?t.conds.slice():[]; const has=cs.includes(c); if(all&&has) cs.splice(cs.indexOf(c),1); else if(!all&&!has&&cs.length<24) cs.push(c); else continue; saveToken(id,{conds:cs}); } }); fillTurns(); }})); }
+    pbody.append(el('div',{class:'grpbar'},[el('div',{class:'row',style:'width:100%'},[el('b',{text:`☑ ${n} selected`}),el('button',{class:'chip',style:'flex:none',text:grpCondOpen?'Conditions ▴':'Conditions…',onclick:()=>{ grpCondOpen=!grpCondOpen; fillTurns(); }}),el('button',{class:'chip',style:'flex:none',text:'✕ Clear',onclick:clearMulti})]),el('div',{class:'row',style:'width:100%;margin-top:6px'},hpBar(false)),gc])); }
   else pbody.append(el('p',{class:'hint',style:'margin:-4px 0 10px',text:'Tap the circles to select several — then damage or heal them all at once.'}));
   if(!list.length) pbody.append(el('p',{class:'hint',text:'Type each person’s initiative in the boxes below as they call it out — Enter jumps to the next one. Or 📣 call for initiative and let players roll.'}));
   for(const [id,t] of list) if(!hiddenFromMe(t)) pbody.append(turnRow(id,t,true));
@@ -3437,16 +3445,18 @@ function turnRow(id,t,inList){
   ini.addEventListener('blur',()=>setTimeout(()=>{ fillTurns(); if(turnsFocus){ const n=pbody.querySelector(`input.ini[data-tid="${turnsFocus}"]`); turnsFocus=null; if(n){ n.focus(); n.select&&n.select(); } } },0));
   const max=num(t.maxHp), hp=num(t.hp), f=max>0?clamp(hp/max,0,1):1, can=canEdit(t);
   const hpBtn=el('button',{class:'hpb'+(hpOpen===id?' on':'')+(max>0&&hp<=0?' down':''),title:can?'Damage or heal':'Hit points',disabled:can?null:'disabled',
-    text:max>0?`❤ ${hp}/${max}`:'❤ —',onclick:e=>{ e.stopPropagation(); hpOpen=hpOpen===id?null:id; fillTurns(); if(hpOpen){ const a=pbody.querySelector(`input.hpamt[data-tid="${id}"]`); if(a) a.focus(); } }});
+    text:max>0?`❤ ${hp}/${max}`:'❤ —',onclick:e=>{ e.stopPropagation(); hpOpen=hpOpen===id?null:id; moreOpen=null; fillTurns(); if(hpOpen){ const a=pbody.querySelector(`input.hpamt[data-tid="${id}"]`); if(a) a.focus(); } }});
   hpBtn.style.setProperty('--hpc',f>.5?'#5fbf6a':f>.25?'#e3ae55':'#e0574f');
   const row=el('div',{class:'turnrow'+(game.turn===id?' cur':'')},[
     can?el('button',{class:'pick'+(multi.has(id)?' on':''),title:multi.has(id)?'Unselect':'Select (for damage / healing several at once)',style:`--pc:${okColor(t.color)?t.color:'#888'}`,text:multi.has(id)?'✓':'',onclick:e=>{ e.stopPropagation(); toggleMulti(id); }})
       :el('span',{class:'cd',style:`width:12px;height:12px;border-radius:50%;flex:none;background:${okColor(t.color)?t.color:'#888'}`}),
     el('span',{class:'nm',title:String(t.name||'Token'),text:(game.turn===id?'▶ ':'')+(t.name||'Token')}),
     hpBtn,
+    can?el('button',{class:'more'+(moreOpen===id?' on':''),title:'More: conditions, appearance, AC…',text:'⋯',onclick:e=>{ e.stopPropagation(); moreOpen=moreOpen===id?null:id; hpOpen=null; fillTurns(); }}):'',
     ini,
     ...(inList&&amDM()?[el('div',{class:'mvs'},[el('button',{class:'mv',text:'▲',title:'Earlier',onclick:e=>{ e.stopPropagation(); moveInOrder(id,-1); }}),el('button',{class:'mv',text:'▼',title:'Later',onclick:e=>{ e.stopPropagation(); moveInOrder(id,1); }})])]:[])]);
   row.addEventListener('click',e=>{ if(e.target.closest('button,input')) return; const c=game.cell; const s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+s/2)*c); });
+  if(moreOpen===id&&can) return el('div',{},[row,moreEditor(id,t)]);
   if(hpOpen!==id||!can) return row;
   // damage / heal right here
   const amt=el('input',{class:'in hpamt',type:'number',inputmode:'numeric',min:'0',placeholder:'Amount','data-tid':id,enterkeyhint:'done'});
@@ -3462,7 +3472,19 @@ function turnRow(id,t,inList){
     el('div',{class:'row'},[amt,el('button',{class:'big red',style:'flex:none;padding:0 12px',text:'− Damage',onclick:()=>apply(-1)}),el('button',{class:'big green',style:'flex:none;padding:0 12px',text:'+ Heal',onclick:()=>apply(1)})]),
     el('div',{class:'row',style:'margin-top:8px;justify-content:flex-end;gap:6px'},[el('span',{class:'hint',style:'margin:0;flex:1',text:'Enter = damage. Or set it:'}),el('span',{class:'hint',style:'margin:0;flex:none',text:'HP'}),hpSet,el('span',{class:'hint',style:'margin:0;flex:none',text:'of'}),mx])])]);
 }
-let hpOpen=null;
+let hpOpen=null, moreOpen=null, grpCondOpen=false;
+// The ⋯ editor in the Tokens list: conditions, appearance, AC, initiative bonus — without opening the token itself.
+function moreEditor(id,t){
+  const conds=Array.isArray(t.conds)?t.conds:[], tog=c=>{ const cur=tokens.get(id); const cs=Array.isArray(cur.conds)?cur.conds.slice():[]; const i=cs.indexOf(c); if(i>=0) cs.splice(i,1); else if(cs.length<24) cs.push(c); saveToken(id,{conds:cs}); fillTurns(); };
+  const chips=el('div',{class:'chips'}); for(const c of [...CONDS,...conds.filter(c=>!CONDS.includes(c))]) chips.append(el('button',{class:'chip'+(conds.includes(c)?' on':''),text:condIcon(c)+' '+c,onclick:()=>tog(c)}));
+  const vis=tokVis(t), vrow=el('div',{class:'chips'}); for(const v in VIS){ if(v==='hidden'&&!amDM()) continue; vrow.append(el('button',{class:'chip'+(vis===v?' on':''),text:VIS[v],onclick:()=>{ const cur=tokens.get(id); const patch={vis:v}; if(v!=='invis'&&Array.isArray(cur.conds)&&cur.conds.includes('Invisible')) patch.conds=cur.conds.filter(x=>x!=='Invisible'); saveToken(id,patch); fillTurns(); }})); }
+  const num_=(v,ph,key,lo,hi)=>{ const i=el('input',{class:'in',type:'number',inputmode:'numeric','data-tid':id,placeholder:ph,style:'width:64px;flex:none;text-align:center'}); i.value=v; i.addEventListener('change',()=>{ saveToken(id,{[key]:clamp(Math.round(num(i.value)),lo,hi)}); }); return i; };
+  return el('div',{class:'hped'},[
+    el('span',{class:'lab',text:'Conditions'}),chips,
+    el('span',{class:'lab',style:'margin-top:10px',text:'Appearance'}),vrow,
+    el('div',{class:'row',style:'margin-top:10px;gap:8px;flex-wrap:wrap'},[el('span',{class:'hint',style:'margin:0;flex:none',text:'AC'}),num_(num(t.ac,10),'10','ac',0,40),el('span',{class:'hint',style:'margin:0;flex:none',text:'Init bonus'}),num_(num(t.initMod)||'','+0','initMod',-10,20),
+      el('button',{class:'chip',style:'flex:none;margin-left:auto',text:'All settings ›',onclick:()=>{ moreOpen=null; select(id); }})])]);
+}
 function rollInitFor(id){ const t=tokens.get(id); if(!t||!canEdit(t)) return null; const mod=clamp(Math.round(num(t.initMod)),-10,20);
   const r=rollDice({sides:20,mod,label:`${String(t.name||'Token').slice(0,24)} — Initiative`}); saveToken(id,{init:r.total}); return r.total; }
 function needInit(){ return [...tokens.entries()].filter(([,t])=>isMine(t)&&t.kind!=='object'&&!inInit(t)); }
