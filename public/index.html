@@ -49,6 +49,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 #vp.arrange .mapitem.msel .hdl,#vp.arrange .mapitem.msel .mlbl{display:block}
 #vp.arrange .mapitem.locked{cursor:default;outline-style:dotted}
 #vp.arrange .mapitem.locked .hdl{display:none}
+#dropAsk{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(8,8,12,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:16px}
+#dropAsk.open{display:flex}
+#dropAsk .box{background:var(--panel,#1b1b22);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:18px;width:min(460px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#dropAsk h3{margin:0 0 12px;font-size:20px}
+#dropAsk .thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:center}
+#dropAsk .thumbs img{width:52px;height:52px;object-fit:contain;border-radius:10px;background:rgba(255,255,255,.06)}
+#dropAsk .thumbs span{font-weight:700;color:var(--mute,#aaa);padding:0 6px}
+#dropAsk .askgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+#dropAsk .askbtn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:inherit;font:inherit;cursor:pointer;min-height:64px}
+#dropAsk .askbtn b{font-size:15px} #dropAsk .askbtn small{color:var(--mute,#aaa);font-size:12px}
+#dropAsk .askbtn.gold{border-color:var(--gold,#d9a441);background:rgba(217,164,65,.14)}
+#dropAsk .askbtn:hover{background:rgba(255,255,255,.1)}
+#dropHint{position:fixed;inset:10px;z-index:79;display:none;align-items:center;justify-content:center;border:3px dashed var(--gold,#d9a441);border-radius:20px;background:rgba(217,164,65,.08);color:#fff;font-size:22px;font-weight:700;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+body.dropping #dropHint{display:flex}
 #cast{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none}
 #env{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none}
 #vp.envmode{cursor:crosshair}
@@ -292,10 +306,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   </div>
   <canvas id="cast"></canvas>
 </div>
+<div id="dropAsk"><div class="box"></div></div>
+<div id="dropHint">Drop pictures to add them to the map</div>
 <div id="addMenu">
-  <button id="amChar">🧍<span>Character from an image<small>Upload a picture — it stands on the map as-is</small></span></button>
+  <button id="amChar">🧍<span>Tokens from pictures<small>Pick one or several — or drag pictures onto the map</small></span></button>
   <button id="amBlank">●<span>Simple token<small>A colored circle with initials</small></span></button>
-  <input type="file" id="amFile" accept="image/*" style="display:none">
+  <input type="file" id="amFile" accept="image/*" multiple style="display:none">
 </div>
 
 <div id="bar" class="ui">
@@ -1583,7 +1599,7 @@ function showGate(step,force){
     file.addEventListener('change',()=>{ pic=file.files[0]||null; picBtn.textContent=pic?'🖼 '+pic.name.slice(0,28):'🖼 Pick a picture (optional)'; if(pic&&!name.value.trim()) name.value=cleanName(pic.name); });
     const go=el('button',{class:'big gold',style:'width:100%;margin-top:10px',text:'Create my character',onclick:async()=>{
       const nm=name.value.trim().slice(0,30); if(!nm){ name.focus(); return toast('Give your character a name.'); }
-      go.disabled=true; let img=null; if(pic){ img=await upload(pic,800); if(!img){ go.disabled=false; return; } }
+      go.disabled=true; let img=null; if(pic){ img=await upload(pic,TOKEN_PX); if(!img){ go.disabled=false; return; } }
       const {x,y}=centerCell();
       const id=createToken({name:nm,kind:'pc',color:myColor,size:1,shape:img?'figure':'circle',x,y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img,createdBy:myId||null});
       hideGate(); select(id); saveToLibrary(tokens.get(id)); }});
@@ -1946,11 +1962,88 @@ document.addEventListener('pointerdown',e=>{ if(addMenu.classList.contains('open
 $('#amBlank').onclick=()=>{ closeAddMenu(); addBlankToken(); };
 $('#amChar').onclick=()=>{ $('#amFile').click(); };
 $('#amFile').addEventListener('change',async()=>{
-  const f=$('#amFile').files[0]; $('#amFile').value=''; closeAddMenu(); if(!f) return;
-  const img=await upload(f,800); if(!img) return;
+  const fs=[...$('#amFile').files]; $('#amFile').value=''; closeAddMenu(); if(!fs.length) return;
+  if(fs.length>1) return askDropped(fs,null,true);
+  const f=fs[0];
+  const img=await upload(f,TOKEN_PX); if(!img) return;
   const {x,y}=centerCell();
   const id=createToken({name:cleanName(f.name)||'Hero',kind:'pc',color:COLORS[(tokens.size*3)%COLORS.length],size:1,shape:'figure',x,y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img,createdBy:myId||null});
   select(id); toast('Character added. Drag it into place, or change its size in the panel.');
+});
+
+/* ---- adding many pictures at once: pick several, drag them onto the map, or paste ---- */
+const TOKEN_PX=512; // token pictures are shrunk to this; plenty sharp, quick to upload and load
+async function pool(items,n,fn){ let i=0; const run=async()=>{ while(i<items.length){ const k=i++; await fn(items[k],k); } }; await Promise.all(Array.from({length:Math.min(n,items.length)},run)); }
+function freeSpots(at,n){ // the drop square and its free neighbours, spiralling out
+  const used=new Set([...tokens.values()].map(t=>Math.round(t.x)+','+Math.round(t.y))), out=[];
+  for(let r=0;out.length<n&&r<20;r++) for(let dy=-r;dy<=r&&out.length<n;dy++) for(let dx=-r;dx<=r&&out.length<n;dx++){
+    if(Math.max(Math.abs(dx),Math.abs(dy))!==r) continue; const k=(at.x+dx)+','+(at.y+dy); if(!used.has(k)){ used.add(k); out.push({x:at.x+dx,y:at.y+dy}); } }
+  return out;
+}
+async function addTokenFiles(files,at,kind){
+  at=at||centerCell(); const spots=freeSpots(at,files.length); let done=0, ok=0, last=null;
+  const prog=()=>toast(files.length>1?`Uploading ${Math.min(done+1,files.length)} of ${files.length}…`:'Uploading…');
+  prog();
+  await pool(files,3,async(f,k)=>{
+    const img=await upload(f,TOKEN_PX,true); done++; if(done<files.length) prog();
+    if(!img) return; ok++;
+    const n=cleanName(f.name)||({pc:'Hero',npc:'NPC',monster:'Monster',object:'Object'}[kind]);
+    last=createToken({name:n,kind,color:kind==='pc'?COLORS[(tokens.size*3)%COLORS.length]:KIND_COLOR[kind],size:1,shape:kind==='object'?'square':'figure',
+      x:spots[k].x,y:spots[k].y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img,createdBy:myId||null});
+  });
+  if(!ok) return toast('Those uploads didn’t work — check your connection and try again.');
+  if(ok===1&&last) select(last);
+  toast(ok===files.length?`Added ${ok} token${ok>1?'s':''}. Drag them into place.`:`Added ${ok} of ${files.length} — some pictures didn’t upload.`);
+}
+async function addMapFiles(files){
+  for(const f of files){
+    const local=URL.createObjectURL(f); const gr=await detectGridIn(local); URL.revokeObjectURL(local);
+    const id=await upload(f,4096); if(!id) continue; const {w,h}=upload.last, name=cleanName(f.name)||'Uploaded map';
+    if(gr) addMapPiece({kind:'image',img:id,name,...gridFit(gr)}); else { const cw=Math.max(2,Math.round(w/U*10)/10); addMapPiece({kind:'image',img:id,name,w:cw,h:Math.round(cw*h/w*1000)/1000}); }
+  }
+  if(mode!=='map') showMap(); toast(files.length>1?`Added ${files.length} maps.`:'Map added. Drag the gold corner if its squares don’t line up.');
+}
+const dropAsk=$('#dropAsk');
+function askDropped(files,at,fromPicker){
+  files=files.filter(f=>/^image\//.test(f.type)).slice(0,40);
+  if(!files.length) return toast('Only pictures can go on the map.');
+  if(!roomCode) return;
+  const box=dropAsk.querySelector('.box'); box.textContent='';
+  const urls=files.slice(0,12).map(f=>URL.createObjectURL(f));
+  const close=()=>{ dropAsk.classList.remove('open'); urls.forEach(u=>URL.revokeObjectURL(u)); document.removeEventListener('keydown',esc); };
+  const esc=e=>{ if(e.key==='Escape') close(); }; document.addEventListener('keydown',esc);
+  const pick=fn=>()=>{ close(); fn(); };
+  const thumbs=el('div',{class:'thumbs'},urls.map(u=>el('img',{src:u,alt:''})));
+  if(files.length>12) thumbs.append(el('span',{text:'+'+(files.length-12)}));
+  const btn=(icon,label,sub,fn,gold)=>el('button',{class:'askbtn'+(gold?' gold':''),onclick:pick(fn)},[el('b',{text:icon+' '+label}),el('small',{text:sub})]);
+  const one=files.length===1, nm=one?'this picture':`these ${files.length} pictures`;
+  box.append(el('h3',{text:one?'What is it?':`What are these ${files.length}?`}),thumbs,
+    el('div',{class:'askgrid'},[
+      btn('🧍',one?'Player character':'Player characters','Heroes at the table',()=>addTokenFiles(files,at,'pc'),true),
+      btn('👹',one?'Monster':'Monsters','Red, for the DM to run',()=>addTokenFiles(files,at,'monster')),
+      btn('🙂',one?'NPC':'NPCs','Shopkeepers, guards, allies',()=>addTokenFiles(files,at,'npc')),
+      btn('📦',one?'Object':'Objects','Chests, doors, furniture',()=>addTokenFiles(files,at,'object')),
+      ...(amDM()?[btn('🗺',one?'Map':'Maps','Laid under everything, grid lined up',()=>addMapFiles(files))]:[]),
+    ]),
+    el('button',{class:'big',style:'width:100%;margin-top:6px',text:'Cancel',onclick:close}));
+  dropAsk.classList.add('open');
+}
+dropAsk.addEventListener('pointerdown',e=>{ if(e.target===dropAsk) dropAsk.querySelector('.big').click(); });
+// drag pictures from your computer (or Photos / Files on iPad) straight onto the map
+let dragDepth=0;
+const hasFiles=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
+window.addEventListener('dragenter',e=>{ if(!hasFiles(e)||!roomCode) return; e.preventDefault(); dragDepth++; document.body.classList.add('dropping'); });
+window.addEventListener('dragleave',e=>{ if(!hasFiles(e)) return; dragDepth=Math.max(0,dragDepth-1); if(!dragDepth) document.body.classList.remove('dropping'); });
+window.addEventListener('dragover',e=>{ if(!hasFiles(e)||!roomCode) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; });
+window.addEventListener('drop',e=>{
+  if(!hasFiles(e)) return; e.preventDefault(); dragDepth=0; document.body.classList.remove('dropping'); if(!roomCode) return;
+  const c=toCells(e.clientX,e.clientY); askDropped([...e.dataTransfer.files],{x:Math.floor(c.x),y:Math.floor(c.y)});
+});
+// paste a picture (copied from a website, a screenshot…)
+document.addEventListener('paste',e=>{
+  if(!roomCode||$('#lobby').style.display==='flex') return; const tg=e.target; if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.isContentEditable)) return;
+  const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type)); if(!fs.length) return;
+  e.preventDefault(); askDropped(fs.map((f,i)=>f.name&&f.name!=='image.png'?f:new File([f],`Pasted ${i+1}.png`,{type:f.type})),null);
 });
 
 /* ---- token panel ---- */
@@ -1995,7 +2088,7 @@ function showToken(){
   let notesT; notes.addEventListener('input',()=>{clearTimeout(notesT);notesT=setTimeout(()=>saveToken(id,{notes:notes.value.slice(0,2000)}),500);});
 
   const file=el('input',{type:'file',accept:'image/*',style:'display:none'});
-  file.addEventListener('change',async()=>{const f=file.files[0];file.value='';if(!f)return;const aid=await upload(f,800);if(aid)saveToken(id,{img:aid,shape:'figure'});fillToken();});
+  file.addEventListener('change',async()=>{const f=file.files[0];file.value='';if(!f)return;const aid=await upload(f,TOKEN_PX);if(aid)saveToken(id,{img:aid,shape:'figure'});fillToken();});
   const picBtn=el('button',{class:'big',text:'🖼 Upload image',onclick:()=>file.click()});
   const picRm=el('button',{class:'big',text:'Remove',onclick:()=>{const t=tokens.get(id);saveToken(id,{img:null,shape:t&&t.shape==='figure'?'circle':t.shape});fillToken();}});
   const picPrev=el('div',{class:'pic'});
@@ -2055,17 +2148,20 @@ async function shrink(f,maxDim){
     const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
     const sc=Math.min(1,maxDim/Math.max(im.naturalWidth,im.naturalHeight));
     const w=Math.max(1,Math.round(im.naturalWidth*sc)), h=Math.max(1,Math.round(im.naturalHeight*sc));
-    const png=/^image\/(png|webp|gif)$/.test(f.type)&&maxDim<=800;
-    if(sc===1&&f.size<6*1024*1024&&/^image\/(png|jpeg|webp)$/.test(f.type)) return {blob:f,w,h};
+    const alpha=/^image\/(png|webp|gif)$/.test(f.type)&&maxDim<=800; // token pictures may have see-through backgrounds
+    if(sc===1&&f.size<(maxDim<=800?350*1024:2.5*1024*1024)&&/^image\/(png|jpeg|webp)$/.test(f.type)) return {blob:f,w,h}; // already small
     const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(im,0,0,w,h);
-    const blob=await new Promise(r=>c.toBlob(r,png?'image/png':'image/jpeg',0.86));
+    const enc=(type,q)=>new Promise(r=>c.toBlob(r,type,q));
+    let blob=await enc('image/webp',alpha?0.9:0.85); // WebP is much smaller and keeps transparency
+    if(!blob||blob.type!=='image/webp') blob=await enc(alpha?'image/png':'image/jpeg',0.86); // older Safari
+    if(sc===1&&blob.size>=f.size&&/^image\/(png|jpeg|webp)$/.test(f.type)) return {blob:f,w,h};
     return {blob,w,h};
   } finally { URL.revokeObjectURL(url); }
 }
-async function upload(f,maxDim=600){
+async function upload(f,maxDim=600,quiet){
   if(!roomCode) return null;
-  if(!/^image\//.test(f.type)){ toast('That file isn’t an image.'); return null; }
-  toast('Uploading…');
+  if(!/^image\//.test(f.type)){ if(!quiet) toast('That file isn’t an image.'); return null; }
+  if(!quiet) toast('Uploading…');
   try{
     const {blob,w,h}=await shrink(f,maxDim);
     const r=await fetch('/api/r/'+roomCode+'/img',{method:'POST',headers:{'Content-Type':blob.type||'image/jpeg'},body:blob});
