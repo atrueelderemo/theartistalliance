@@ -351,9 +351,14 @@ export async function handleMessage(store, sockets, ws, raw) {
       if (!isObj(m.patch)) return;
       const cur = (await store.get("game")) || {};
       if (!isDM(await getMeta(store), me)) {
-        send(ws, { t: "game", game: cur });
-        return deny(ws, "Only the DM can change that.");
+        // a player may end their own turn: only turn (to the next one) and round (same or +1)
+        const keys = Object.keys(m.patch), turnTok = cur.turn ? await store.get("tok:" + cur.turn) : null;
+        const ok = keys.length && keys.every((k) => k === "turn" || k === "round") && turnTok && owns(turnTok, me.pid)
+          && okId(m.patch.turn) && (await store.get("tok:" + m.patch.turn))
+          && (!("round" in m.patch) || m.patch.round === (cur.round || 1) || m.patch.round === (cur.round || 1) + 1);
+        if (!ok) { send(ws, { t: "game", game: cur }); return deny(ws, "Only the DM can change that."); }
       }
+      if ("order" in m.patch) m.patch.order = Array.isArray(m.patch.order) ? m.patch.order.filter(okId).slice(0, 200) : [];
       const game = { ...cur, ...m.patch };
       if (JSON.stringify(game).length > 8000) return;
       await store.put("game", game);

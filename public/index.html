@@ -184,6 +184,23 @@ body.dropping #dropHint{display:flex}
 .btn.dim{opacity:.45}
 .btn.primary{background:linear-gradient(180deg,#e9b45c,#c98d34);color:#1a1205;border-color:#f0c47a}
 .brand{font-family:Cinzel,serif;font-weight:700;letter-spacing:.06em;color:var(--gold2);padding:0 12px 0 10px}
+#initbar{position:fixed;left:12px;z-index:12;display:none;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:6px 8px;border-radius:16px;
+  background:rgba(24,21,26,.92);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.45);touch-action:pan-x}
+body:has(#panel.open) #initbar{max-width:calc(100vw - 390px)}
+.ibround{display:flex;flex-direction:column;align-items:center;padding:0 6px;flex:none;line-height:1}
+.ibround small{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)} .ibround b{font:700 22px Cinzel,serif;color:var(--gold2)}
+.ibstrip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0;padding:2px}
+.ibstrip::-webkit-scrollbar{display:none}
+.ibit{flex:none;width:56px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;border-radius:10px;padding:4px 2px;user-select:none;-webkit-user-select:none;touch-action:none;position:relative}
+.ibit span{font-size:10px;font-weight:600;max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
+.ibav{width:36px;height:36px;border-radius:50%;background:var(--c) center/contain no-repeat;border:2px solid var(--c);display:flex;align-items:center;justify-content:center;font:700 13px Cinzel,serif;color:#fff;background-color:#2a2530}
+.ibhp{display:block;width:34px;height:3px;border-radius:9px;background:rgba(0,0,0,.6);overflow:hidden} .ibhp u{display:block;height:100%;text-decoration:none}
+.ibit.cur{background:rgba(227,174,85,.16)} .ibit.cur .ibav{border-color:var(--gold);box-shadow:0 0 0 2px rgba(227,174,85,.35),0 0 12px rgba(227,174,85,.6);width:42px;height:42px}
+.ibit.cur span{color:var(--gold2)}
+.ibit.down .ibav{filter:grayscale(1) brightness(.6)}
+.ibit.drag{z-index:2;opacity:.9;background:rgba(255,255,255,.08)}
+.ibctl{display:flex;gap:6px;flex:none} .ibctl .btn{height:38px;padding:0 12px}
+.turnrow .mv{width:30px;height:30px;flex:none;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:11px;padding:0}
 #people{top:12px;right:12px;display:flex;align-items:center;gap:8px;height:42px;padding:0 10px 0 12px;border-radius:12px;
   border:1px solid var(--line);background:rgba(28,25,30,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #status{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
@@ -250,6 +267,7 @@ body.lowpeople #toasts{bottom:64px}
   #pmini{display:inline-block;margin-left:auto;margin-right:10px;color:var(--mute);font-size:13px;font-weight:600}
   #panel.mini{max-height:56px}
   body:has(#panel.open) #people{display:none}
+  #initbar{left:6px;right:6px;max-width:none!important;padding:4px 6px} .ibit{width:48px} .ibav{width:32px;height:32px} .ibit.cur .ibav{width:36px;height:36px} .ibround b{font-size:18px}
   #panel.mini #pbody{display:none}
   #panel.mini header{border-bottom:0}
   .brand{display:none}
@@ -366,6 +384,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   <button class="btn" id="bFit" title="Fit map to screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
 
+<div id="initbar" class="ui"></div>
 <div id="people" class="ui"><span id="roomname"></span><div id="status"><span class="dot"></span><span id="stxt">Connecting…</span></div><div id="avatars"></div></div>
 <div id="ro" class="ui"></div>
 
@@ -499,13 +518,13 @@ function onMsg(m){
       if(selected&&!tokens.has(selected)) select(null);
       if(selMap&&!maps.has(selMap)) selMap=null;
       migrateLegacyMap();
-      applyRole(); upgradeFog(); render(); refreshPanels(); renderPeople(); updateStatus(); saveTableVisit(); setTimeout(checkGate,0);
+      lastTurn=game.turn; applyRole(); upgradeFog(); render(); refreshPanels(); renderPeople(); updateStatus(); saveTableVisit(); setTimeout(checkGate,0);
       if(!everConnected){ everConnected=true; fitted=false; setTimeout(fit,30); }
       break;
     }
     case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); $('#bMine').style.display=[...tokens.values()].some(isMine)?'':'none'; render(); if(mode==='token'&&selected===m.id) fillToken(); if(mode==='turns') fillTurns(); } break;
     case 'tokdel': tokens.delete(m.id); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
-    case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); upgradeFog(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); break; }
+    case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); upgradeFog(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); announceTurn(); break; }
     case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); render(); if(mode==='map') fillMap(); } break;
     case 'fog': if(m.chunks&&typeof m.chunks==='object'){ for(const k in m.chunks){ const b=m.chunks[k]; if(b==null) fog.delete(k); else if(/^[0-9a-f]{64}$/.test(b)&&!fogDirty.has(k)) fog.set(k,fromHex(b)); } render(); } break;
     case 'env': if(env.has(m.type)&&m.chunks&&typeof m.chunks==='object'){ const mm=env.get(m.type), d=envDirty.get(m.type);
@@ -552,6 +571,7 @@ function sanitizeGame(){
   if(game.preset&&!Object.prototype.hasOwnProperty.call(PRESETS,game.preset)) game.preset=null;
   game.seed=Math.abs(Math.round(num(game.seed,1)))||1;
   game.fog=!!game.fog;
+  game.order=Array.isArray(game.order)?game.order.filter(okId).slice(0,200):[];
   if(!['auto','dark','light'].includes(game.gridStyle)) game.gridStyle=game.gridLight?'light':'auto';
 }
 
@@ -1801,6 +1821,7 @@ function doRender(){
     e.classList.toggle('mine',isMine(t));
   }
   for(const [id,e] of els) if(!tokens.has(id)){ e.remove(); els.delete(id); }
+  renderInitBar();
   const hasMine=[...tokens.values()].some(isMine), bm=$('#bMine'); if((bm.style.display!=='none')!==hasMine) bm.style.display=hasMine?'':'none';
   $('#empty').style.display=(tokens.size===0&&maps.size===0&&mode==null&&!emptyDismissed&&everConnected)?'block':'none';
 }
@@ -3065,18 +3086,29 @@ function rollToast(r){
 }
 
 /* ---- turns ---- */
-function initList(){ return [...tokens.entries()].filter(([,t])=>t.init!==''&&t.init!=null&&Number.isFinite(Number(t.init))).sort((a,b)=>num(b[1].init)-num(a[1].init)||String(a[1].name).localeCompare(String(b[1].name))); }
+function inInit(t){ return t.init!==''&&t.init!=null&&Number.isFinite(Number(t.init)); }
+// Turn order: highest initiative first; once the DM drags things around, that order wins, and anyone
+// added later slots in by their initiative number.
+function initList(){
+  const base=[...tokens.entries()].filter(([,t])=>inInit(t)).sort((a,b)=>num(b[1].init)-num(a[1].init)||String(a[1].name).localeCompare(String(b[1].name)));
+  const ord=(game.order||[]).filter(id=>tokens.has(id)&&inInit(tokens.get(id))); if(!ord.length) return base;
+  const out=ord.map(id=>[id,tokens.get(id)]);
+  for(const e of base){ if(ord.includes(e[0])) continue; const i=out.findIndex(([,t])=>num(t.init)<num(e[1].init)); if(i<0) out.push(e); else out.splice(i,0,e); }
+  return out;
+}
+function setOrder(ids){ saveGame({order:ids}); }
+function moveInOrder(id,delta){ const ids=initList().map(([i])=>i), k=ids.indexOf(id), j=k+delta; if(k<0||j<0||j>=ids.length) return; ids.splice(k,1); ids.splice(j,0,id); setOrder(ids); }
 function showTurns(){ select(null); openPanel('turns','Initiative'); fillTurns(); }
 function fillTurns(){
   if(mode!=='turns') return;
   const focused=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.tid;
   if(focused) return;
   pbody.textContent='';
-  const list=initList(); const ro=!amDM();
+  const list=initList(); const ro=!amDM(); const going=!!(game.turn&&tokens.has(game.turn));
   const head=el('div',{class:'sec row'},[
     el('div',{style:'flex:none'},[el('span',{class:'lab',text:'Round'}),el('div',{style:'font:700 28px Cinzel,serif;color:var(--gold2)',text:String(game.round)})]),
     el('button',{class:'big',text:'◀ Back',onclick:()=>step(-1)}),
-    el('button',{class:'big gold',text:'Next ▶',onclick:()=>step(1)})]);
+    el('button',{class:'big gold',text:going?'Next ▶':'⚔ Start',onclick:()=>step(1)})]);
   pbody.append(head);
   if(!list.length) pbody.append(el('p',{class:'hint',text:'Set an initiative number on tokens below (or tap 🎲 on a token) to build the turn order.'}));
   for(const [id,t] of list) if(!hiddenFromMe(t)) pbody.append(turnRow(id,t,true));
@@ -3085,7 +3117,8 @@ function fillTurns(){
   pbody.append(el('div',{class:'row',style:'margin-top:14px'},[
     el('button',{class:'big',text:'🎲 Roll for monsters',onclick:()=>{for(const [id,t] of tokens) if(t.kind==='monster'){saveToken(id,{init:d(20)});} fillTurns();}}),
     el('button',{class:'big',text:'End combat',onclick:()=>{for(const [id,t] of tokens) if(t.init!==''&&t.init!=null) saveToken(id,{init:''}); saveGame({turn:null,round:1}); fillTurns();}})]));
-  if(ro){ pbody.querySelectorAll('button').forEach(n=>n.disabled=true); pbody.append(el('p',{class:'hint',text:'The DM runs the turn order. You can set initiative for your own tokens.'})); }
+  if(ro){ pbody.querySelectorAll('button').forEach(n=>n.disabled=true); pbody.append(el('p',{class:'hint',text:'The DM runs the turn order. You can set initiative for your own tokens, and end your own turn from the bar at the top.'})); }
+  else if(list.length>1) pbody.append(el('p',{class:'hint',text:'Use ▲▼ here, or drag the pictures in the bar at the top, to change the order. Ties and readied actions are easy to fix that way.'}));
 }
 function turnRow(id,t,inList){
   const ini=el('input',{class:'in ini',type:'number',placeholder:'—','data-tid':id}); ini.value=inList?num(t.init):''; if(!canEdit(t)) ini.disabled=true;
@@ -3095,20 +3128,81 @@ function turnRow(id,t,inList){
     el('span',{class:'cd',style:`width:14px;height:14px;border-radius:50%;flex:none;background:${okColor(t.color)?t.color:'#888'}`}),
     el('span',{class:'nm',text:(game.turn===id?'▶ ':'')+(t.name||'Token')}),
     el('span',{class:'hpx',text:num(t.maxHp)>0?`${num(t.hp)}/${num(t.maxHp)} hp`:''}),
-    ini]);
+    ini,
+    ...(inList&&amDM()?[el('button',{class:'mv',text:'▲',title:'Earlier',onclick:e=>{ e.stopPropagation(); moveInOrder(id,-1); }}),el('button',{class:'mv',text:'▼',title:'Later',onclick:e=>{ e.stopPropagation(); moveInOrder(id,1); }})]:[])]);
   row.addEventListener('click',e=>{ if(e.target===ini) return; const c=game.cell; const s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+s/2)*c); });
   return row;
 }
+function canEndTurn(){ const t=game.turn&&tokens.get(game.turn); return !!t&&!amDM()&&isMine(t); }
 function step(dir){
-  const list=initList(); if(!list.length) return;
+  const list=initList(); if(!list.length) return toast('Give tokens an initiative number first (Turns → 🎲).');
   let i=list.findIndex(([id])=>id===game.turn); let round=game.round;
   if(i<0){ i=dir>0?0:list.length-1; }
   else { i+=dir; if(i>=list.length){i=0;round++;} if(i<0){i=list.length-1;round=Math.max(1,round-1);} }
   const [id,t]=list[i]; const newRound=round>game.round;
   grouped(()=>{ saveGame({turn:id,round}); if(newRound) tickSpells(); });
+  announceTurn(null);
   const c=game.cell, s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+s/2)*c);
   fillTurns();
 }
+
+/* ---- the initiative bar: everyone sees the order during a fight ---- */
+let lastTurn=null;
+function announceTurn(prev){
+  const id=game.turn, t=id&&tokens.get(id); if(!t||id===lastTurn){ lastTurn=id; return; } lastTurn=id;
+  if(hiddenFromMe(t)) return;
+  const shown=tokVis(t)==='invis'&&!canEdit(t)?'Someone unseen':String(t.name||'Token').slice(0,30);
+  toast(isMine(t)?'⚔ <b>Your turn!</b>':`⚔ ${shown}’s turn`);
+}
+const initBar=$('#initbar'); let ibDrag=null;
+function placeInitBar(){ const b=$('#bar').getBoundingClientRect(); initBar.style.top=(b.bottom+8)+'px'; }
+window.addEventListener('resize',placeInitBar);
+function renderInitBar(){
+  const list=initList().filter(([,t])=>!hiddenFromMe(t)), going=!!(game.turn&&tokens.has(game.turn));
+  const show=list.length>0&&(going||amDM());
+  initBar.style.display=show?'flex':'none'; if(!show||ibDrag) return; placeInitBar();
+  const key=JSON.stringify([game.turn,game.round,amDM(),canEndTurn(),list.map(([id,t])=>[id,t.name,t.img,t.color,t.hp,t.maxHp,tokVis(t),canEdit(t)])]); if(initBar.dataset.k===key) return; initBar.dataset.k=key;
+  initBar.textContent='';
+  initBar.append(el('div',{class:'ibround'},[el('small',{text:'Round'}),el('b',{text:going?String(game.round):'—'})]));
+  const strip=el('div',{class:'ibstrip'});
+  for(const [id,t] of list){
+    const unseen=tokVis(t)==='invis'&&!canEdit(t), img=!unseen&&okId(t.img)?t.img:null;
+    const av=el('div',{class:'ibav',text:unseen?'?':img?'':initials(t.name)}); av.style.setProperty('--c',okColor(t.color)?t.color:'#7f8c8d'); if(img) av.style.backgroundImage=`url("${imgUrl(img)}")`;
+    const max=num(t.maxHp), f=max>0?clamp(num(t.hp)/max,0,1):null;
+    const it=el('div',{class:'ibit'+(id===game.turn?' cur':'')+(max>0&&num(t.hp)<=0?' down':''),'data-id':id,title:unseen?'Someone unseen':String(t.name||'')},[av,
+      f!==null&&!unseen?el('i',{class:'ibhp'},[el('u',{style:`width:${f*100}%;background:${f>.5?'#5fbf6a':f>.25?'#e3ae55':'#e0574f'}`})]):'',
+      el('span',{text:unseen?'???':String(t.name||'Token').slice(0,12)})]);
+    strip.append(it);
+  }
+  initBar.append(strip);
+  const ctl=el('div',{class:'ibctl'});
+  if(amDM()){ if(going) ctl.append(el('button',{class:'btn',text:'◀',title:'Back a turn',onclick:()=>step(-1)})); ctl.append(el('button',{class:'btn gold',text:going?'Next ▶':'⚔ Start',onclick:()=>step(1)})); }
+  else if(canEndTurn()) ctl.append(el('button',{class:'btn gold',text:'End my turn ▶',onclick:endMyTurn}));
+  if(ctl.children.length) initBar.append(ctl);
+  const cur=strip.querySelector('.cur'); if(cur) requestAnimationFrame(()=>{ const r=cur.offsetLeft-strip.clientWidth/2+cur.offsetWidth/2; strip.scrollTo({left:r,behavior:'smooth'}); });
+}
+function endMyTurn(){ if(!canEndTurn()) return; const list=initList(); let i=list.findIndex(([id])=>id===game.turn), round=game.round; i++; if(i>=list.length){ i=0; round++; }
+  const newRound=round>game.round; saveGame({turn:list[i][0],round}); if(newRound) tickSpells(); announceTurn(null); }
+// tap a picture: jump to that token; the DM can drag pictures to reorder
+initBar.addEventListener('pointerdown',e=>{
+  const it=e.target.closest('.ibit'); if(!it) return;
+  ibDrag={id:it.dataset.id,el:it,sx:e.clientX,moved:false,pid:e.pointerId}; try{ initBar.setPointerCapture(e.pointerId); }catch(_){}
+});
+initBar.addEventListener('pointermove',e=>{
+  const d=ibDrag; if(!d||e.pointerId!==d.pid) return; const dx=e.clientX-d.sx;
+  if(!d.moved&&Math.abs(dx)>8&&amDM()){ d.moved=true; d.el.classList.add('drag'); }
+  if(d.moved){ d.el.style.transform=`translateX(${dx}px)`; }
+});
+const ibUp=e=>{
+  const d=ibDrag; if(!d||e.pointerId!==d.pid) return; ibDrag=null;
+  if(!d.moved){ const t=tokens.get(d.id); if(t){ const c=game.cell, s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c,game.offY+(num(t.y)+s/2)*c); if(canEdit(t)) select(d.id); } initBar.dataset.k=''; renderInitBar(); return; }
+  const items=[...initBar.querySelectorAll('.ibit')].filter(x=>x!==d.el), x=e.clientX;
+  let at=items.findIndex(it=>{ const r=it.getBoundingClientRect(); return x<r.left+r.width/2; }); if(at<0) at=items.length;
+  const ids=items.map(it=>it.dataset.id); ids.splice(at,0,d.id);
+  const hidden=initList().map(([id])=>id).filter(id=>!ids.includes(id)); // keep hidden ones where they were (DM sees all, so normally none)
+  setOrder([...ids,...hidden]); initBar.dataset.k=''; renderInitBar();
+};
+initBar.addEventListener('pointerup',ibUp); initBar.addEventListener('pointercancel',e=>{ if(ibDrag&&ibDrag.el) ibDrag.el.style.transform=''; ibDrag=null; initBar.dataset.k=''; renderInitBar(); });
 
 /* ---- toasts ---- */
 function pushToast(node){ const box=$('#toasts'); box.append(node); while(box.children.length>4) box.firstChild.remove(); setTimeout(()=>{node.style.transition='opacity .4s';node.style.opacity='0';setTimeout(()=>node.remove(),450);},4500); }
