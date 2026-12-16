@@ -41,6 +41,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 #draws{pointer-events:none} #draws .drawing{position:absolute;pointer-events:none}
 #draws .drawing.sel{outline:2px dashed var(--gold2);outline-offset:2px}
 .texsw{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;border:1px solid rgba(255,255,255,.35)}
+.codecopy{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#120f14;color:var(--gold2);cursor:pointer;min-width:0}
+.codecopy .cc{font:700 22px Cinzel,serif;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .codecopy .cpy{color:var(--mute);flex:none;display:flex}
+.codecopy:active{border-color:var(--gold)} .linkhint{font-size:12px;color:var(--mute);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.fold summary{cursor:pointer;font-weight:700;color:var(--mute);padding:4px 0;list-style:none} details.fold summary::-webkit-details-marker{display:none} details.fold summary::after{content:' ▾'} details.fold[open] summary::after{content:' ▴'}
 .paintseg{display:flex;gap:6px;margin-bottom:14px} .paintseg .chip{flex:1;justify-content:center;height:40px;font-size:15px}
 #vp{background:#16131a}
 #grid{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
@@ -500,7 +504,7 @@ const okId=s=>typeof s==='string'&&/^[A-Za-z0-9_.:@+~-]{1,200}$/.test(s);
 const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const el=(tag,props={},kids=[])=>{const e=document.createElement(tag);for(const k in props){if(props[k]==null)continue;if(k==='class')e.className=props[k];else if(k==='text')e.textContent=props[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),props[k]);else if(k==='style')e.style.cssText=props[k];else e.setAttribute(k,props[k]);}for(const c of [].concat(kids))if(c!=null)e.append(c);return e;};
+const el=(tag,props={},kids=[])=>{const e=document.createElement(tag);for(const k in props){if(props[k]==null)continue;if(k==='class')e.className=props[k];else if(k==='text')e.textContent=props[k];else if(k==='html')e.innerHTML=props[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),props[k]);else if(k==='style')e.style.cssText=props[k];else e.setAttribute(k,props[k]);}for(const c of [].concat(kids))if(c!=null)e.append(c);return e;};
 
 let canWrite=true, assets=true, myId=null;
 let game={...DEF_GAME};
@@ -832,7 +836,7 @@ function backupBox(){
     }catch(e){ status.textContent=String(e.message||e); }
     down.disabled=false; }});
   const file=el('input',{type:'file',accept:'application/json,.json',style:'display:none'});
-  let pending=null;
+  let pending=null; status.textContent='Download saves this whole table (maps, tokens, fog, drawings, pictures) to a file. Restore loads a saved file back onto this table, replacing what’s here.';
   const up=el('button',{class:'big',text:'⬆ Restore a backup',onclick:async()=>{
     if(!pending){ file.click(); return; }
     up.disabled=true; status.textContent='Restoring…';
@@ -851,19 +855,19 @@ function backupBox(){
     }catch(e){ pending=null; status.textContent='That file isn’t a Battle Map backup.'; }
   });
   return el('div',{class:'sec'},[el('label',{text:'Backup'}),el('div',{class:'row'},[down,up,file]),status,
-    el('p',{class:'hint',text:'Saves the maps, tokens, pictures, fog and turn order. Restoring replaces everything on this table — it also works on a brand-new table.'})]);
+  ]);
 }
 function dmCodeBox(){
   if(amDM()&&dmCode){
     let shown=false; const v=el('div',{style:'font:700 20px Cinzel,serif;color:var(--gold2);letter-spacing:.04em;margin:4px 0',text:'••••••••••'});
-    return el('div',{class:'sec'},[el('label',{text:'Your DM code'}),v,
+    return el('details',{class:'sec fold'},[el('summary',{text:'🔑 DM code (to be DM on your other devices)'}),v,
       el('div',{class:'row'},[el('button',{class:'big',text:'Show',onclick:e=>{ shown=!shown; v.textContent=shown?dmCode:'••••••••••'; e.target.textContent=shown?'Hide':'Show'; }}),
         el('button',{class:'big',text:'Copy',onclick:async e=>{ try{ await navigator.clipboard.writeText(dmCode); e.target.textContent='Copied!'; }catch(_){ shown=true; v.textContent=dmCode; } }})]),
       el('p',{class:'hint',text:'Keep this secret. Enter it on your other devices or browsers to be DM there too — and if you ever lose DM, it gets you back.'})]);
   }
   if(amDM()) return null;
   const inp=el('input',{class:'in',placeholder:'e.g. frost-raven-4821',autocapitalize:'off',autocorrect:'off'});
-  return el('div',{class:'sec'},[el('label',{text:'Are you the DM on another device?'}),
+  return el('details',{class:'sec fold'},[el('summary',{text:'🔑 Are you the DM on another device?'}),
     el('div',{class:'row'},[inp,el('button',{class:'big',style:'flex:none;padding:0 16px',text:'Unlock',onclick:()=>{ const c=inp.value.trim(); if(c) sendLive({t:'dmcode',code:c}); }})]),
     el('p',{class:'hint',text:'Enter the DM code shown in the DM’s Invite panel.'})]);
 }
@@ -873,23 +877,39 @@ function meTabs(active){ ls.set('meTab',active); if(!roomCode) return '';
 function showInvite(){
   select(null); openPanel('invite','Invite & table'); pbody.append(meTabs('invite'));
   const link=location.origin+'/#'+roomCode;
-  const inp=el('input',{class:'in',readonly:'readonly'}); inp.value=link;
-  const copy=el('button',{class:'big gold',style:'width:100%;margin-top:8px',text:'Copy invite link',onclick:async()=>{ try{ await navigator.clipboard.writeText(link); copy.textContent='Copied!'; }catch(e){ inp.select(); copy.textContent='Select the link above and copy it'; } setTimeout(()=>copy.textContent='Copy invite link',2000); }});
-  const share=navigator.share?el('button',{class:'big',style:'width:100%;margin-top:8px',text:'Share…',onclick:()=>navigator.share({title:'Join my table',url:link}).catch(()=>{})}):null;
-  const name=el('input',{class:'in',maxlength:'24'}); name.value=myName;
-  const saveMe=()=>{ const v=name.value.trim().slice(0,24); if(v){ myName=v; ls.set('name',v); } sendLive({t:'rename',name:myName,color:myColor}); };
+  const copyLink=async()=>{ try{ await navigator.clipboard.writeText(link); toast('📋 Invite link copied — send it to your friends'); }catch(e){ window.prompt('Copy this invite link:',link); } };
+  const code=el('button',{class:'codecopy',title:'Tap to copy the invite link',onclick:copyLink},[el('span',{class:'cc',text:roomCode}),
+    el('span',{class:'cpy',html:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>'})]);
+  const top=el('div',{class:'sec'},[el('label',{text:'Table code'}),el('div',{class:'row',style:'align-items:center'},[code,
+      navigator.share?el('button',{class:'chip',style:'flex:none',title:'Share',text:'Share',onclick:()=>navigator.share({title:'Join my table',url:link}).catch(()=>{})}):'']),
+    el('div',{class:'linkhint',text:'Tap to copy the invite link · '+link.replace(/^https?:\/\//,'')})]);
+  // the DM's tools at the bottom: hand the DM role to someone, leave
+  let handOpen=false; const handBox=el('div');
+  const fillHand=()=>{ handBox.textContent=''; if(!handOpen) return;
+    const others=Object.keys(meta.players||{}).filter(pid=>pid!==myPid&&!meta.dm.includes(pid)); const online=new Set(peers.map(p=>p.pid));
+    others.sort((a,b)=>(online.has(b)-online.has(a))||playerName(a).localeCompare(playerName(b)));
+    handBox.append(el('div',{class:'ownerbox',style:'margin-top:10px'},[el('div',{style:'font-weight:700',text:'Give the DM role to…'}),
+      el('p',{class:'hint',style:'margin:4px 0 8px',text:'For when someone else runs the next campaign. It’s permanent: they become DM and you become a player.'}),
+      ...(others.length?others.slice(0,30).map(pid=>{ let armed=false; const b=el('button',{class:'chip',style:'margin:0 6px 6px 0',text:(online.has(pid)?'● ':'')+playerName(pid),onclick:()=>{
+          if(!armed){ armed=true; b.textContent='Tap again — make '+playerName(pid)+' DM'; b.style.borderColor='#7a3030'; b.style.color='#ffb3ad'; setTimeout(()=>{ if(b.isConnected){ armed=false; b.textContent=(online.has(pid)?'● ':'')+playerName(pid); b.style.borderColor=''; b.style.color=''; } },3000); return; }
+          sendLive({t:'handdm',pid}); }}); return b; }):[el('p',{class:'hint',style:'margin:0',text:'Nobody else has joined this table yet.'})])])); };
+  const bottom=el('div',{class:'row',style:'margin-top:8px'},[
+    amDM()&&!meta.dmLocked?el('button',{class:'big',text:'👑 Hand off DM',onclick:()=>{ handOpen=!handOpen; fillHand(); }}):'',
+    el('button',{class:'big',text:'Leave this table',onclick:()=>{ location.hash=''; location.reload(); }})]);
+  pbody.append(top,
+    el('p',{class:'hint',style:'margin:0 0 14px',text:amDM()?'You’re the DM. Anyone with the link can join; players control their own tokens.':'You’re a player at this table.'}),
+    backupBox(), dmCodeBox(),
+    el('div',{class:'sec',style:'border-top:1px solid var(--line);padding-top:14px'},[bottom,handBox]),
+    el('p',{class:'hint',style:'text-align:center;margin-top:14px'},[el('a',{href:'/privacy.html',target:'_blank',rel:'noopener',style:'color:var(--gold2)',text:'Privacy Policy'}),document.createTextNode(' · '),el('a',{href:'/terms.html',target:'_blank',rel:'noopener',style:'color:var(--gold2)',text:'Terms'})]));
+}
+// Your name and color at the table — in the Account tab, signed in or not.
+function meAtTable(){
+  if(!roomCode) return '';
+  const name=el('input',{class:'in',maxlength:'24',placeholder:'Your name at the table'}); name.value=myName||'';
+  const saveMe=()=>{ const v=name.value.trim().slice(0,24); if(v){ myName=v; ls.set('name',v); } sendLive({t:'rename',name:myName,color:myColor}); renderPeople(); };
   name.addEventListener('change',saveMe);
-  pbody.append(
-    el('div',{class:'sec'},[el('label',{text:'Table code'}),el('div',{style:'font:700 22px Cinzel,serif;color:var(--gold2);letter-spacing:.03em',text:roomCode})]),
-    el('div',{class:'sec'},[el('label',{text:'Send this link to your friends'}),inp,copy,share,el('p',{class:'hint',text:'Anyone with the link can join. Players can only move their own tokens; you decide who’s DM below.'})]),
-    el('div',{class:'sec'},[el('label',{text:'Players & DM'}),playersList()]),
-    dmCodeBox(),
-    backupBox(),
-    el('div',{class:'sec'},[el('label',{text:'Your name'}),name]),
-    el('div',{class:'sec'},[el('label',{text:'Your color'}),swatchRow(saveMe)]),
-    el('p',{class:'hint',style:'text-align:center'},[el('a',{href:'/privacy.html',target:'_blank',rel:'noopener',style:'color:var(--gold2)',text:'Privacy Policy'}),document.createTextNode(' · '),el('a',{href:'/terms.html',target:'_blank',rel:'noopener',style:'color:var(--gold2)',text:'Terms of Service'})]),
-    el('button',{class:'big',style:'width:100%',text:'Leave this table',onclick:()=>{ location.hash=''; location.reload(); }})
-  );
+  return el('div',{class:'sec'},[el('label',{text:'Your name & color at the table'}),name,el('div',{style:'margin-top:8px'},[swatchRow(saveMe)]),
+    el('p',{class:'hint',style:'margin:6px 0 0',text:'What others see next to your rolls, spells and rulers.'})]);
 }
 
 /* ---------------- ready-made maps (drawn in code) ---------------- */
@@ -3163,7 +3183,7 @@ function recoveryCard(code,then){
 function showAccount(){ select(null); openPanel('account',account?'Your account':'Sign in'); fillAccount(); }
 let pendingRecovery=null;
 function fillAccount(){
-  if(mode!=='account') return; pbody.textContent=''; ptitle.textContent=account?'Your account':'Sign in'; pbody.append(meTabs('account'));
+  if(mode!=='account') return; pbody.textContent=''; ptitle.textContent=account?'Your account':'Sign in'; pbody.append(meTabs('account'),meAtTable());
   if(pendingRecovery){ pbody.append(recoveryCard(pendingRecovery,()=>{ pendingRecovery=null; fillAccount(); })); return; }
   if(!account){ pbody.append(authForms((j,switching)=>{ if(j.recoveryCode&&!switching){ pendingRecovery=j.recoveryCode; } else if(j.recoveryCode) ls.set('pendingRecovery',j.recoveryCode); fillAccount(); })); return; }
   const out=el('div');
@@ -3184,9 +3204,6 @@ function fillAccount(){
     el('div',{class:'ownerbox'},[el('div',{style:'font-weight:700;font-size:17px',text:'👤 '+account.username}),el('p',{class:'hint',style:'margin:4px 0 0',text:`${libLooks().length} saved characters & tokens · ${spells().length} spells`})]),
     el('button',{class:'big',style:'width:100%;margin-bottom:16px',text:'Open my library',onclick:showLibrary}),
     el('label',{class:'lab',text:'Your tables'}),tablesBox,
-    el('label',{class:'lab',text:'Name at the table'}),el('div',{class:'row',style:'margin-bottom:6px'},[tableName,el('button',{class:'big',style:'flex:none;padding:0 16px',text:'Save',onclick:()=>{
-      const v=tableName.value.trim().slice(0,24); if(!v) return; myName=v; ls.set('name',v); if(roomCode) sendLive({t:'rename',name:myName,color:myColor}); renderPeople(); msg.style.color='var(--green)'; msg.textContent='Your name at the table is now '+v+'.'; }})]),
-    el('p',{class:'hint',style:'margin:0 0 16px',text:'What others see next to your rolls, spells and in who’s here.'}),
     el('label',{class:'lab',text:'Change username'}),el('div',{class:'sec'},[newU]),el('div',{class:'sec'},[pwU]),
     el('button',{class:'big',style:'width:100%;margin-bottom:16px',text:'Change username',onclick:()=>run(async()=>{
       const j=await api('/api/auth/username',{body:{username:newU.value.trim(),password:pwU.value}}); account={...account,...j}; updateAccountBtn();
