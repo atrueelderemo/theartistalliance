@@ -1231,7 +1231,7 @@ function drawFog(){
   g.drawImage(fogOff,(x0*fs+ox)*dpr,(y0*fs+oy)*dpr,cols*fs*dpr,rows*fs*dpr);
   try{ g.filter='none'; }catch(e){}
   g.globalCompositeOperation='source-in';
-  const pat=fogPattern(g); try{ pat.setTransform(new DOMMatrix().translate(ox*dpr,oy*dpr).scale(Math.max(.5,view.s)*dpr)); }catch(e){}
+  const pat=fogPattern(g); try{ pat.setTransform(new DOMMatrix().translate(ox*dpr,oy*dpr).scale(view.s*dpr)); }catch(e){}
   g.fillStyle=pat; g.fillRect(0,0,W,H); g.globalCompositeOperation='source-over';
 }
 window.addEventListener('resize',()=>drawFog());
@@ -1367,7 +1367,7 @@ function drawEnvBase(v,dpr,W,H){
     tg.drawImage(envMask,(v.x0*v.fs+v.ox)*dpr,(v.y0*v.fs+v.oy)*dpr,v.cols*v.fs*dpr,v.rows*v.fs*dpr);
     try{ tg.filter='none'; }catch(e){}
     tg.globalCompositeOperation='source-in';
-    const pat=tg.createPattern(envTile(type),'repeat'); try{ pat.setTransform(new DOMMatrix().translate(v.ox*dpr,v.oy*dpr).scale(Math.max(.35,view.s)*dpr)); }catch(e){}
+    const pat=tg.createPattern(envTile(type),'repeat'); try{ pat.setTransform(new DOMMatrix().translate(v.ox*dpr,v.oy*dpr).scale(view.s*dpr)); }catch(e){} // exactly the map's scale, or it slides when zooming out
     tg.fillStyle=pat; tg.fillRect(0,0,W,H);
     bg.globalCompositeOperation=type==='fire'?'lighter':'source-over'; bg.drawImage(envTmp,0,0); bg.globalCompositeOperation='source-over';
   }
@@ -1893,13 +1893,15 @@ function paintDraw(g,d){
       if(o.length===4||n===0) stamp(g,o[0],o[1],r,rand); }
     return;
   }
-  if(d.tex==='ink'){ if(f){ g.fillStyle=hexA(d.c,.35); g.fill(path); g.strokeStyle=d.c; g.lineWidth=Math.max(.04,d.w*.6); g.stroke(path); } else { g.strokeStyle=d.c; g.lineWidth=d.w; g.stroke(path); } return; }
+  // a filled shape: draw its border, cut out the inside, then fill — so only the outside edge shows
+  const cutInside=()=>{ g.save(); g.globalCompositeOperation='destination-out'; g.fillStyle='#000'; g.fill(path); g.restore(); };
+  if(d.tex==='ink'){ if(f){ g.strokeStyle=d.c; g.lineWidth=Math.max(.08,d.w*1.2); g.stroke(path); cutInside(); g.fillStyle=hexA(d.c,.35); g.fill(path); } else { g.strokeStyle=d.c; g.lineWidth=d.w; g.stroke(path); } return; }
   const pat=texPattern(g,d.tex);
   if(f){
-    g.fillStyle=pat; g.fill(path);
-    if(d.tex==='water'){ g.strokeStyle='rgba(215,240,255,.75)'; g.lineWidth=.1; g.stroke(path); g.strokeStyle='#163d5a'; g.lineWidth=.04; g.stroke(path); }
-    else if(wall){ g.strokeStyle=d.tex==='stone'?'#1e1f23':'#2b1a0c'; g.lineWidth=.1; g.stroke(path); }
-    else { g.strokeStyle='rgba(0,0,0,.28)'; g.lineWidth=.05; g.stroke(path); }
+    if(d.tex==='water'){ g.strokeStyle='#163d5a'; g.lineWidth=.28; g.stroke(path); g.strokeStyle='rgba(215,240,255,.8)'; g.lineWidth=.2; g.stroke(path); }
+    else if(wall){ g.strokeStyle=d.tex==='stone'?'#1e1f23':'#2b1a0c'; g.lineWidth=.2; g.stroke(path); }
+    else { g.strokeStyle='rgba(0,0,0,.28)'; g.lineWidth=.1; g.stroke(path); }
+    cutInside(); g.fillStyle=pat; g.fill(path);
   } else {
     const edge={water:'#163d5a',stone:'#1e1f23',wood:'#2b1a0c'}[d.tex]||'rgba(0,0,0,.3)', ew={water:.16,stone:.1,wood:.08}[d.tex]||.06;
     g.strokeStyle=edge; g.lineWidth=d.w+ew; g.stroke(path);
@@ -1907,7 +1909,7 @@ function paintDraw(g,d){
     if(d.tex==='water'){ g.strokeStyle='rgba(215,240,255,.22)'; g.lineWidth=d.w*.18; g.stroke(path); }
   }
 }
-function drawBitmap(d){
+function drawBitmap(d){ if(drawAct&&drawAct.lasso&&drawAct.d===d) d={...d,tex:'ink',c:'#f5cf86',w:.08,fill:false};
   const [x0,y0,x1,y1]=drawBox(d), pad=drawPad(d), bx=x0-pad, by=y0-pad, bw=x1-x0+2*pad, bh=y1-y0+2*pad;
   const pps=Math.max(6,Math.min(96,Math.floor(4096/Math.max(bw,bh,.1)))), c=document.createElement('canvas');
   c.width=Math.max(1,Math.ceil(bw*pps)); c.height=Math.max(1,Math.ceil(bh*pps));
@@ -1953,8 +1955,8 @@ function drawDown(e,c){
     drawSel=null; fillEnv(); renderDraws(); return false; // empty: let the map move
   }
   if(drawTool==='erase'){ drawAct={pid:e.pointerId,erase:true}; eraseDrawAt(c); return true; }
-  const base={tex:drawTex,w:drawW,fill:drawTool==='line'?false:drawFill,c:drawColor,at:Date.now(),by:myPid};
-  if(drawTool==='pen') drawAct={pid:e.pointerId,k:1,d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base}};
+  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid};
+  if(drawTool==='pen'||drawTool==='lasso') drawAct={pid:e.pointerId,k:1,lasso:drawTool==='lasso',d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base,...(drawTool==='lasso'?{w:.08,tex:drawTex==='ink'?'ink':drawTex}:{})}};
   else { const a=snapPt(c); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
   queueDrawPreview(); return true;
 }
@@ -1973,7 +1975,8 @@ function drawUp(cancel){
   if(a.move){ if(!cancel&&(a.dx||a.dy)){ const d=draws.get(a.id); if(d) putDraw(a.id,{...d,pts:d.pts.map((v,i)=>Math.round((v+(i%2?a.dy:a.dx))*100)/100)}); } else renderDraws(); return; }
   if(a.erase||cancel){ renderDraws(); return; }
   const d=a.d, q=d.pts;
-  if(d.kind==='pen'){ if(q.length<4) q.push(q[0]+.01,q[1]); d.pts=simplify(q,.03).slice(0,4000); }
+  if(d.kind==='pen'){ if(q.length<4) q.push(q[0]+.01,q[1]); d.pts=simplify(q,.03).slice(0,4000);
+    if(a.lasso){ if(d.pts.length<6){ renderDraws(); return; } d.fill=true; d.w=drawW; } } // Fill area: only now does it fill
   else if(Math.abs(q[2]-q[0])<.05&&Math.abs(q[3]-q[1])<.05){ renderDraws(); return; } // just a tap
   putDraw('d'+rid(),d);
 }
@@ -1986,19 +1989,19 @@ function fillDraw(){
       if(sel){ putDraw(drawSel,{...sel,tex:k,fill:sel.kind==='line'?false:sel.fill}); fillEnv(); return; }
       drawTex=k; ls.set('drawTex',k); drawFill=TEX[k].fill; drawW=TEX[k].w; if(drawTool==='select'||drawTool==='erase'){ drawTool='pen'; ls.set('drawTool','pen'); } fillEnv(); }},[el('span',{class:'texsw',style:`background:${TEX[k].c}`}),document.createTextNode(TEX[k].label)]); texs.append(b); }
   const tools=el('div',{class:'chips'});
-  for(const [k,l] of [['select','👆 Select'],['pen','✏️ Pen'],['line','╱ Line'],['rect','▭ Box'],['ellipse','◯ Circle'],['erase','🧽 Erase'],['pan','✋ Move map']])
+  for(const [k,l] of [['select','👆 Select'],['pen','✏️ Pen'],['lasso','🪢 Fill area'],['line','╱ Line'],['rect','▭ Box'],['ellipse','◯ Circle'],['erase','🧽 Erase'],['pan','✋ Move map']])
     tools.append(el('button',{class:'chip'+(drawTool===k?' on':''),text:l,onclick:()=>{ drawTool=k; ls.set('drawTool',k); if(k!=='select') drawSel=null; renderDraws(); fillEnv(); }}));
-  const shapeTool=['pen','rect','ellipse'].includes(drawTool)||(sel&&sel.kind!=='line');
+  const shapeTool=sel?sel.kind!=='line':['rect','ellipse'].includes(drawTool);
   const fillNow=sel?sel.fill:drawFill;
   const fills=el('div',{class:'chips'},[['fill','◼ Filled'],['line','▢ Outline / line']].map(([k,l])=>el('button',{class:'chip'+((k==='fill')===!!fillNow?' on':''),text:l,onclick:()=>{ const v=k==='fill'; if(sel){ putDraw(drawSel,{...sel,fill:v}); } else drawFill=v; fillEnv(); }})));
   const wNow=sel?sel.w:drawW, wl=el('span',{class:'hint',style:'margin:4px 0 0',text:`${wNow} square${wNow===1?'':'s'} thick (${Math.round(wNow*5*10)/10} ft)`});
   const sl=el('input',{type:'range',min:'0.05',max:'4',step:'0.05'}); sl.value=wNow;
   sl.addEventListener('input',()=>{ const v=Math.round(num(sl.value,.3)*100)/100; wl.textContent=`${v} square${v===1?'':'s'} thick (${Math.round(v*5*10)/10} ft)`; if(!sel) drawW=v; });
   sl.addEventListener('change',()=>{ if(sel){ putDraw(drawSel,{...sel,w:Math.round(num(sl.value,.3)*100)/100}); fillEnv(); } });
-  const showW=sel?!(sel.fill&&sel.kind!=='line'):(drawTool==='line'||!drawFill)&&!['select','erase','pan'].includes(drawTool);
+  const showW=sel?!(sel.fill&&sel.kind!=='line'):(drawTool==='line'||drawTool==='pen'||(['rect','ellipse'].includes(drawTool)&&!drawFill));
   const inkNow=sel?sel.tex==='ink':drawTex==='ink', cols=el('div',{class:'swatches',style:'margin-top:6px'});
   for(const col of ['#3b2a1a','#111111','#ffffff',...COLORS]) cols.append(el('button',{class:'sw'+(((sel?sel.c:drawColor)===col)?' on':''),style:`background:${col}`,title:col,onclick:()=>{ if(sel){ putDraw(drawSel,{...sel,c:col}); } else { drawColor=col; ls.set('drawColor',col); } fillEnv(); }}));
-  const hint={select:sel?'Drag it to move it (snaps to whole squares with snapping on). Change it below.':'Tap a drawing to select it.',pen:'Draw freehand. Filled closes the shape — a pond, a patch of forest. Outline draws a line — a river, a hedge, a wall.',line:'Drag a straight line — great for walls. With snapping on it snaps to grid corners.',rect:'Drag a box. Filled for floors, ponds, fields; Outline for a room’s walls or a fence.',ellipse:'Drag a circle or oval — a pond, a grove, a round tower.',erase:'Tap or drag over drawings to delete them.',pan:'Drag to move around the map.'}[drawTool];
+  const hint={select:sel?'Drag it to move it (snaps to whole squares with snapping on). Change it below.':'Tap a drawing to select it.',pen:'Draw a line freehand, like a marker — a river, a hedge, a winding wall. Set how thick below.',lasso:'Draw around an area; when you let go it fills with the texture — a pond, a forest, a field.',line:'Drag a straight line — great for walls. With snapping on it snaps to grid corners.',rect:'Drag a box. Filled for floors, ponds, fields; Outline for a room’s walls or a fence.',ellipse:'Drag a circle or oval — a pond, a grove, a round tower.',erase:'Tap or drag over drawings to delete them.',pan:'Drag to move around the map.'}[drawTool];
   let armed=false;
   const clearAll=el('button',{class:'big',text:'Clear all drawings',onclick:()=>{ if(!armed){ armed=true; clearAll.textContent='Tap again to clear'; setTimeout(()=>{ if(clearAll.isConnected){ armed=false; clearAll.textContent='Clear all drawings'; } },2500); return; }
     grouped(()=>{ for(const id of [...draws.keys()]) record({k:'draw',id,before:{...draws.get(id)}}); }); draws.clear(); drawSel=null; send({t:'drawclear'}); renderDraws(); fillEnv(); }});
