@@ -20,6 +20,18 @@ const ENV_TYPES = new Set(["fire", "ice", "snow", "smoke", "poison", "lightning"
 const CAST_SHAPES = new Set(["ray", "line", "cone", "burst", "self"]);
 const CAST_DMG = new Set(["fire", "cold", "lightning", "thunder", "poison", "acid", "radiant", "necrotic", "force", "psychic"]);
 const MAX_ENV_CHUNKS = 4000;
+// Drawings (pen, line, box, circle with a texture): stored as shapes so they can be moved, changed and deleted.
+const DRAW_TEX = new Set(["ink", "bushes", "trees", "water", "grass", "dirt", "sand", "stone", "wood"]);
+const DRAW_KINDS = new Set(["pen", "line", "rect", "ellipse"]);
+const MAX_DRAWS = 3000;
+function cleanDraw(d, by) {
+  if (!isObj(d) || !DRAW_KINDS.has(d.kind) || !DRAW_TEX.has(d.tex) || !Array.isArray(d.pts)) return null;
+  const pts = d.pts.slice(0, d.kind === "pen" ? 4000 : 4).map(Number);
+  if (pts.length < 4 || pts.length % 2 || !pts.every((v) => Number.isFinite(v) && Math.abs(v) < 1e5)) return null;
+  const w = Number(d.w);
+  return { kind: d.kind, tex: d.tex, pts: pts.map((v) => Math.round(v * 100) / 100), w: Number.isFinite(w) ? Math.max(0.05, Math.min(6, w)) : 0.3,
+    fill: d.fill === true, c: typeof d.c === "string" && /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : "#222222", at: Number.isFinite(Number(d.at)) ? Number(d.at) : Date.now(), by };
+}
 const MAX_ROLLS = 40;
 const MAX_MSG = 32 * 1024;
 
@@ -90,12 +102,15 @@ async function snapshot(store) {
   for (const [k, v] of await store.list("fog:")) fog[k.slice(4)] = v;
   const env = {}; // { fire: { "cx,cy": hex }, ... }
   for (const [k, v] of await store.list("env:")) { const [, type, ck] = k.split(":"); (env[type] = env[type] || {})[ck] = v; }
+  const draws = {};
+  for (const [k, v] of await store.list("draw:")) draws[k.slice(5)] = v;
   return {
     game: (await store.get("game")) || {},
     tokens,
     maps,
     fog,
     env,
+    draws,
     rolls: (await store.get("rolls")) || [],
     meta: await getMeta(store),
   };
@@ -349,6 +364,29 @@ export async function handleMessage(store, sockets, ws, raw) {
       broadcast(sockets, { t: "env", type: m.type, chunks: out }, ws);
       return;
     }
+    case "draw": { // add or change a drawing; players may only change their own
+      if (!okId(m.id)) return;
+      const key = "draw:" + m.id, cur = await store.get(key), dm = isDM(await getMeta(store), me);
+      if (cur && cur.by !== me.pid && !dm) { send(ws, { t: "draw", id: m.id, d: cur }); return deny(ws, "That drawing is someone else's."); }
+      if (!cur && (await store.list("draw:")).size >= MAX_DRAWS) return deny(ws, "This table has as many drawings as it can hold.");
+      const d = cleanDraw(m.d, cur ? cur.by : me.pid); if (!d) return;
+      if (JSON.stringify(d).length > 90000) return deny(ws, "That drawing is too big.");
+      await store.put(key, d); broadcast(sockets, { t: "draw", id: m.id, d }, ws);
+      return;
+    }
+    case "drawdel": {
+      if (!okId(m.id)) return;
+      const key = "draw:" + m.id, cur = await store.get(key); if (!cur) return;
+      if (cur.by !== me.pid && !isDM(await getMeta(store), me)) { send(ws, { t: "draw", id: m.id, d: cur }); return deny(ws, "That drawing is someone else's."); }
+      await store.delete(key); broadcast(sockets, { t: "drawdel", id: m.id }, ws);
+      return;
+    }
+    case "drawclear": {
+      if (!isDM(await getMeta(store), me)) return deny(ws, "Only the DM can clear all the drawings.");
+      for (const k of (await store.list("draw:")).keys()) await store.delete(k);
+      broadcast(sockets, { t: "drawclear" }, ws);
+      return;
+    }
     case "envclear": {
       if (!isDM(await getMeta(store), me)) return deny(ws, "Only the DM can clear all the elements at once.");
       const only = ENV_TYPES.has(m.type) ? m.type : null;
@@ -460,7 +498,7 @@ export async function exportTable(store, imgs, key) {
   for (const m of Object.values(snap.maps)) if (okId(m.img)) used.add(m.img);
   const images = {};
   for (const id of used) { const im = await imgs.get(id); if (im) images[id] = { type: im.type, data: b64(im.bytes) }; }
-  return { status: 200, body: { app: "battle-map", version: 1, exportedAt: new Date().toISOString(), game: snap.game, tokens: snap.tokens, maps: snap.maps, fog: snap.fog, env: snap.env, rolls: snap.rolls, images } };
+  return { status: 200, body: { app: "battle-map", version: 1, exportedAt: new Date().toISOString(), game: snap.game, tokens: snap.tokens, maps: snap.maps, fog: snap.fog, env: snap.env, draws: snap.draws, rolls: snap.rolls, images } };
 }
 
 export async function restoreTable(store, imgs, key, data, sockets) {
@@ -471,7 +509,8 @@ export async function restoreTable(store, imgs, key, data, sockets) {
     if (!okId(id) || !isObj(im) || !/^image\/(png|jpeg|webp|gif)$/.test(im.type) || typeof im.data !== "string") continue;
     if (!(await imgs.get(id))) await imgs.put(id, im.type, unb64(im.data));
   }
-  for (const prefix of ["tok:", "map:", "fog:", "env:"]) for (const k of (await store.list(prefix)).keys()) await store.delete(k);
+  for (const prefix of ["tok:", "map:", "fog:", "env:", "draw:"]) for (const k of (await store.list(prefix)).keys()) await store.delete(k);
+  { let k = 0; for (const [id, d] of Object.entries(isObj(data.draws) ? data.draws : {})) { const c = okId(id) && cleanDraw(d, isObj(d) && typeof d.by === "string" ? d.by : null); if (c && k++ < MAX_DRAWS) await store.put("draw:" + id, c); } }
   let n = 0;
   for (const [id, t] of Object.entries(data.tokens)) if (okId(id) && isObj(t) && n++ < MAX_TOKENS) await store.put("tok:" + id, t);
   n = 0;

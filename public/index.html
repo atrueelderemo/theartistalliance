@@ -37,7 +37,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 #vp{position:fixed;inset:0;touch-action:none;overflow:hidden;
   background:radial-gradient(1200px 800px at 50% 40%,#1d1920 0%,#0c0a0d 70%)}
-#board,#maps{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+#board,#maps,#draws{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+#draws{pointer-events:none} #draws .drawing{position:absolute;pointer-events:none}
+#draws .drawing.sel{outline:2px dashed var(--gold2);outline-offset:2px}
+.texsw{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;border:1px solid rgba(255,255,255,.35)}
+.paintseg{display:flex;gap:6px;margin-bottom:14px} .paintseg .chip{flex:1;justify-content:center;height:40px;font-size:15px}
 #vp{background:#16131a}
 #grid{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .mapitem{position:absolute;box-shadow:0 14px 50px rgba(0,0,0,.6);touch-action:none}
@@ -420,6 +424,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <body>
 <div id="vp">
   <div id="maps"></div>
+  <div id="draws"></div>
   <canvas id="env"></canvas>
   <canvas id="grid"></canvas>
   <canvas id="fog"></canvas>
@@ -444,7 +449,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   <button class="btn primary" id="bAdd" title="Add a token" aria-label="Add a token"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class="btn" id="bMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span class="t">Map</span></button>
   <button class="btn" id="bFog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h11a4 4 0 0 0 .5-7.97A6 6 0 0 0 7.1 8.6 3.5 3.5 0 0 0 7 15z"/><path d="M4 19h10M17 19h3"/></svg><span class="t">Fog</span></button>
-  <button class="btn" id="bEnv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.6.7-2.8 1.6-3.7.2 1.4 1 2.2 1.9 2.4C11 8 11 5.5 12 3z"/><path d="M5 20h14"/></svg><span class="t">Elements</span></button>
+  <button class="btn" id="bEnv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.6.7-2.8 1.6-3.7.2 1.4 1 2.2 1.9 2.4C11 8 11 5.5 12 3z"/><path d="M5 20h14"/></svg><span class="t">Paint</span></button>
   <button class="btn" id="bCast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 14 10"/><path d="M15 3v3M15 12v3M10.5 7.5h-3M22.5 7.5h-3M18.2 4.3l-1.6 1.6M11.8 10.7l1.6-1.6"/></svg><span class="t">Cast</span></button>
   <button class="btn" id="bBank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="t">Library</span></button>
   <button class="btn" id="bMeasure" title="Measure (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg><span class="t">Measure</span></button>
@@ -580,6 +585,7 @@ function onMsg(m){
       maps.clear(); for(const id in (m.maps||{})) maps.set(id,{...m.maps[id]});
       for(const mm of env.values()) mm.clear();
       for(const type in (m.env||{})) if(env.has(type)) for(const k in m.env[type]) if(/^[0-9a-f]{64}$/.test(m.env[type][k])) env.get(type).set(k,fromHex(m.env[type][k]));
+      draws.clear(); for(const id in (m.draws||{})){ const d=m.draws[id]; if(d&&TEX[d.tex]&&Array.isArray(d.pts)){ draws.set(id,d); bumpDraw(id); } }
       envVer++; envChanged();
       fog.clear(); for(const k in (m.fog||{})) if(/^[0-9a-f]{64}$/.test(m.fog[k])) fog.set(k,fromHex(m.fog[k]));
       rolls=Array.isArray(m.rolls)?m.rolls:[];
@@ -604,6 +610,9 @@ function onMsg(m){
     case 'env': if(env.has(m.type)&&m.chunks&&typeof m.chunks==='object'){ const mm=env.get(m.type), d=envDirty.get(m.type);
       for(const k in m.chunks){ const b=m.chunks[k]; if(d.has(k)) continue; if(b==null) mm.delete(k); else if(/^[0-9a-f]{64}$/.test(b)) mm.set(k,fromHex(b)); }
       envVer++; envChanged(); } break;
+    case 'draw': if(m.d&&TEX[m.d.tex]&&Array.isArray(m.d.pts)){ draws.set(m.id,m.d); bumpDraw(m.id); renderDraws(); if(mode==='env'&&drawSel===m.id) fillEnv(); } break;
+    case 'drawdel': draws.delete(m.id); if(drawSel===m.id){ drawSel=null; if(mode==='env') fillEnv(); } renderDraws(); break;
+    case 'drawclear': draws.clear(); drawSel=null; renderDraws(); if(mode==='env') fillEnv(); break;
     case 'envclear': for(const [type,mm] of env) if(!m.type||m.type===type){ mm.clear(); envDirty.get(type).clear(); } envVer++; envChanged(); break;
     case 'fogclear': fog.clear(); fogDirty.clear(); render(); break;
     case 'mapdel': maps.delete(m.id); if(selMap===m.id) selMap=null; render(); if(mode==='map') fillMap(); break;
@@ -676,6 +685,7 @@ function undo(){
       else if(op.k==='mapdel'){ maps.set(op.id,{...op.data}); send({t:'map',id:op.id,patch:op.data}); }
       else if(op.k==='game'){ saveGame(op.before); }
       else if(op.k==='env'){ const mm=env.get(op.type); for(const [k,a] of op.chunks){ mm.set(k,a?a.slice():new Uint8Array(32)); envDirty.get(op.type).add(k); } envVer++; envChanged(); queueEnvSend(); }
+      else if(op.k==='draw'){ if(op.before){ draws.set(op.id,op.before); bumpDraw(op.id); send({t:'draw',id:op.id,d:op.before}); } else if(draws.has(op.id)){ draws.delete(op.id); send({t:'drawdel',id:op.id}); } if(drawSel===op.id&&!draws.has(op.id)) drawSel=null; renderDraws(); }
       else if(op.k==='fog'){ for(const [k,a] of op.chunks){ fog.set(k,a?a.slice():new Uint8Array(32)); fogDirty.add(k); } queueFogSend(); }
     }
   } finally { undoOff--; }
@@ -1767,6 +1777,241 @@ async function placeCharacter(look){
   const id=createToken(t); hideGate(); select(id); toast(`${String(d.name||'Your character').slice(0,30)} joined the table.`);
 }
 
+/* ---------------- drawing on the map: pen, line, box, circle — with textures ----------------
+   Drawings are shapes in square units ({kind, tex, pts, w, fill, c, at, by}), each rendered once into its own
+   bitmap and placed on #draws (which moves with the map), so panning stays smooth with lots of them. */
+const TEX={
+  ink:{label:'Ink',icon:'🖊️',fill:false,w:.12,c:'#3b2a1a'},
+  bushes:{label:'Bushes',icon:'🌿',fill:true,w:1,c:'#3e7a2b'},
+  trees:{label:'Trees',icon:'🌳',fill:true,w:2,c:'#2f5d22'},
+  water:{label:'Water / river',icon:'🌊',fill:true,w:1.5,c:'#2b6a96'},
+  grass:{label:'Grass',icon:'🌱',fill:true,w:1,c:'#4a7a32'},
+  dirt:{label:'Dirt path',icon:'🟫',fill:true,w:1,c:'#7b5b3b'},
+  sand:{label:'Sand',icon:'🏖️',fill:true,w:1,c:'#d9c28e'},
+  stone:{label:'Stone wall',icon:'🧱',fill:false,w:.4,c:'#80848b'},
+  wood:{label:'Wooden wall',icon:'🪵',fill:false,w:.3,c:'#8b5a2b'},
+};
+const STAMP_TEX={bushes:1,trees:1};
+const draws=new Map(), drawSeq=new Map(); let drawSeqN=0;
+const drawsLayer=$('#draws'), drawEls=new Map();
+let paintMode=ls.get('paintMode','elements'), drawTool=ls.get('drawTool','pen'), drawTex=TEX[ls.get('drawTex','stone')]?ls.get('drawTex','stone'):'stone';
+let drawFill=TEX[drawTex].fill, drawW=TEX[drawTex].w, drawColor=ls.get('drawColor','#3b2a1a');
+let drawAct=null, drawSel=null;
+function bumpDraw(id){ drawSeq.set(id,++drawSeqN); }
+function canEditDraw(d){ return !!d&&(amDM()||!d.by||d.by===myPid); }
+function rng32(seed){ let a=seed>>>0; return ()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+// ---- texture tiles (128px, seamless) ----
+const texTiles={}, TILE_SQ={water:2,grass:1,dirt:1,sand:1,stone:1,wood:1};
+function texTile(k){
+  if(texTiles[k]) return texTiles[k];
+  const S=128, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), r=rng32(hashStr('tile'+k));
+  const wrap=fn=>{ for(const dx of [-S,0,S]) for(const dy of [-S,0,S]){ g.save(); g.translate(dx,dy); fn(); g.restore(); } };
+  const speck=(n,cols,sz)=>{ for(let i=0;i<n;i++){ g.fillStyle=cols[i%cols.length]; const s=sz*(0.5+r()); g.fillRect(r()*S,r()*S,s,s); } };
+  if(k==='water'){
+    const gr=g.createLinearGradient(0,0,S,S); gr.addColorStop(0,'#2d6e9b'); gr.addColorStop(.5,'#275f8a'); gr.addColorStop(1,'#2d6e9b'); g.fillStyle=gr; g.fillRect(0,0,S,S);
+    const waves=[...Array(14)].map(()=>[r()*S,r()*S,10+r()*22,r()<.5]);
+    wrap(()=>{ for(const [x,y,w,lite] of waves){ g.strokeStyle=lite?'rgba(200,235,255,.42)':'rgba(15,50,80,.35)'; g.lineWidth=lite?2:1.5; g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+w/2,y-5,x+w,y); g.stroke(); } });
+  } else if(k==='grass'){
+    g.fillStyle='#4a7a32'; g.fillRect(0,0,S,S); speck(260,['#43702d','#527f37','#3e6929'],5);
+    const blades=[...Array(340)].map(()=>[r()*S,r()*S,(r()-.5)*4,3+r()*5,['#3a6526','#5f9440','#6fa64c','#33591f'][r()*4|0]]);
+    wrap(()=>{ g.lineWidth=1.3; for(const [x,y,dx,h,col] of blades){ g.strokeStyle=col; g.beginPath(); g.moveTo(x,y); g.lineTo(x+dx,y-h); g.stroke(); } });
+  } else if(k==='dirt'){
+    g.fillStyle='#7b5b3b'; g.fillRect(0,0,S,S); speck(700,['#6a4d31','#8d6c49','#5c4129','#987654'],2.4);
+    const peb=[...Array(16)].map(()=>[r()*S,r()*S,1.5+r()*3]);
+    wrap(()=>{ for(const [x,y,s] of peb){ g.fillStyle='#a08d76'; g.strokeStyle='rgba(50,35,20,.6)'; g.lineWidth=.8; g.beginPath(); g.ellipse(x,y,s*1.3,s,0,0,7); g.fill(); g.stroke(); } });
+  } else if(k==='sand'){
+    g.fillStyle='#d9c28e'; g.fillRect(0,0,S,S); speck(900,['#cdb27b','#e6d3a5','#bfa46e'],1.6);
+    const rip=[...Array(7)].map(()=>[r()*S,r()*S,20+r()*30]);
+    wrap(()=>{ g.strokeStyle='rgba(150,120,70,.28)'; g.lineWidth=1.2; for(const [x,y,w] of rip){ g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+w/2,y+4,x+w,y); g.stroke(); } });
+  } else if(k==='stone'){
+    g.fillStyle='#34363b'; g.fillRect(0,0,S,S); const rows=4, rh=S/rows;
+    for(let row=0;row<rows;row++){ let x=-(row%2)*22; while(x<S){ const w=30+r()*26, ww=Math.min(w,S-x); const shade=['#80848b','#8c9097','#73777e','#888b90'][r()*4|0];
+        const draw=(ox)=>{ g.fillStyle=shade; g.fillRect(x+ox+2,row*rh+2,ww-4,rh-4); g.fillStyle='rgba(255,255,255,.14)'; g.fillRect(x+ox+2,row*rh+2,ww-4,2.5); g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(x+ox+2,row*rh+rh-5,ww-4,3); };
+        draw(0); if(x<0) draw(S); x+=w; } }
+    speck(300,['rgba(0,0,0,.12)','rgba(255,255,255,.08)'],2);
+  } else if(k==='wood'){
+    g.fillStyle='#4a2f17'; g.fillRect(0,0,S,S); const pw=S/4;
+    for(let i=0;i<4;i++){ const shade=['#8b5a2b','#946231','#7f5126','#8f5d2e'][i]; g.fillStyle=shade; g.fillRect(i*pw+1.5,0,pw-3,S);
+      g.strokeStyle='rgba(60,35,15,.45)'; g.lineWidth=1; for(let j=0;j<4;j++){ const x=i*pw+5+r()*(pw-10); g.beginPath(); g.moveTo(x,0); g.bezierCurveTo(x+3,S*.3,x-3,S*.6,x,S); g.stroke(); }
+      if(r()<.8){ const ky=r()*S; g.fillStyle='rgba(55,30,12,.7)'; g.beginPath(); g.ellipse(i*pw+pw/2,ky,3,5,0,0,7); g.fill(); }
+      g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(i*pw+1.5,(i*37)%S,pw-3,1.5); }
+  }
+  return texTiles[k]=c;
+}
+function texPattern(g,k){ const p=g.createPattern(texTile(k),'repeat'); const s=TILE_SQ[k]/128; try{ p.setTransform(new DOMMatrix([s,0,0,s,0,0])); }catch(_){} return p; }
+// ---- stamps (squares units) ----
+function bushStamp(g,x,y,r,rand){
+  g.fillStyle='rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x+r*.15,y+r*.22,r*1.02,r*.92,0,0,7); g.fill();
+  const n=5+(rand()*3|0), ph=rand()*6.28;
+  for(const [col,dist,rr,off] of [['#2a501e',.42,.56,0],['#3c782a',.34,.46,0],['#5e9e3e',.22,.2,-.14]]){ g.fillStyle=col;
+    for(let i=0;i<n;i++){ const a=ph+i/n*6.283; g.beginPath(); g.arc(x+Math.cos(a)*r*dist+off*r,y+Math.sin(a)*r*dist+off*r,r*rr*(0.85+rand()*.3),0,7); g.fill(); } }
+}
+function treeStamp(g,x,y,r,rand){
+  g.fillStyle='rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x+r*.18,y+r*.24,r*1.02,r*.96,0,0,7); g.fill();
+  g.fillStyle='#1f4117'; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  const n=7+(rand()*3|0), ph=rand()*6.28;
+  g.fillStyle='#2c5a20'; for(let i=0;i<n;i++){ const a=ph+i/n*6.283; g.beginPath(); g.arc(x+Math.cos(a)*r*.62,y+Math.sin(a)*r*.62,r*.4,0,7); g.fill(); }
+  g.fillStyle='#3a7a2b'; for(let i=0;i<5;i++){ const a=ph+i*1.26; g.beginPath(); g.arc(x+Math.cos(a)*r*.32-r*.08,y+Math.sin(a)*r*.32-r*.08,r*.34,0,7); g.fill(); }
+  g.fillStyle='#57963c'; g.beginPath(); g.arc(x-r*.28,y-r*.3,r*.24,0,7); g.fill();
+  g.fillStyle='rgba(10,30,8,.35)'; for(let i=0;i<4;i++){ g.beginPath(); g.arc(x+(rand()-.5)*r,y+(rand()-.5)*r,r*.08,0,7); g.fill(); }
+}
+// ---- geometry ----
+const drawIsFill=d=>!!d.fill&&d.kind!=='line';
+function drawBox(d){ const q=d.pts; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let i=0;i<q.length;i+=2){ x0=Math.min(x0,q[i]); y0=Math.min(y0,q[i+1]); x1=Math.max(x1,q[i]); y1=Math.max(y1,q[i+1]); } return [x0,y0,x1,y1]; }
+function drawPath(d){
+  const p=new Path2D(), q=d.pts;
+  if(d.kind==='pen'){ p.moveTo(q[0],q[1]); if(q.length<=4){ p.lineTo(q[q.length-2]+.001,q[q.length-1]); }
+    else { for(let i=2;i<q.length-2;i+=2){ const mx=(q[i]+q[i+2])/2, my=(q[i+1]+q[i+3])/2; p.quadraticCurveTo(q[i],q[i+1],mx,my); } p.lineTo(q[q.length-2],q[q.length-1]); }
+    if(drawIsFill(d)) p.closePath(); }
+  else if(d.kind==='line'){ p.moveTo(q[0],q[1]); p.lineTo(q[2],q[3]); }
+  else { const [x0,y0,x1,y1]=drawBox(d), w=x1-x0, h=y1-y0; if(d.kind==='rect') p.rect(x0,y0,w,h); else p.ellipse(x0+w/2,y0+h/2,Math.max(w/2,.01),Math.max(h/2,.01),0,0,Math.PI*2); }
+  return p;
+}
+function outlinePts(d){ // points along the drawn line, for stamping bushes/trees
+  const q=d.pts; if(d.kind==='pen'){ const o=q.slice(); if(drawIsFill(d)) o.push(q[0],q[1]); return o; }
+  if(d.kind==='line') return q.slice(0,4);
+  const [x0,y0,x1,y1]=drawBox(d);
+  if(d.kind==='rect') return [x0,y0,x1,y0,x1,y1,x0,y1,x0,y0];
+  const o=[], cx=(x0+x1)/2, cy=(y0+y1)/2, rx=(x1-x0)/2, ry=(y1-y0)/2; for(let i=0;i<=48;i++){ const a=i/48*6.2832; o.push(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry); } return o;
+}
+function drawPad(d){ const f=drawIsFill(d); let p=f?.12:d.w/2+.12; if(STAMP_TEX[d.tex]) p+=f?(d.tex==='trees'?1.3:.7):d.w*.35; return p; }
+let hitCtx=null; function hctx(){ return hitCtx||(hitCtx=document.createElement('canvas').getContext('2d')); }
+// ---- render one drawing into a bitmap ----
+function paintDraw(g,d){
+  const path=drawPath(d), rand=rng32(hashStr(String(d.at)+d.tex+d.kind)), f=drawIsFill(d), wall=d.tex==='stone'||d.tex==='wood';
+  g.lineJoin='round'; g.lineCap=wall?'square':'round';
+  if(STAMP_TEX[d.tex]){
+    const stamp=d.tex==='trees'?treeStamp:bushStamp;
+    if(f){ const [x0,y0,x1,y1]=drawBox(d), sp=d.tex==='trees'?1.25:.6, h=hctx(); h.setTransform(1,0,0,1,0,0); let n=0; const pts=[];
+      for(let y=y0+sp/2;y<=y1;y+=sp) for(let x=x0+sp/2;x<=x1;x+=sp){ const jx=x+(rand()-.5)*sp*.7, jy=y+(rand()-.5)*sp*.7; if(h.isPointInPath(path,jx,jy)&&n++<1500) pts.push([jx,jy]); }
+      if(!pts.length){ const cx=(x0+x1)/2, cy=(y0+y1)/2; pts.push([cx,cy]); }
+      pts.sort((a,b)=>a[1]-b[1]); for(const [x,y] of pts) stamp(g,x,y,(d.tex==='trees'?.8:.42)*(0.85+rand()*.35),rand);
+    } else { const o=outlinePts(d), r=Math.max(.15,d.w/2), sp=r*1.1; let carry=0, n=0;
+      for(let i=0;i<o.length-2;i+=2){ const ax=o[i],ay=o[i+1],bx=o[i+2],by=o[i+3], L=Math.hypot(bx-ax,by-ay); let t=carry;
+        while(t<=L&&n++<2000){ const k=L?t/L:0; stamp(g,ax+(bx-ax)*k+(rand()-.5)*r*.3,ay+(by-ay)*k+(rand()-.5)*r*.3,r*(0.85+rand()*.3),rand); t+=sp; } carry=t-L; }
+      if(o.length===4||n===0) stamp(g,o[0],o[1],r,rand); }
+    return;
+  }
+  if(d.tex==='ink'){ if(f){ g.fillStyle=hexA(d.c,.35); g.fill(path); g.strokeStyle=d.c; g.lineWidth=Math.max(.04,d.w*.6); g.stroke(path); } else { g.strokeStyle=d.c; g.lineWidth=d.w; g.stroke(path); } return; }
+  const pat=texPattern(g,d.tex);
+  if(f){
+    g.fillStyle=pat; g.fill(path);
+    if(d.tex==='water'){ g.strokeStyle='rgba(215,240,255,.75)'; g.lineWidth=.1; g.stroke(path); g.strokeStyle='#163d5a'; g.lineWidth=.04; g.stroke(path); }
+    else if(wall){ g.strokeStyle=d.tex==='stone'?'#1e1f23':'#2b1a0c'; g.lineWidth=.1; g.stroke(path); }
+    else { g.strokeStyle='rgba(0,0,0,.28)'; g.lineWidth=.05; g.stroke(path); }
+  } else {
+    const edge={water:'#163d5a',stone:'#1e1f23',wood:'#2b1a0c'}[d.tex]||'rgba(0,0,0,.3)', ew={water:.16,stone:.1,wood:.08}[d.tex]||.06;
+    g.strokeStyle=edge; g.lineWidth=d.w+ew; g.stroke(path);
+    g.strokeStyle=pat; g.lineWidth=d.w; g.stroke(path);
+    if(d.tex==='water'){ g.strokeStyle='rgba(215,240,255,.22)'; g.lineWidth=d.w*.18; g.stroke(path); }
+  }
+}
+function drawBitmap(d){
+  const [x0,y0,x1,y1]=drawBox(d), pad=drawPad(d), bx=x0-pad, by=y0-pad, bw=x1-x0+2*pad, bh=y1-y0+2*pad;
+  const pps=Math.max(6,Math.min(96,Math.floor(4096/Math.max(bw,bh,.1)))), c=document.createElement('canvas');
+  c.width=Math.max(1,Math.ceil(bw*pps)); c.height=Math.max(1,Math.ceil(bh*pps));
+  const g=c.getContext('2d'); g.setTransform(pps,0,0,pps,-bx*pps,-by*pps); try{ paintDraw(g,d); }catch(err){ console.warn(err); }
+  return {c,bx,by,bw,bh};
+}
+function placeDrawEl(rec){ const cl=game.cell; Object.assign(rec.el.style,{left:(game.offX+rec.bx*cl)+'px',top:(game.offY+rec.by*cl)+'px',width:(rec.bw*cl)+'px',height:(rec.bh*cl)+'px'}); }
+function renderDraws(){
+  const list=[...draws.entries()].sort((a,b)=>num(a[1].at)-num(b[1].at));
+  if(drawAct&&drawAct.d) list.push(['__pv',drawAct.d]);
+  const seen=new Set();
+  list.forEach(([id,d],i)=>{
+    seen.add(id); let rec=drawEls.get(id); const key=id==='__pv'?drawAct.k:drawSeq.get(id)||0;
+    if(!rec||rec.key!==key){ const b=drawBitmap(d); if(rec) rec.el.remove(); b.c.className='drawing'; rec={...b,el:b.c,key}; drawEls.set(id,rec); }
+    placeDrawEl(rec); rec.el.classList.toggle('sel',drawSel===id);
+    rec.el.style.transform=drawAct&&drawAct.move&&drawAct.id===id?`translate(${drawAct.dx*game.cell}px,${drawAct.dy*game.cell}px)`:'';
+    if(drawsLayer.children[i]!==rec.el) drawsLayer.insertBefore(rec.el,drawsLayer.children[i]||null);
+  });
+  for(const [id,rec] of drawEls) if(!seen.has(id)){ rec.el.remove(); drawEls.delete(id); }
+}
+// ---- saving ----
+function putDraw(id,d){ record({k:'draw',id,before:draws.has(id)?{...draws.get(id)}:null}); draws.set(id,d); bumpDraw(id); send({t:'draw',id,d}); renderDraws(); }
+function delDraw(id){ if(!draws.has(id)) return; record({k:'draw',id,before:{...draws.get(id)}}); draws.delete(id); if(drawSel===id) drawSel=null; send({t:'drawdel',id}); renderDraws(); }
+function hitDraw(c){
+  const h=hctx(); h.setTransform(1,0,0,1,0,0);
+  const list=[...draws.entries()].sort((a,b)=>num(b[1].at)-num(a[1].at));
+  for(const [id,d] of list){ const [x0,y0,x1,y1]=drawBox(d), pad=drawPad(d)+.25; if(c.x<x0-pad||c.x>x1+pad||c.y<y0-pad||c.y>y1+pad) continue;
+    const p=drawPath(d); if(drawIsFill(d)&&h.isPointInPath(p,c.x,c.y)) return id; h.lineWidth=Math.max(d.w,.3)+.25; if(h.isPointInStroke(p,c.x,c.y)) return id; }
+  return null;
+}
+function simplify(q,tol){ if(q.length<=6) return q; const keep=new Uint8Array(q.length/2); keep[0]=keep[keep.length-1]=1;
+  const st=[[0,keep.length-1]]; while(st.length){ const [a,b]=st.pop(); let best=-1,bi=-1; const ax=q[a*2],ay=q[a*2+1],bx=q[b*2],by=q[b*2+1], L=Math.hypot(bx-ax,by-ay)||1e-9;
+    for(let i=a+1;i<b;i++){ const dd=Math.abs((bx-ax)*(ay-q[i*2+1])-(ax-q[i*2])*(by-ay))/L; if(dd>best){ best=dd; bi=i; } }
+    if(best>tol){ keep[bi]=1; st.push([a,bi],[bi,b]); } }
+  const o=[]; for(let i=0;i<keep.length;i++) if(keep[i]) o.push(Math.round(q[i*2]*100)/100,Math.round(q[i*2+1]*100)/100); return o; }
+const snapPt=c=>snap?{x:Math.round(c.x),y:Math.round(c.y)}:{x:Math.round(c.x*100)/100,y:Math.round(c.y*100)/100};
+// ---- pointer ----
+function drawDown(e,c){
+  if(drawTool==='select'){
+    const id=hitDraw(c);
+    if(id&&canEditDraw(draws.get(id))){ drawSel=id; drawAct={pid:e.pointerId,move:true,id,start:c,dx:0,dy:0}; fillEnv(); renderDraws(); return true; }
+    if(id){ toast('That drawing is someone else’s.'); }
+    drawSel=null; fillEnv(); renderDraws(); return false; // empty: let the map move
+  }
+  if(drawTool==='erase'){ drawAct={pid:e.pointerId,erase:true}; eraseDrawAt(c); return true; }
+  const base={tex:drawTex,w:drawW,fill:drawTool==='line'?false:drawFill,c:drawColor,at:Date.now(),by:myPid};
+  if(drawTool==='pen') drawAct={pid:e.pointerId,k:1,d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base}};
+  else { const a=snapPt(c); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
+  queueDrawPreview(); return true;
+}
+let drawRaf=0; function queueDrawPreview(){ if(drawRaf) return; drawRaf=requestAnimationFrame(()=>{ drawRaf=0; if(drawAct&&drawAct.d) drawAct.k++; renderDraws(); }); }
+function drawMove(e,c){
+  const a=drawAct; if(!a) return;
+  if(a.erase){ eraseDrawAt(c); return; }
+  if(a.move){ let dx=c.x-a.start.x, dy=c.y-a.start.y; if(snap){ dx=Math.round(dx); dy=Math.round(dy); } if(dx!==a.dx||dy!==a.dy){ a.dx=dx; a.dy=dy; renderDraws(); } return; }
+  const q=a.d.pts;
+  if(a.d.kind==='pen'){ const lx=q[q.length-2], ly=q[q.length-1]; if(Math.hypot(c.x-lx,c.y-ly)<.07||q.length>=4000) return; q.push(Math.round(c.x*100)/100,Math.round(c.y*100)/100); }
+  else { const b=snapPt(c); q[2]=b.x; q[3]=b.y; }
+  queueDrawPreview();
+}
+function drawUp(cancel){
+  const a=drawAct; drawAct=null; if(!a){ return; }
+  if(a.move){ if(!cancel&&(a.dx||a.dy)){ const d=draws.get(a.id); if(d) putDraw(a.id,{...d,pts:d.pts.map((v,i)=>Math.round((v+(i%2?a.dy:a.dx))*100)/100)}); } else renderDraws(); return; }
+  if(a.erase||cancel){ renderDraws(); return; }
+  const d=a.d, q=d.pts;
+  if(d.kind==='pen'){ if(q.length<4) q.push(q[0]+.01,q[1]); d.pts=simplify(q,.03).slice(0,4000); }
+  else if(Math.abs(q[2]-q[0])<.05&&Math.abs(q[3]-q[1])<.05){ renderDraws(); return; } // just a tap
+  putDraw('d'+rid(),d);
+}
+function eraseDrawAt(c){ const id=hitDraw(c); if(!id) return; const d=draws.get(id); if(!canEditDraw(d)) return; grouped(()=>delDraw(id)); }
+// ---- the Draw half of the Paint panel ----
+function fillDraw(){
+  const sel=drawSel&&draws.get(drawSel);
+  const texs=el('div',{class:'chips'});
+  for(const k in TEX){ const on=(sel?sel.tex:drawTex)===k; const b=el('button',{class:'chip'+(on?' on':''),onclick:()=>{
+      if(sel){ putDraw(drawSel,{...sel,tex:k,fill:sel.kind==='line'?false:sel.fill}); fillEnv(); return; }
+      drawTex=k; ls.set('drawTex',k); drawFill=TEX[k].fill; drawW=TEX[k].w; if(drawTool==='select'||drawTool==='erase'){ drawTool='pen'; ls.set('drawTool','pen'); } fillEnv(); }},[el('span',{class:'texsw',style:`background:${TEX[k].c}`}),document.createTextNode(TEX[k].label)]); texs.append(b); }
+  const tools=el('div',{class:'chips'});
+  for(const [k,l] of [['select','👆 Select'],['pen','✏️ Pen'],['line','╱ Line'],['rect','▭ Box'],['ellipse','◯ Circle'],['erase','🧽 Erase'],['pan','✋ Move map']])
+    tools.append(el('button',{class:'chip'+(drawTool===k?' on':''),text:l,onclick:()=>{ drawTool=k; ls.set('drawTool',k); if(k!=='select') drawSel=null; renderDraws(); fillEnv(); }}));
+  const shapeTool=['pen','rect','ellipse'].includes(drawTool)||(sel&&sel.kind!=='line');
+  const fillNow=sel?sel.fill:drawFill;
+  const fills=el('div',{class:'chips'},[['fill','◼ Filled'],['line','▢ Outline / line']].map(([k,l])=>el('button',{class:'chip'+((k==='fill')===!!fillNow?' on':''),text:l,onclick:()=>{ const v=k==='fill'; if(sel){ putDraw(drawSel,{...sel,fill:v}); } else drawFill=v; fillEnv(); }})));
+  const wNow=sel?sel.w:drawW, wl=el('span',{class:'hint',style:'margin:4px 0 0',text:`${wNow} square${wNow===1?'':'s'} thick (${Math.round(wNow*5*10)/10} ft)`});
+  const sl=el('input',{type:'range',min:'0.05',max:'4',step:'0.05'}); sl.value=wNow;
+  sl.addEventListener('input',()=>{ const v=Math.round(num(sl.value,.3)*100)/100; wl.textContent=`${v} square${v===1?'':'s'} thick (${Math.round(v*5*10)/10} ft)`; if(!sel) drawW=v; });
+  sl.addEventListener('change',()=>{ if(sel){ putDraw(drawSel,{...sel,w:Math.round(num(sl.value,.3)*100)/100}); fillEnv(); } });
+  const showW=sel?!(sel.fill&&sel.kind!=='line'):(drawTool==='line'||!drawFill)&&!['select','erase','pan'].includes(drawTool);
+  const inkNow=sel?sel.tex==='ink':drawTex==='ink', cols=el('div',{class:'swatches',style:'margin-top:6px'});
+  for(const col of ['#3b2a1a','#111111','#ffffff',...COLORS]) cols.append(el('button',{class:'sw'+(((sel?sel.c:drawColor)===col)?' on':''),style:`background:${col}`,title:col,onclick:()=>{ if(sel){ putDraw(drawSel,{...sel,c:col}); } else { drawColor=col; ls.set('drawColor',col); } fillEnv(); }}));
+  const hint={select:sel?'Drag it to move it (snaps to whole squares with snapping on). Change it below.':'Tap a drawing to select it.',pen:'Draw freehand. Filled closes the shape — a pond, a patch of forest. Outline draws a line — a river, a hedge, a wall.',line:'Drag a straight line — great for walls. With snapping on it snaps to grid corners.',rect:'Drag a box. Filled for floors, ponds, fields; Outline for a room’s walls or a fence.',ellipse:'Drag a circle or oval — a pond, a grove, a round tower.',erase:'Tap or drag over drawings to delete them.',pan:'Drag to move around the map.'}[drawTool];
+  let armed=false;
+  const clearAll=el('button',{class:'big',text:'Clear all drawings',onclick:()=>{ if(!armed){ armed=true; clearAll.textContent='Tap again to clear'; setTimeout(()=>{ if(clearAll.isConnected){ armed=false; clearAll.textContent='Clear all drawings'; } },2500); return; }
+    grouped(()=>{ for(const id of [...draws.keys()]) record({k:'draw',id,before:{...draws.get(id)}}); }); draws.clear(); drawSel=null; send({t:'drawclear'}); renderDraws(); fillEnv(); }});
+  pbody.append(
+    sel?el('div',{class:'ownerbox'},[el('div',{style:'font-weight:700;font-size:16px',text:`${TEX[sel.tex].icon} ${TEX[sel.tex].label} · ${{pen:'freehand',line:'line',rect:'box',ellipse:'circle'}[sel.kind]}`}),
+      el('div',{class:'row',style:'margin-top:10px'},[el('button',{class:'big',text:'🗑 Delete it',onclick:()=>{ delDraw(drawSel); fillEnv(); }}),el('button',{class:'big',text:'Done',onclick:()=>{ drawSel=null; renderDraws(); fillEnv(); }})])]):'',
+    el('div',{class:'sec'},[el('label',{text:sel?'Change texture':'Texture'}),texs]),
+    sel?'':el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
+    shapeTool?el('div',{class:'sec'},[el('label',{text:'Shape'}),fills]):'',
+    showW?el('div',{class:'sec'},[el('label',{text:'Thickness'}),sl,wl]):'',
+    inkNow?el('div',{class:'sec'},[el('label',{text:'Ink color'}),cols]):'',
+    amDM()&&draws.size?clearAll:'');
+}
 /* ---------------- view & render ---------------- */
 function contentBounds(){
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; const c=game.cell;
@@ -1781,7 +2026,7 @@ function followView(cv,d){ if(!d) return; const k=view.s/d.s; cv.style.transform
 function drawnAt(cv){ cv.style.transform=''; return {tx:view.tx,ty:view.ty,s:view.s}; }
 let envDrawnView=null, castDrawnView=null;
 function applyView(){
-  const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=t; mapsLayer.style.transform=t;
+  const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=t; mapsLayer.style.transform=t; drawsLayer.style.transform=t;
   followView(envCv,envDrawnView); followView(castCv,castDrawnView); startEnvLoop(); if(rulers.size) redrawRulers();
   drawGrid(); drawFog();
 }
@@ -1850,7 +2095,7 @@ function initials(n){ n=String(n||'').trim(); if(!n) return '?'; const p=n.split
 function doRender(){
   raf=0;
   const c=game.cell;
-  applyView();
+  applyView(); renderDraws();
   vp.classList.toggle('arrange',mode==='map');
   if(calib) drawCalib();
   vp.classList.toggle('envmode',mode==='env'); vp.classList.toggle('envpan',envTool==='pan');
@@ -1932,7 +2177,7 @@ vp.addEventListener('pointerdown',e=>{
   if(ptrs.size===2){ // a second finger means zoom/pan: drop whatever one-finger action was starting
     if(myRuler){ myRuler=null; fadeRuler('me',0); sendRuler(true); }
     if(castAim) castAim.down=false;
-    envPending=null; if(envStroke){ envStroke=null; envEnd(); } if(envSelDrag) envSelEnd(); if(envCircle){ envCircle.el.remove(); envCircle=null; }
+    envPending=null; if(envStroke){ envStroke=null; envEnd(); } if(envSelDrag) envSelEnd(); if(drawAct) drawUp(true); if(envCircle){ envCircle.el.remove(); envCircle=null; }
     fogPending=null; if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
   if(ptrs.size===1&&measuring){
     gesture=null; clearTimeout(lpTimer); const a=rulerPoint(toCells(e.clientX,e.clientY));
@@ -1943,7 +2188,12 @@ vp.addEventListener('pointerdown',e=>{
     if(castAim.c) aimAt(e.clientX,e.clientY); else { const te=e.target.closest&&e.target.closest('.tok'); castAim.tok=te?te.dataset.id:null; }
     return;
   }
-  if(ptrs.size===1&&mode==='env'&&envTool!=='pan'){
+  if(ptrs.size===1&&mode==='env'&&paintMode==='draw'&&drawTool!=='pan'){
+    gesture=null; clearTimeout(lpTimer); const c=toCells(e.clientX,e.clientY);
+    if(drawDown(e,c)) return;
+    gesture={type:'pan',pid:e.pointerId,sx:e.clientX,sy:e.clientY,tx:view.tx,ty:view.ty,moved:true}; return;
+  }
+  if(ptrs.size===1&&mode==='env'&&paintMode==='elements'&&envTool!=='pan'){
     const c=toCells(e.clientX,e.clientY); gesture=null; clearTimeout(lpTimer);
     const onTok=e.target.closest&&e.target.closest('.tok');
     if(onTok){ envPending={pid:e.pointerId,c,sx:e.clientX,sy:e.clientY,tokId:onTok.dataset.id}; return; }
@@ -2004,6 +2254,7 @@ vp.addEventListener('pointermove',e=>{
   if(myRuler&&myRuler.pid===e.pointerId){ myRuler.b=rulerPoint(toCells(e.clientX,e.clientY)); drawRuler('me',{b:myRuler.b,s:mShape,r:mRule}); sendRuler(); return; }
   if(castAim&&castAim.down===e.pointerId){ if(castAim.c) aimAt(e.clientX,e.clientY); return; }
   if(envPending&&envPending.pid===e.pointerId){ if(Math.hypot(e.clientX-envPending.sx,e.clientY-envPending.sy)<=6) return; const ep=envPending; envPending=null; startEnvAction(ep.pid,ep.c); }
+  if(drawAct&&drawAct.pid===e.pointerId){ drawMove(e,toCells(e.clientX,e.clientY)); return; }
   if(envSelDrag&&envSelDrag.pid===e.pointerId){ envSelMove(toCells(e.clientX,e.clientY)); return; }
   if(envStroke&&envStroke.pid===e.pointerId){ const c=toCells(e.clientX,e.clientY); envStrokeTo(envStroke.last,c); envStroke.last=c; return; }
   if(envCircle&&envCircle.pid===e.pointerId){ const c=toCells(e.clientX,e.clientY); let r=Math.hypot(c.x-envCircle.c.x,c.y-envCircle.c.y); if(snap) r=Math.max(1,Math.round(r)); envCircle.r=r; drawEnvCircle(); return; }
@@ -2053,6 +2304,7 @@ function pointerEnd(e){
   if(myRuler&&myRuler.pid===e.pointerId){ myRuler=null; flushRuler(); fillMeasureBar(); return; } // it stays until you measure again or close Measure
   if(castAim&&castAim.down===e.pointerId){ castAim.down=false; if(e.type!=='pointerup') return; if(castAim.c) fireCast(); else if(castAim.tok) castBuff(castAim.tok); return; }
   if(envPending&&envPending.pid===e.pointerId){ const ep=envPending; envPending=null; if(e.type==='pointerup') select(ep.tokId); return; }
+  if(drawAct&&drawAct.pid===e.pointerId){ drawUp(e.type!=='pointerup'); return; }
   if(envSelDrag&&envSelDrag.pid===e.pointerId){ envSelEnd(); return; }
   if(envStroke&&envStroke.pid===e.pointerId){ envStroke=null; envEnd(); return; }
   if(envCircle&&envCircle.pid===e.pointerId){ const d=envCircle; envCircle=null; d.el.remove();
@@ -2063,7 +2315,8 @@ function pointerEnd(e){
   if(calibDrag&&calibDrag.pid===e.pointerId){ calibDrag=null; fillMap(); return; }
   if(!gesture) return;
   if(gesture.type==='pan'&&gesture.pid===e.pointerId){
-    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&envAny()&&selectEnvAt(toCells(e.clientX,e.clientY))){ envTool='select'; select(null); showEnv(); gesture=null; return; }
+    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&envAny()&&selectEnvAt(toCells(e.clientX,e.clientY))){ paintMode='elements'; envTool='select'; select(null); showEnv(); gesture=null; return; }
+    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&draws.size){ const hid=hitDraw(toCells(e.clientX,e.clientY)); if(hid&&canEditDraw(draws.get(hid))){ paintMode='draw'; drawTool='select'; drawSel=hid; select(null); showEnv(); gesture=null; return; } }
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))){ if(mode==='map'){ if(selMap&&!(e.target.closest&&e.target.closest('.mapitem'))){ selMap=null; fillMap(); render(); } } else select(null); }
     gesture=null;
   } else if(gesture.type==='pinch'){
@@ -2139,6 +2392,7 @@ document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName)) return;
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); return; }
   if(e.key==='Escape'){ if(multi.size) clearMulti(); else if(mode==='map'&&selMap){ selMap=null; fillMap(); render(); } else select(null); }
+  if((e.key==='Delete'||e.key==='Backspace')&&mode==='env'&&drawSel&&canEditDraw(draws.get(drawSel))){ delDraw(drawSel); fillEnv(); return; }
   if((e.key==='Delete'||e.key==='Backspace')&&selected&&canEdit(tokens.get(selected))) deleteToken(selected);
   if((e.key==='r'||e.key==='R')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(multi.size||selected)) rotateBy(multi.size?[...multi]:[selected],e.shiftKey?-45:45);
 });
@@ -2205,7 +2459,7 @@ function openPanel(m,title){ miniPanel(false); if(measuring) setMeasuring(false)
   mode=m; render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
   for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bEnv','env'],['#bCast','cast'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bInvite','invite'],['#bAcct','account']]) $(b).classList.toggle('on',k===m);
 }
-function closePanel(){ setTimeout(()=>{ if(typeof fillMultiBar==='function') fillMultiBar(); },0); if(envSel){ envSel=null; startEnvLoop(); } castAim=null; if(castPreview){ castPreview=null; startCastLoop(); } mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bCast','#bBank','#bDice','#bTurns','#bInvite','#bAcct']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
+function closePanel(){ if(drawSel||drawAct){ drawSel=null; drawAct=null; setTimeout(renderDraws,0); } setTimeout(()=>{ if(typeof fillMultiBar==='function') fillMultiBar(); },0); if(envSel){ envSel=null; startEnvLoop(); } castAim=null; if(castPreview){ castPreview=null; startCastLoop(); } mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bCast','#bBank','#bDice','#bTurns','#bInvite','#bAcct']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
 $('#pclose').onclick=closePanel;
 // Multi-select: hold a token (or Shift/Ctrl/⌘-click, or right-click) to start a group; tap more to add them;
 // drag any one of them and the whole group moves.
@@ -3128,7 +3382,7 @@ function fillMap(){
 /* ---- Elements panel (DM) ---- */
 let envType='fire', envTool='paint', envBrush=clamp(num(ls.get('envr',1),1),0.25,6), envErase=false, envEraseAll=false;
 let envStroke=null, envCircle=null, envPending=null;
-function showEnv(){ select(null); openPanel('env','Elements'); render(); fillEnv(); }
+function showEnv(){ select(null); openPanel('env','Paint'); render(); fillEnv(); }
 // Select: tap an element to pick up its whole connected patch, then drag it, change it or delete it.
 let envSel=null, envSelDrag=null; // envSel: {type, cells:[x,y,...], set:Set, path:Path2D}
 function envFineAt(c){ return {x:Math.floor(c.x*FOGR),y:Math.floor(c.y*FOGR)}; }
@@ -3169,6 +3423,8 @@ function envSelChange(to){ if(!envSel||to===envSel.type) return; const S=envSel.
 function envSelDelete(){ if(!envSel) return; const S=envSel.cells; envBegin(); for(let i=0;i<S.length;i+=2) envSet(envSel.type,S[i],S[i+1],0); envEnd(); envChanged(); queueEnvSend(); setEnvSel(null); fillEnv(); }
 function fillEnv(){
   if(mode!=='env') return; pbody.textContent='';
+  pbody.append(el('div',{class:'paintseg'},[['elements','✨ Elements'],['draw','🖌 Draw']].map(([k,l])=>el('button',{class:'chip'+(paintMode===k?' on':''),text:l,onclick:()=>{ paintMode=k; ls.set('paintMode',k); setEnvSel(null); drawSel=null; renderDraws(); render(); fillEnv(); }}))));
+  if(paintMode==='draw'){ fillDraw(); return; }
   envErase=envTool==='erase';
   const kinds=el('div',{class:'chips'});
   for(const k in ENV_KINDS) kinds.append(el('button',{class:'chip'+(envType===k?' on':''),text:ENV_KINDS[k].icon+' '+ENV_KINDS[k].label,onclick:()=>{ envType=k; if(envTool==='erase'&&!envEraseAll){} fillEnv(); }}));
