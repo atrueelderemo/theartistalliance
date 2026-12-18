@@ -2195,11 +2195,58 @@ function liftOf(id){ // z-index for a rider whose mount (or its mount…) is lif
 function depthOf(id,n=0){ const t=tokens.get(id); return t&&t.on&&tokens.has(t.on)&&n<6?depthOf(t.on,n+1)+1:0; }
 function riders(id){ return [...tokens.entries()].filter(([,t])=>t.on===id).map(([i])=>i); }
 function carries(id,other,depth=0){ if(depth>8) return false; for(const r of riders(id)) if(r===other||carries(r,other,depth+1)) return true; return false; }
+// ---- token pictures: trim the see-through edges, so the token is the shape of what's in the picture ----
+const imgInfos=new Map(); // id -> 'p' (loading) | false | {clear,l,t,r,b,ar,W,H,m}
+function imgInfo(id){
+  if(!okId(id)) return null; const v=imgInfos.get(id); if(v!==undefined) return v&&v!=='p'?v:null; imgInfos.set(id,'p');
+  const im=new Image(); im.onerror=()=>imgInfos.set(id,false);
+  im.onload=()=>{ try{
+    const W0=im.naturalWidth||1, H0=im.naturalHeight||1, k=Math.min(1,160/Math.max(W0,H0)), W=Math.max(1,Math.round(W0*k)), H=Math.max(1,Math.round(H0*k));
+    const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0,W,H);
+    const a=g.getImageData(0,0,W,H).data, m=new Uint8Array(W*H); let x0=W,y0=H,x1=-1,y1=-1,clear=0;
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){ if(a[(y*W+x)*4+3]>24){ m[y*W+x]=1; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; } else clear++; }
+    if(x1<0){ x0=0; y0=0; x1=W-1; y1=H-1; }
+    const l=x0/W, t=y0/H, r=(x1+1)/W, b=(y1+1)/H;
+    imgInfos.set(id,{clear:clear>W*H*.02,l,t,r,b,ar:((r-l)*W0)/((b-t)*H0),W,H,m}); render();
+  }catch(e){ imgInfos.set(id,false); } };
+  im.src=imgUrl(id); return null;
+}
+function isCut(t){ // shown as just the picture (no circle or square behind it)
+  if(!okId(t.img)) return false; if(t.shape==='figure') return true;
+  if(t.kind==='object'&&t.shape==='square'&&!t.sq){ const i=imgInfo(t.img); return !!(i&&i.clear); } // see-through object pictures
+  return false;
+}
+function tokFit(t){ // the picture's own box inside the token's square, as fractions of the square
+  if(!isCut(t)) return null; const i=imgInfo(t.img); if(!i) return null;
+  const ar=clamp(i.ar,.05,20), w=ar>=1?1:ar, h=ar>=1?1/ar:1;
+  return {x:(1-w)/2,y:(1-h)/2,w,h,i};
+}
+function tokRectSq(id,t,p){ const z=clamp(num(t.size,1),0.25,20), f=tokFit(t); p=p||curPos(id,t);
+  return f?{x:p.x+f.x*z,y:p.y+f.y*z,w:f.w*z,h:f.h*z}:{x:p.x,y:p.y,w:z,h:z}; }
+function solidAt(te,cx,cy){ // is there picture (not see-through) at this screen point?
+  const t=tokens.get(te.dataset.id), f=t&&tokFit(t); if(!f) return true;
+  const r=te.getBoundingClientRect(), a=-(parseFloat(te.children[0].style.rotate)||0)*Math.PI/180;
+  let dx=cx-(r.left+r.width/2), dy=cy-(r.top+r.height/2); const rx=dx*Math.cos(a)-dy*Math.sin(a), ry=dx*Math.sin(a)+dy*Math.cos(a);
+  // when turned 90°/270° the picture's own width and height swap on screen
+  const turned=Math.abs(Math.sin(a))>.7, W=turned?r.height:r.width, H=turned?r.width:r.height;
+  const u=rx/W+.5, v=ry/H+.5; if(u<-.02||u>1.02||v<-.02||v>1.02) return false;
+  const I=f.i, px=Math.floor((I.l+clamp(u,0,1)*(I.r-I.l))*I.W), py=Math.floor((I.t+clamp(v,0,1)*(I.b-I.t))*I.H);
+  for(let y=py-2;y<=py+2;y++) for(let x=px-2;x<=px+2;x++) if(x>=0&&y>=0&&x<I.W&&y<I.H&&I.m[y*I.W+x]) return true; // a little forgiving on thin bits
+  return false;
+}
+function pickTok(e){ // the token under the pointer, looking through see-through parts of pictures
+  const first=e.target.closest&&e.target.closest('.tok'); if(!first) return null;
+  if(!(e.target===first||e.target===first.children[0])||solidAt(first,e.clientX,e.clientY)) return first;
+  for(const n of document.elementsFromPoint(e.clientX,e.clientY)){ if(n===vp) break; const te=n.closest&&n.closest('.tok');
+    if(te&&te!==first&&(n!==te&&n!==te.children[0]||solidAt(te,e.clientX,e.clientY))) return te; }
+  return null;
+}
 function mountAt(id,x,y){ // the smallest token under this one's center that can carry it
   const t=tokens.get(id), z=clamp(num(t.size,1),0.25,20), cx=x+z/2, cy=y+z/2; let best=null, area=1e9;
   for(const [cid,c] of tokens){ if(cid===id||carries(id,cid)||hiddenFromMe(c)) continue;
-    const cz=clamp(num(c.size,1),0.25,20), p=curPos(cid,c); if(!(cz>z||c.mount===true)) continue;
-    if(cx>=p.x&&cx<=p.x+cz&&cy>=p.y&&cy<=p.y+cz&&cz*cz<area){ best=cid; area=cz*cz; } }
+    const cz=clamp(num(c.size,1),0.25,20); if(!(cz>z||c.mount===true)) continue;
+    const R=tokRectSq(cid,c); // only the picture itself, not the empty square around a long boat
+    if(cx>=R.x&&cx<=R.x+R.w&&cy>=R.y&&cy<=R.y+R.h&&R.w*R.h<area){ best=cid; area=R.w*R.h; } }
   return best;
 }
 const rideWord=c=>/boat|ship|raft|canoe|wagon|cart|carriage|ship|vessel|skiff|barge/i.test(String(c&&c.name||''))?['boarded','got off']:['is riding','got off'];
@@ -2230,16 +2277,20 @@ function doRender(){
     let e=els.get(id);
     if(!e){ e=el('div',{class:'tok','data-id':id},[el('div',{class:'face'}),el('div',{class:'hp'},[el('i')]),el('div',{class:'badge'}),el('div',{class:'lbl'}),el('div',{class:'dist'}),el('div',{class:'fxw'}),el('div',{class:'vtag'}),el('div',{class:'rot',title:'Drag to turn it (snaps every 15°; hold Shift for free turning)',text:'⟳'}),el('div',{class:'rotdeg'})]); els.set(id,e); tokLayer.append(e); }
     const p=curPos(id,t), size=clamp(num(t.size,1),0.25,20), sz=size*c;
-    e.style.width=e.style.height=sz+'px';
-    e.style.left=(game.offX+p.x*c)+'px'; e.style.top=(game.offY+p.y*c)+'px';
+    const fit=tokFit(t), fw=fit?fit.w*sz:sz, fh=fit?fit.h*sz:sz;
+    e.style.width=fw+'px'; e.style.height=fh+'px';
+    e.style.left=(game.offX+p.x*c+(fit?fit.x*sz:0))+'px'; e.style.top=(game.offY+p.y*c+(fit?fit.y*sz:0))+'px';
     e.style.setProperty('--c',okColor(t.color)?t.color:'#7f8c8d'); e.style.setProperty('--u',sz+'px');
     const face=e.children[0], hp=e.children[1], badge=e.children[2], lbl=e.children[3], dist=e.children[4];
     drawFx(e.children[5],t,sz,c);
     const img=okId(t.img)?t.img:null;
     const bg=img?`url("${imgUrl(img)}")`:'';
     if(face.dataset.bg!==bg){ face.dataset.bg=bg; face.style.backgroundImage=bg; }
+    if(fit){ const I=fit.i, pc=(a,b)=>b-a>=.999?0:a/(1-(b-a))*100; face.style.backgroundSize=`${100/(I.r-I.l)}% ${100/(I.b-I.t)}%`; face.style.backgroundPosition=`${pc(I.l,I.r)}% ${pc(I.t,I.b)}%`; }
+    else if(face.style.backgroundSize){ face.style.backgroundSize=''; face.style.backgroundPosition=''; }
     face.textContent=img?'':initials(t.name);
-    if(t.shape==='figure'&&img&&face.style.backgroundColor!=='transparent') face.style.backgroundColor='transparent'; else if(!(t.shape==='figure'&&img)) face.style.backgroundColor='';
+    const cut=isCut(t);
+    if(cut&&face.style.backgroundColor!=='transparent') face.style.backgroundColor='transparent'; else if(!cut) face.style.backgroundColor='';
     face.style.fontSize=(sz*0.34)+'px';
     lbl.textContent=t.name||''; lbl.style.fontSize=Math.max(9,c*0.19)+'px'; lbl.style.display=(t.name&&t.kind!=='object'||selected===id)&&t.name?'block':'none';
     const max=num(t.maxHp), cur=num(t.hp);
@@ -2264,7 +2315,7 @@ function doRender(){
     e.classList.toggle('turn',game.turn===id);
     e.classList.toggle('dead',max>0&&cur<=0&&t.kind!=='object');
     e.classList.toggle('square',t.shape==='square');
-    e.classList.toggle('figure',t.shape==='figure'&&!!img);
+    e.classList.toggle('figure',cut);
     e.classList.toggle('object',t.kind==='object');
     e.classList.toggle('img',!!img);
     const lift=liftOf(id); // riding on something that's being dragged or is selected: stay on top of it
@@ -2298,7 +2349,7 @@ vp.addEventListener('pointerdown',e=>{
   }
   if(ptrs.size===1&&mode==='cast'&&castAim){
     gesture=null; clearTimeout(lpTimer); castAim.down=e.pointerId;
-    if(castAim.c) aimAt(e.clientX,e.clientY); else { const te=e.target.closest&&e.target.closest('.tok'); castAim.tok=te?te.dataset.id:null; }
+    if(castAim.c) aimAt(e.clientX,e.clientY); else { const te=pickTok(e); castAim.tok=te?te.dataset.id:null; }
     return;
   }
   if(ptrs.size===1&&mode==='env'&&paintMode==='draw'&&drawTool!=='pan'){
@@ -2329,7 +2380,7 @@ vp.addEventListener('pointerdown',e=>{
   }
   const rotEl=ptrs.size===1&&e.target.closest&&e.target.closest('.rot');
   if(rotEl){ const id=rotEl.closest('.tok').dataset.id, t=tokens.get(id); if(t&&canEdit(t)){ gesture=null; clearTimeout(lpTimer); rotDrag={id,pid:e.pointerId,a:num(t.rot),start:num(t.rot)}; render(); return; } }
-  const tokEl=e.target.closest&&e.target.closest('.tok');
+  const tokEl=pickTok(e);
   const mapEl=mode==='map'&&e.target.closest&&e.target.closest('.mapitem');
   if(ptrs.size===1&&mapEl){
     const id=mapEl.dataset.mid, m=maps.get(id);
@@ -2746,7 +2797,7 @@ function showToken(){
   const sizeIn=el('input',{class:'in',type:'number',min:'0.25',max:'20',step:'0.5',style:'width:84px;flex:none'});
   sizeIn.addEventListener('change',()=>{saveToken(id,{size:clamp(num(sizeIn.value,1),0.25,20)});fillToken();});
   const shapes=el('div',{class:'chips'}); const shapeBtns={};
-  for(const [s,l] of [['figure','🧍 Picture only'],['circle','● Round'],['square','■ Square']]){ shapeBtns[s]=el('button',{class:'chip',text:l,onclick:()=>{saveToken(id,{shape:s});fillToken();}}); shapes.append(shapeBtns[s]); }
+  for(const [s,l] of [['figure','🧍 Picture only'],['circle','● Round'],['square','■ Square']]){ shapeBtns[s]=el('button',{class:'chip',text:l,onclick:()=>{saveToken(id,{shape:s,sq:s==='square'});fillToken();}}); shapes.append(shapeBtns[s]); }
 
   const hpIn=el('input',{class:'in',type:'number',style:'text-align:center'}), maxIn=el('input',{class:'in',type:'number',style:'text-align:center'});
   hpIn.addEventListener('change',()=>saveToken(id,{hp:num(hpIn.value)}));
@@ -2830,7 +2881,7 @@ function fillToken(){
   for(const c in u.swBtns) u.swBtns[c].classList.toggle('on',t.color===c);
   for(const s in u.sizeBtns) u.sizeBtns[s].classList.toggle('on',num(t.size,1)===+s);
   setVal(u.sizeIn,num(t.size,1));
-  for(const s in u.shapeBtns) u.shapeBtns[s].classList.toggle('on',((t.shape==='figure'&&!t.img)?'circle':(t.shape||'circle'))===s);
+  for(const s in u.shapeBtns) u.shapeBtns[s].classList.toggle('on',(isCut(t)?'figure':(t.shape==='figure'&&!t.img)?'circle':(t.shape||'circle'))===s);
   setVal(u.hpIn,num(t.hp)); setVal(u.maxIn,num(t.maxHp)); setVal(u.acIn,num(t.ac,10)); setVal(u.initIn,t.init===''||t.init==null?'':num(t.init)); setVal(u.modIn,num(t.initMod)?fmtMod(num(t.initMod)):'');
   const cs=Array.isArray(t.conds)?t.conds:[]; for(const c in u.condBtns) u.condBtns[c].classList.toggle('on',cs.includes(c));
   u.customConds.textContent=''; for(const c of cs.filter(c=>!CONDS.includes(c))) u.customConds.append(el('button',{class:'chip on',text:'🏷️ '+c+'  ✕',onclick:()=>u.togCond(c),disabled:canEdit(t)?null:'disabled'}));
