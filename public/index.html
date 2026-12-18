@@ -1958,9 +1958,9 @@ function paintDraw(g,d){
     cutInside(); g.fillStyle=pat; g.fill(path);
   } else {
     const edge={water:'#163d5a',stone:'#1e1f23',wood:'#2b1a0c'}[d.tex]||'rgba(0,0,0,.3)', ew={water:.16,stone:.1,wood:.08}[d.tex]||.06;
-    g.strokeStyle=edge; g.lineWidth=d.w+ew; g.stroke(path);
+    if(d.tex==='water'){ g.strokeStyle='#163d5a'; g.lineWidth=d.w+.28; g.stroke(path); g.strokeStyle='rgba(215,240,255,.8)'; g.lineWidth=d.w+.2; g.stroke(path); } // a light shoreline, like lakes
+    else { g.strokeStyle=edge; g.lineWidth=d.w+ew; g.stroke(path); }
     g.strokeStyle=pat; g.lineWidth=d.w; g.stroke(path);
-    if(d.tex==='water'){ g.strokeStyle='rgba(215,240,255,.22)'; g.lineWidth=d.w*.18; g.stroke(path); }
   }
 }
 function drawBitmap(d){ if(drawAct&&drawAct.lasso&&drawAct.d===d) d={...d,tex:'ink',c:'#f5cf86',w:.08,fill:false};
@@ -1981,7 +1981,8 @@ function paintGroup(g,ds){
     if(f){ if(tex==='water'){ g.strokeStyle='#163d5a'; g.lineWidth=.28; g.stroke(p); g.strokeStyle='rgba(215,240,255,.8)'; g.lineWidth=.2; g.stroke(p); }
       else if(wall){ g.strokeStyle=tex==='stone'?'#1e1f23':'#2b1a0c'; g.lineWidth=.2; g.stroke(p); }
       else { g.strokeStyle='rgba(0,0,0,.28)'; g.lineWidth=.1; g.stroke(p); } }
-    else { g.strokeStyle={water:'#163d5a',stone:'#1e1f23',wood:'#2b1a0c'}[tex]||'rgba(0,0,0,.3)'; g.lineWidth=d.w+({water:.16,stone:.1,wood:.08}[tex]||.06); g.stroke(p); }
+    else if(tex==='water'){ g.strokeStyle='#163d5a'; g.lineWidth=d.w+.28; g.stroke(p); g.strokeStyle='rgba(215,240,255,.8)'; g.lineWidth=d.w+.2; g.stroke(p); }
+    else { g.strokeStyle={stone:'#1e1f23',wood:'#2b1a0c'}[tex]||'rgba(0,0,0,.3)'; g.lineWidth=d.w+({stone:.1,wood:.08}[tex]||.06); g.stroke(p); }
   }
   g.save(); g.globalCompositeOperation='destination-out'; g.fillStyle=g.strokeStyle='#000'; // 2. clear every inside
   for(const {d,p,f} of P){ caps(d); if(f) g.fill(p); else if(!ink){ g.lineWidth=d.w; g.stroke(p); } }
@@ -1991,7 +1992,6 @@ function paintGroup(g,ds){
       for(const {d,p} of fills){ tg.fillStyle=d.c; tg.fill(p); } g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha=.35; g.drawImage(t,0,0); g.restore(); }
     return; }
   for(const {d,p,f} of P) if(!f){ caps(d); g.strokeStyle=pat; g.lineWidth=d.w; g.stroke(p); } // 3. fill it all with the texture
-  if(tex==='water') for(const {d,p,f} of P) if(!f){ caps(d); g.strokeStyle='rgba(215,240,255,.22)'; g.lineWidth=d.w*.18; g.stroke(p); }
   g.fillStyle=pat; for(const {p,f} of P) if(f) g.fill(p);
 }
 function groupBitmap(ds){
