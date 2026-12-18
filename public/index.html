@@ -1970,14 +1970,60 @@ function drawBitmap(d){ if(drawAct&&drawAct.lasso&&drawAct.d===d) d={...d,tex:'i
   const g=c.getContext('2d'); g.setTransform(pps,0,0,pps,-bx*pps,-by*pps); try{ paintDraw(g,d); }catch(err){ console.warn(err); }
   return {c,bx,by,bw,bh};
 }
+// Drawings of the same texture that touch are drawn together: all the edges first, then every inside is
+// cleared and filled at once — so overlapping water, walls, paths etc. join with one outside edge, no lines inside.
+function paintGroup(g,ds){
+  const tex=ds[0].tex, ink=tex==='ink', wall=tex==='stone'||tex==='wood', pat=ink?null:texPattern(g,tex);
+  const P=ds.map(d=>({d,p:drawPath(d),f:drawIsFill(d)}));
+  const caps=d=>{ g.lineJoin='round'; g.lineCap=wall?'square':'round'; };
+  for(const {d,p,f} of P){ caps(d); // 1. edges
+    if(ink){ g.strokeStyle=d.c; g.lineWidth=f?Math.max(.08,d.w*1.2):d.w; g.stroke(p); continue; }
+    if(f){ if(tex==='water'){ g.strokeStyle='#163d5a'; g.lineWidth=.28; g.stroke(p); g.strokeStyle='rgba(215,240,255,.8)'; g.lineWidth=.2; g.stroke(p); }
+      else if(wall){ g.strokeStyle=tex==='stone'?'#1e1f23':'#2b1a0c'; g.lineWidth=.2; g.stroke(p); }
+      else { g.strokeStyle='rgba(0,0,0,.28)'; g.lineWidth=.1; g.stroke(p); } }
+    else { g.strokeStyle={water:'#163d5a',stone:'#1e1f23',wood:'#2b1a0c'}[tex]||'rgba(0,0,0,.3)'; g.lineWidth=d.w+({water:.16,stone:.1,wood:.08}[tex]||.06); g.stroke(p); }
+  }
+  g.save(); g.globalCompositeOperation='destination-out'; g.fillStyle=g.strokeStyle='#000'; // 2. clear every inside
+  for(const {d,p,f} of P){ caps(d); if(f) g.fill(p); else if(!ink){ g.lineWidth=d.w; g.stroke(p); } }
+  g.restore();
+  if(ink){ // 3. see-through ink fills, once (overlaps don't get darker)
+    const fills=P.filter(x=>x.f); if(fills.length){ const t=document.createElement('canvas'); t.width=g.canvas.width; t.height=g.canvas.height; const tg=t.getContext('2d'); tg.setTransform(g.getTransform());
+      for(const {d,p} of fills){ tg.fillStyle=d.c; tg.fill(p); } g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha=.35; g.drawImage(t,0,0); g.restore(); }
+    return; }
+  for(const {d,p,f} of P) if(!f){ caps(d); g.strokeStyle=pat; g.lineWidth=d.w; g.stroke(p); } // 3. fill it all with the texture
+  if(tex==='water') for(const {d,p,f} of P) if(!f){ caps(d); g.strokeStyle='rgba(215,240,255,.22)'; g.lineWidth=d.w*.18; g.stroke(p); }
+  g.fillStyle=pat; for(const {p,f} of P) if(f) g.fill(p);
+}
+function groupBitmap(ds){
+  let X0=1e9,Y0=1e9,X1=-1e9,Y1=-1e9; for(const d of ds){ const [x0,y0,x1,y1]=drawBox(d), pd=drawPad(d); X0=Math.min(X0,x0-pd); Y0=Math.min(Y0,y0-pd); X1=Math.max(X1,x1+pd); Y1=Math.max(Y1,y1+pd); }
+  const bw=X1-X0, bh=Y1-Y0, pps=Math.max(6,Math.min(96,Math.floor(4096/Math.max(bw,bh,.1)))), c=document.createElement('canvas');
+  c.width=Math.max(1,Math.ceil(bw*pps)); c.height=Math.max(1,Math.ceil(bh*pps));
+  const g=c.getContext('2d'); g.setTransform(pps,0,0,pps,-X0*pps,-Y0*pps); try{ paintGroup(g,ds); }catch(err){ console.warn(err); }
+  return {c,bx:X0,by:Y0,bw,bh};
+}
+function drawUnits(){ // [unitId, [ids], [drawings]] in stacking order
+  const list=[...draws.entries()].sort((a,b)=>num(a[1].at)-num(b[1].at));
+  const solo=id=>id===drawSel||(drawAct&&drawAct.move&&drawAct.id===id)||STAMP_TEX[draws.get(id).tex];
+  const keyOf=d=>d.tex==='ink'?'ink'+d.c:d.tex, par=new Map(), find=x=>{ while(par.get(x)!==x){ par.set(x,par.get(par.get(x))); x=par.get(x); } return x; };
+  const boxes=new Map(); for(const [id,d] of list) if(!solo(id)){ par.set(id,id); const [x0,y0,x1,y1]=drawBox(d), pd=drawPad(d); boxes.set(id,[x0-pd,y0-pd,x1+pd,y1+pd]); }
+  const ids=[...boxes.keys()];
+  for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++){ const a=ids[i], b=ids[j]; if(keyOf(draws.get(a))!==keyOf(draws.get(b))) continue;
+    const A=boxes.get(a), B=boxes.get(b); if(A[0]<=B[2]&&B[0]<=A[2]&&A[1]<=B[3]&&B[1]<=A[3]) par.set(find(a),find(b)); }
+  const groups=new Map(); for(const id of ids){ const r=find(id); if(!groups.has(r)) groups.set(r,[]); groups.get(r).push(id); }
+  const out=[], done=new Set();
+  for(let k=list.length-1;k>=0;k--){ const [id]=list[k]; if(done.has(id)) continue; // a group sits where its newest drawing is
+    const mem=boxes.has(id)?groups.get(find(id)):[id]; mem.forEach(m=>done.add(m));
+    out.push([mem.length>1?'g:'+mem.slice().sort().join(','):id,mem]); }
+  return out.reverse();
+}
 function placeDrawEl(rec){ const cl=game.cell; Object.assign(rec.el.style,{left:(game.offX+rec.bx*cl)+'px',top:(game.offY+rec.by*cl)+'px',width:(rec.bw*cl)+'px',height:(rec.bh*cl)+'px'}); }
 function renderDraws(){
-  const list=[...draws.entries()].sort((a,b)=>num(a[1].at)-num(b[1].at));
-  if(drawAct&&drawAct.d) list.push(['__pv',drawAct.d]);
+  const list=drawUnits();
+  if(drawAct&&drawAct.d) list.push(['__pv',['__pv']]);
   const seen=new Set();
-  list.forEach(([id,d],i)=>{
-    seen.add(id); let rec=drawEls.get(id); const key=id==='__pv'?drawAct.k:drawSeq.get(id)||0;
-    if(!rec||rec.key!==key){ const b=drawBitmap(d); if(rec) rec.el.remove(); b.c.className='drawing'; rec={...b,el:b.c,key}; drawEls.set(id,rec); }
+  list.forEach(([id,mem],i)=>{
+    seen.add(id); let rec=drawEls.get(id); const key=id==='__pv'?String(drawAct.k):mem.map(m=>drawSeq.get(m)||0).join(',');
+    if(!rec||rec.key!==key){ const b=id==='__pv'?drawBitmap(drawAct.d):mem.length>1?groupBitmap(mem.map(m=>draws.get(m))):drawBitmap(draws.get(id)); if(rec) rec.el.remove(); b.c.className='drawing'; rec={...b,el:b.c,key}; drawEls.set(id,rec); }
     placeDrawEl(rec); rec.el.classList.toggle('sel',drawSel===id);
     rec.el.style.transform=drawAct&&drawAct.move&&drawAct.id===id?`translate(${drawAct.dx*game.cell}px,${drawAct.dy*game.cell}px)`:'';
     if(drawsLayer.children[i]!==rec.el) drawsLayer.insertBefore(rec.el,drawsLayer.children[i]||null);
