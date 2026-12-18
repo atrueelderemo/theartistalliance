@@ -456,6 +456,10 @@ export async function handleMessage(store, sockets, ws, raw) {
       // A spell someone cast: everyone else plays the same animation. Nothing is stored.
       const pt = (p) => isObj(p) && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5;
       if (!CAST_SHAPES.has(m.s) || !CAST_DMG.has(m.d) || !pt(m.o) || !pt(m.a)) return;
+      { // during a fight, players can only cast on their own turn (the DM always can)
+        const g = (await store.get("game")) || {}, turnTok = g.turn ? await store.get("tok:" + g.turn) : null;
+        if (turnTok && !isDM(await getMeta(store), me) && !owns(turnTok, me.pid)) return deny(ws, "You can cast on your turn.");
+      }
       const z = Number(m.z), ts = Number(m.ts);
       broadcast(sockets, { t: "cast", s: m.s, d: m.d, z: Number.isFinite(z) ? Math.max(0, Math.min(300, z)) : 0, ts: Number.isFinite(ts) ? Math.max(0.25, Math.min(10, ts)) : 1,
         o: { x: m.o.x, y: m.o.y }, a: { x: m.a.x, y: m.a.y }, n: clean(m.n, 40) || "a spell", by: clean(m.by, 30) || me.name, color: me.color }, ws);
