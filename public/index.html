@@ -1965,7 +1965,7 @@ function paintDraw(g,d){
 }
 function drawBitmap(d){ if(drawAct&&drawAct.lasso&&drawAct.d===d) d={...d,tex:'ink',c:'#f5cf86',w:.08,fill:false};
   const [x0,y0,x1,y1]=drawBox(d), pad=drawPad(d), bx=x0-pad, by=y0-pad, bw=x1-x0+2*pad, bh=y1-y0+2*pad;
-  const pps=Math.max(6,Math.min(96,Math.floor(4096/Math.max(bw,bh,.1)))), c=document.createElement('canvas');
+  const pps=drawPPS(bw,bh), c=document.createElement('canvas');
   c.width=Math.max(1,Math.ceil(bw*pps)); c.height=Math.max(1,Math.ceil(bh*pps));
   const g=c.getContext('2d'); g.setTransform(pps,0,0,pps,-bx*pps,-by*pps); try{ paintDraw(g,d); }catch(err){ console.warn(err); }
   return {c,bx,by,bw,bh};
@@ -1996,7 +1996,7 @@ function paintGroup(g,ds){
 }
 function groupBitmap(ds){
   let X0=1e9,Y0=1e9,X1=-1e9,Y1=-1e9; for(const d of ds){ const [x0,y0,x1,y1]=drawBox(d), pd=drawPad(d); X0=Math.min(X0,x0-pd); Y0=Math.min(Y0,y0-pd); X1=Math.max(X1,x1+pd); Y1=Math.max(Y1,y1+pd); }
-  const bw=X1-X0, bh=Y1-Y0, pps=Math.max(6,Math.min(96,Math.floor(4096/Math.max(bw,bh,.1)))), c=document.createElement('canvas');
+  const bw=X1-X0, bh=Y1-Y0, pps=drawPPS(bw,bh), c=document.createElement('canvas');
   c.width=Math.max(1,Math.ceil(bw*pps)); c.height=Math.max(1,Math.ceil(bh*pps));
   const g=c.getContext('2d'); g.setTransform(pps,0,0,pps,-X0*pps,-Y0*pps); try{ paintGroup(g,ds); }catch(err){ console.warn(err); }
   return {c,bx:X0,by:Y0,bw,bh};
@@ -2016,20 +2016,38 @@ function drawUnits(){ // [unitId, [ids], [drawings]] in stacking order
     out.push([mem.length>1?'g:'+mem.slice().sort().join(','):id,mem]); }
   return out.reverse();
 }
+function drawPPS(bw,bh){ // pixels per square: sharp, but never more than ~4 million pixels or 4096 wide per drawing
+  return Math.max(4,Math.min(96,Math.floor(4096/Math.max(bw,bh,.1)),Math.floor(Math.sqrt(4e6/Math.max(bw*bh,.01)))));
+}
 function placeDrawEl(rec){ const cl=game.cell; Object.assign(rec.el.style,{left:(game.offX+rec.bx*cl)+'px',top:(game.offY+rec.by*cl)+'px',width:(rec.bw*cl)+'px',height:(rec.bh*cl)+'px'}); }
 function renderDraws(){
   const list=drawUnits();
   if(drawAct&&drawAct.d) list.push(['__pv',['__pv']]);
-  const seen=new Set();
+  const seen=new Set(), order=[];
   list.forEach(([id,mem],i)=>{
     seen.add(id); let rec=drawEls.get(id); const key=id==='__pv'?String(drawAct.k):mem.map(m=>drawSeq.get(m)||0).join(',');
-    if(!rec||rec.key!==key){ const b=id==='__pv'?drawBitmap(drawAct.d):mem.length>1?groupBitmap(mem.map(m=>draws.get(m))):drawBitmap(draws.get(id)); if(rec) rec.el.remove(); b.c.className='drawing'; rec={...b,el:b.c,key}; drawEls.set(id,rec); }
+    if(!rec||rec.key!==key){ const b=id==='__pv'?drawBitmap(drawAct.d):mem.length>1?groupBitmap(mem.map(m=>draws.get(m))):drawBitmap(draws.get(id));
+      let node=b.c;
+      if(id!=='__pv'){ node=new Image(); node.decoding='async'; node.draggable=false; drawPending++;
+        const old=rec; b.c.toBlob(bl=>{ if(bl){ node.src=URL.createObjectURL(bl); } freeCanvas(b.c); },'image/png');
+        const done=()=>{ drawPending=Math.max(0,drawPending-1); if(old) dropDrawRec(old); flushDrawGone(); };
+        node.onload=done; node.onerror=done; if(old) old.el.classList.add('stale'); // keep the old one showing until the new one is ready
+      } else if(rec) dropDrawRec(rec);
+      node.className='drawing'; rec={...b,c:null,el:node,key}; drawEls.set(id,rec); }
     placeDrawEl(rec); rec.el.classList.toggle('sel',drawSel===id);
     rec.el.style.transform=drawAct&&drawAct.move&&drawAct.id===id?`translate(${drawAct.dx*game.cell}px,${drawAct.dy*game.cell}px)`:'';
-    if(drawsLayer.children[i]!==rec.el) drawsLayer.insertBefore(rec.el,drawsLayer.children[i]||null);
+    order.push(rec.el);
   });
-  for(const [id,rec] of drawEls) if(!seen.has(id)){ rec.el.remove(); drawEls.delete(id); }
+  let ref=drawsLayer.firstChild; // put them in stacking order (old copies waiting to be swapped out don't count)
+  for(const n of order){ while(ref&&ref!==n&&!order.includes(ref)) ref=ref.nextSibling; if(n===ref){ ref=ref.nextSibling; continue; } drawsLayer.insertBefore(n,ref); }
+  for(const [id,rec] of drawEls) if(!seen.has(id)){ drawEls.delete(id); drawGone.push(rec); }
+  flushDrawGone();
 }
+let drawPending=0, drawGone=[];
+function freeCanvas(c){ if(c&&c.width){ c.width=c.height=0; } } // hand the memory back right away (iPad is strict about it)
+function dropDrawRec(rec){ if(rec.el.parentNode) rec.el.remove(); if(rec.el.tagName==='CANVAS') freeCanvas(rec.el); else if(rec.el.src&&rec.el.src.startsWith('blob:')) URL.revokeObjectURL(rec.el.src); }
+function flushDrawGone(){ if(drawPending) { clearTimeout(flushDrawGone.t); flushDrawGone.t=setTimeout(()=>{ drawPending=0; flushDrawGone(); },600); return; } // wait for replacements, so nothing blinks
+  const g=drawGone; drawGone=[]; for(const r of g) dropDrawRec(r); }
 // ---- saving ----
 function putDraw(id,d){ record({k:'draw',id,before:draws.has(id)?{...draws.get(id)}:null}); draws.set(id,d); bumpDraw(id); send({t:'draw',id,d}); renderDraws(); }
 function delDraw(id){ if(!draws.has(id)) return; record({k:'draw',id,before:{...draws.get(id)}}); draws.delete(id); if(drawSel===id) drawSel=null; send({t:'drawdel',id}); renderDraws(); }
@@ -2266,7 +2284,8 @@ function doRender(){
     if(e.parentNode!==mapsLayer||mapsLayer.children[i]!==e) mapsLayer.insertBefore(e,mapsLayer.children[i]||null);
     const g=mapGeom(id,m);
     e.style.left=g.x*c+'px'; e.style.top=g.y*c+'px'; e.style.width=g.w*c+'px'; e.style.height=g.h*c+'px';
-    const src=mapSrc(m); const im=e.firstChild; if(im.dataset.src!==src){ im.dataset.src=src; if(src) im.src=src; else im.removeAttribute('src'); }
+    const src=mapSrc(m); const im=e.firstChild; if(im.dataset.src!==src){ im.dataset.src=src; im.dataset.tries='0'; if(src) im.src=src; else im.removeAttribute('src');
+      im.onerror=()=>{ const n=+im.dataset.tries||0; if(n<4&&im.dataset.src){ im.dataset.tries=String(n+1); setTimeout(()=>{ if(im.dataset.src) im.src=im.dataset.src+(im.dataset.src.includes('?')?'&':'?')+'r='+(n+1); },800*(n+1)); } }; }
     e.classList.toggle('msel',selMap===id); e.classList.toggle('locked',!!m.locked);
     const lb=e.children[2]; lb.textContent=(m.locked?'🔒 ':'')+String(m.name||'Map').slice(0,40); lb.style.fontSize=Math.max(12,14/view.s)+'px';
     const h=e.children[1]; const hs=Math.max(28,28/view.s); h.style.width=h.style.height=hs+'px'; h.style.right=h.style.bottom=(-hs/2)+'px';
