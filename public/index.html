@@ -1241,7 +1241,7 @@ function paintFog(a,b,v){
 }
 function boxCells(a,b){ return [Math.floor(Math.min(a.x,b.x)),Math.floor(Math.min(a.y,b.y)),Math.floor(Math.max(a.x,b.x)),Math.floor(Math.max(a.y,b.y))]; }
 function fogFill(x0,y0,x1,y1,v){ if((x1-x0+1)*(y1-y0+1)>40000) return toast('That area is too big — try a smaller box.'); fogBegin(); for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) fogSetSquare(x,y,v); fogEnd(); render(); queueFogSend(); }
-function isInFog(t,p){ if(!game.fog||t.kind==='pc'||isMine(t)) return false; const z=clamp(num(t.size,1),0.25,20); return !fogGet(Math.floor((p.x+z/2)*FOGR),Math.floor((p.y+z/2)*FOGR)); }
+function isInFog(t,p){ if(!game.fog||t.kind==='pc'||isMine(t)) return false; const z=clamp(num(t.size,1),0.25,20); return !fogGet(Math.floor((p.x+z/2)*FOGR),Math.floor((p.y+tokH(t)/2)*FOGR)); }
 const fogCv=$('#fog'); let fogPat=null;
 function fogPattern(g){
   if(fogPat) return fogPat;
@@ -1726,7 +1726,10 @@ function casterId(){
   const mine=[...tokens.entries()].filter(([,t])=>isMine(t)); const pc=mine.find(([,t])=>t.kind==='pc');
   return (pc||mine[0]||[])[0]||null;
 }
-function tokCenter(id){ const t=tokens.get(id), p=curPos(id,t), z=num(t.size,1); return {x:p.x+z/2,y:p.y+z/2,z}; }
+// A token is size squares wide and th squares tall (th unset = square)
+function tokW(t){ return clamp(num(t&&t.size,1),0.25,20); }
+function tokH(t){ return t&&t.th!=null&&t.th!==''?clamp(num(t.th,1),0.25,20):tokW(t); }
+function tokCenter(id){ const t=tokens.get(id), p=curPos(id,t), z=tokW(t); return {x:p.x+z/2,y:p.y+tokH(t)/2,z:Math.max(z,tokH(t))}; }
 function showCast(){ castAim=null; castPreview=null; select(null); openPanel('cast','Cast a spell'); fillCast(); }
 function fillCast(){
   if(mode!=='cast') return; pbody.textContent='';
@@ -2162,7 +2165,7 @@ function fillDraw(){
 function contentBounds(){
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; const c=game.cell;
   for(const m of maps.values()){ if(!okMap(m)) continue; x0=Math.min(x0,+m.x); y0=Math.min(y0,+m.y); x1=Math.max(x1,+m.x+ +m.w); y1=Math.max(y1,+m.y+ +m.h); }
-  for(const t of tokens.values()){ const z=num(t.size,1); x0=Math.min(x0,num(t.x)); y0=Math.min(y0,num(t.y)); x1=Math.max(x1,num(t.x)+z); y1=Math.max(y1,num(t.y)+z); }
+  for(const t of tokens.values()){ const z=num(t.size,1); x0=Math.min(x0,num(t.x)); y0=Math.min(y0,num(t.y)); x1=Math.max(x1,num(t.x)+z); y1=Math.max(y1,num(t.y)+tokH(t)); }
   if(x0===Infinity){ x0=0;y0=0;x1=24;y1=16; }
   return [x0*c,y0*c,(x1-x0)*c,(y1-y0)*c];
 }
@@ -2216,7 +2219,7 @@ function mapSrc(m){ if(m.kind==='image'&&okId(m.img)) return imgUrl(m.img); if(m
 function mapGeom(id,m){ if(mapDrag&&mapDrag.id===id) return mapDrag.cur; return {x:+m.x,y:+m.y,w:+m.w,h:+m.h}; }
 // The top-most map under a square "owns" whatever stands on it.
 function topMapAt(x,y){ let best=null,bz=-Infinity; for(const [id,m] of maps){ if(!okMap(m)) continue; if(x>=+m.x&&x<+m.x+ +m.w&&y>=+m.y&&y<+m.y+ +m.h&&num(m.z)>=bz){ bz=num(m.z); best=id; } } return best; }
-function tokensOnMap(mid){ const out=[]; for(const [id,t] of tokens){ const z=clamp(num(t.size,1),0.25,20); if(topMapAt(num(t.x)+z/2,num(t.y)+z/2)===mid) out.push(id); } return out; }
+function tokensOnMap(mid){ const out=[]; for(const [id,t] of tokens){ const z=clamp(num(t.size,1),0.25,20); if(topMapAt(num(t.x)+z/2,num(t.y)+tokH(t)/2)===mid) out.push(id); } return out; }
 function curPos(id,t,depth=0){
   if(localDrag&&localDrag.id===id) return {x:localDrag.x,y:localDrag.y};
   if(localDrag&&localDrag.moved&&multi.size>1&&multi.has(id)&&multi.has(localDrag.id)&&!(t.on&&multi.has(t.on))) return {x:num(t.x)+localDrag.x-localDrag.ox,y:num(t.y)+localDrag.y-localDrag.oy};
@@ -2264,8 +2267,8 @@ function tokFit(t){ // the picture's own box inside the token's square, as fract
   const ar=clamp(i.ar,.05,20), w=ar>=1?1:ar, h=ar>=1?1/ar:1;
   return {x:(1-w)/2,y:(1-h)/2,w,h,i};
 }
-function tokRectSq(id,t,p){ const z=clamp(num(t.size,1),0.25,20), f=tokFit(t); p=p||curPos(id,t);
-  return f?{x:p.x+f.x*z,y:p.y+f.y*z,w:f.w*z,h:f.h*z}:{x:p.x,y:p.y,w:z,h:z}; }
+function tokRectSq(id,t,p){ const z=tokW(t), h=tokH(t), f=h===z?tokFit(t):null; p=p||curPos(id,t);
+  return f?{x:p.x+f.x*z,y:p.y+f.y*z,w:f.w*z,h:f.h*z}:{x:p.x,y:p.y,w:z,h}; }
 function solidAt(te,cx,cy){ // is there picture (not see-through) at this screen point?
   const t=tokens.get(te.dataset.id), f=t&&tokFit(t); if(!f) return true;
   const r=te.getBoundingClientRect(), a=-(parseFloat(te.children[0].style.rotate)||0)*Math.PI/180;
@@ -2285,7 +2288,7 @@ function pickTok(e){ // the token under the pointer, looking through see-through
   return null;
 }
 function mountAt(id,x,y){ // the smallest token under this one's center that can carry it
-  const t=tokens.get(id), z=clamp(num(t.size,1),0.25,20), cx=x+z/2, cy=y+z/2; let best=null, area=1e9;
+  const t=tokens.get(id), z=tokW(t), cx=x+z/2, cy=y+tokH(t)/2; let best=null, area=1e9;
   for(const [cid,c] of tokens){ if(cid===id||carries(id,cid)||hiddenFromMe(c)) continue;
     const cz=clamp(num(c.size,1),0.25,20); if(!(cz>z||c.mount===true)) continue;
     const R=tokRectSq(cid,c); // only the picture itself, not the empty square around a long boat
@@ -2320,11 +2323,11 @@ function doRender(){
   for(const [id,t] of tokens){
     let e=els.get(id);
     if(!e){ e=el('div',{class:'tok','data-id':id},[el('div',{class:'face'}),el('div',{class:'hp'},[el('i')]),el('div',{class:'badge'}),el('div',{class:'lbl'}),el('div',{class:'dist'}),el('div',{class:'fxw'}),el('div',{class:'vtag'}),el('div',{class:'rot',title:'Drag to turn it (snaps every 15°; hold Shift for free turning)',text:'⟳'}),el('div',{class:'rotdeg'})]); els.set(id,e); tokLayer.append(e); }
-    const p=curPos(id,t), size=clamp(num(t.size,1),0.25,20), sz=size*c;
-    const fit=tokFit(t), fw=fit?fit.w*sz:sz, fh=fit?fit.h*sz:sz;
+    const p=curPos(id,t), size=tokW(t), sz=size*c, szh=tokH(t)*c, rect=szh!==sz;
+    const fit=rect?null:tokFit(t), fw=fit?fit.w*sz:sz, fh=fit?fit.h*sz:szh;
     e.style.width=fw+'px'; e.style.height=fh+'px';
     e.style.left=(game.offX+p.x*c+(fit?fit.x*sz:0))+'px'; e.style.top=(game.offY+p.y*c+(fit?fit.y*sz:0))+'px';
-    e.style.setProperty('--c',okColor(t.color)?t.color:'#7f8c8d'); e.style.setProperty('--u',sz+'px');
+    e.style.setProperty('--c',okColor(t.color)?t.color:'#7f8c8d'); e.style.setProperty('--u',Math.min(sz,szh)+'px');
     const face=e.children[0], hp=e.children[1], badge=e.children[2], lbl=e.children[3], dist=e.children[4];
     drawFx(e.children[5],t,sz,c);
     const img=okId(t.img)?t.img:null;
@@ -2335,7 +2338,7 @@ function doRender(){
     face.textContent=img?'':initials(t.name);
     const cut=isCut(t);
     if(cut&&face.style.backgroundColor!=='transparent') face.style.backgroundColor='transparent'; else if(!cut) face.style.backgroundColor='';
-    face.style.fontSize=(sz*0.34)+'px';
+    face.style.fontSize=(Math.min(sz,szh)*0.34)+'px';
     lbl.textContent=t.name||''; lbl.style.fontSize=Math.max(9,c*0.19)+'px'; lbl.style.display=(t.name&&t.kind!=='object'||selected===id)&&t.name?'block':'none';
     const max=num(t.maxHp), cur=num(t.hp);
     if(max>0&&t.kind!=='object'){ hp.style.display='block'; const f=clamp(cur/max,0,1); hp.firstChild.style.width=(f*100)+'%'; hp.firstChild.style.background=f>.5?'#5fbf6a':f>.25?'#e3ae55':'#e0574f'; } else hp.style.display='none';
@@ -2457,7 +2460,7 @@ vp.addEventListener('pointermove',e=>{
   if(!ptrs.has(e.pointerId)) return;
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(rotDrag&&rotDrag.pid===e.pointerId){ const t=tokens.get(rotDrag.id); if(t){ const p=curPos(rotDrag.id,t), z=num(t.size,1), b=toBoard(e.clientX,e.clientY);
-      const cx=game.offX+(p.x+z/2)*game.cell, cy=game.offY+(p.y+z/2)*game.cell; let a=Math.atan2(b.y-cy,b.x-cx)*180/Math.PI+135; // the handle sits at the top-left corner
+      const cx=game.offX+(p.x+z/2)*game.cell, cy=game.offY+(p.y+tokH(t)/2)*game.cell; let a=Math.atan2(b.y-cy,b.x-cx)*180/Math.PI+135; // the handle sits at the top-left corner
       if(!e.shiftKey) a=Math.round(a/15)*15; rotDrag.a=(Math.round(a)%360+360)%360; render(); } return; }
   if(myRuler&&myRuler.pid===e.pointerId){ myRuler.b=rulerPoint(toCells(e.clientX,e.clientY)); drawRuler('me',{b:myRuler.b,s:mShape,r:mRule}); sendRuler(); return; }
   if(castAim&&castAim.down===e.pointerId){ if(castAim.c) aimAt(e.clientX,e.clientY); return; }
@@ -2599,7 +2602,7 @@ let mineIdx=0;
 $('#bMine').onclick=()=>{
   const mine=[...tokens.entries()].filter(([,t])=>isMine(t)); if(!mine.length) return;
   const [id,t]=mine[mineIdx++%mine.length]; const c=game.cell, z=num(t.size,1);
-  centerOn(game.offX+(num(t.x)+z/2)*c, game.offY+(num(t.y)+z/2)*c); select(id);
+  centerOn(game.offX+(num(t.x)+z/2)*c, game.offY+(num(t.y)+tokH(t)/2)*c); select(id);
 };
 document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName)) return;
@@ -2850,9 +2853,11 @@ function showToken(){
   const sws=el('div',{class:'chips'}); const swBtns={};
   for(const c of COLORS){ swBtns[c]=el('button',{class:'sw',style:`background:${c}`,'aria-label':'color',onclick:()=>{saveToken(id,{color:c,colorSet:true});fillToken();}}); sws.append(swBtns[c]); }
   const sizes=el('div',{class:'chips'}); const sizeBtns={};
-  for(const [s,l] of [[0.5,'Tiny'],[1,'Medium'],[2,'Large'],[3,'Huge'],[4,'Garg.']]){ sizeBtns[s]=el('button',{class:'chip',text:l,onclick:()=>{saveToken(id,{size:s});fillToken();}}); sizes.append(sizeBtns[s]); }
+  for(const [s,l] of [[0.5,'Tiny'],[1,'Medium'],[2,'Large'],[3,'Huge'],[4,'Garg.']]){ sizeBtns[s]=el('button',{class:'chip',text:l,onclick:()=>{saveToken(id,{size:s,th:null});fillToken();}}); sizes.append(sizeBtns[s]); }
   const sizeIn=el('input',{class:'in',type:'number',min:'0.25',max:'20',step:'0.5',style:'width:84px;flex:none'});
   sizeIn.addEventListener('change',()=>{saveToken(id,{size:clamp(num(sizeIn.value,1),0.25,20)});fillToken();});
+  const tallIn=el('input',{class:'in',type:'number',min:'0.25',max:'20',step:'0.5',style:'width:84px;flex:none'}); // squares tall: make a rectangle (a wagon, a wall, a long table)
+  tallIn.addEventListener('change',()=>{ const v=tallIn.value===''?null:clamp(num(tallIn.value,1),0.25,20), t=tokens.get(id); const th=v!=null&&v===tokW(t)?null:v; saveToken(id,{th,...(th!=null&&(t.shape||'circle')==='circle'?{shape:'square',sq:true}:{})}); fillToken(); }); // a rectangle, not an oval
   const shapes=el('div',{class:'chips'}); const shapeBtns={};
   for(const [s,l] of [['figure','🧍 Picture only'],['circle','● Round'],['square','■ Square']]){ shapeBtns[s]=el('button',{class:'chip',text:l,onclick:()=>{saveToken(id,{shape:s,sq:s==='square'});fillToken();}}); shapes.append(shapeBtns[s]); }
 
@@ -2910,7 +2915,7 @@ function showToken(){
     field('Color & outline',el('div',{},[sws,ols])),
     field('Appearance',el('div',{},[viss,visHint])),
     field('Rotate',rotRow),
-    field('Size',el('div',{},[sizes,el('div',{class:'row',style:'margin-top:8px'},[el('span',{class:'hint',style:'margin:0',text:'Squares wide'}),sizeIn])])),
+    field('Size',el('div',{},[sizes,el('div',{class:'row',style:'margin-top:8px;flex-wrap:wrap;gap:8px'},[el('span',{class:'hint',style:'margin:0'},['Squares wide']),sizeIn,el('span',{class:'hint',style:'margin:0'},['× tall']),tallIn])])),
     el('div',{class:'sec'},[el('label',{class:'tog'},[el('span',{text:'Snap to squares when moving (just you)'}),snapC])]),
     field('Style',el('div',{},[shapes,shapeHint])),
     el('div',{class:'sec'},[el('label',{text:'Hit points'}),el('div',{class:'row'},[hpIn,el('span',{text:'/',style:'flex:none;color:var(--mute)'}),maxIn]),
@@ -2926,7 +2931,7 @@ function showToken(){
   );
   if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>{ if(n!==snapC&&n!==saveBtn) n.disabled=true; });
   if(!amDM()&&!isMine(t)){ del.disabled=true; del.title='Only the DM or its player can delete it'; }
-  tokUI={id,rotLab,rideBox,spellBox,modIn,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
+  tokUI={id,rotLab,rideBox,spellBox,modIn,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,tallIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
   fillToken();
 }
 function setVal(inp,v){ if(document.activeElement!==inp) inp.value=v; }
@@ -2936,8 +2941,8 @@ function fillToken(){
   setVal(u.name,t.name||'');
   for(const k in u.kindBtns) u.kindBtns[k].classList.toggle('on',(t.kind||'pc')===k);
   for(const c in u.swBtns) u.swBtns[c].classList.toggle('on',t.color===c);
-  for(const s in u.sizeBtns) u.sizeBtns[s].classList.toggle('on',num(t.size,1)===+s);
-  setVal(u.sizeIn,num(t.size,1));
+  for(const s in u.sizeBtns) u.sizeBtns[s].classList.toggle('on',num(t.size,1)===+s&&tokH(t)===tokW(t));
+  setVal(u.sizeIn,num(t.size,1)); setVal(u.tallIn,tokH(t));
   for(const s in u.shapeBtns) u.shapeBtns[s].classList.toggle('on',(isCut(t)?'figure':(t.shape==='figure'&&!t.img)?'circle':(t.shape||'circle'))===s);
   setVal(u.hpIn,num(t.hp)); setVal(u.maxIn,num(t.maxHp)); setVal(u.acIn,num(t.ac,10)); setVal(u.initIn,t.init===''||t.init==null?'':num(t.init)); setVal(u.modIn,num(t.initMod)?fmtMod(num(t.initMod)):'');
   const cs=Array.isArray(t.conds)?t.conds:[]; for(const c in u.condBtns) u.condBtns[c].classList.toggle('on',cs.includes(c));
@@ -3016,10 +3021,10 @@ function fillRide(u,t){
     el('button',{class:'big',style:'flex:none;padding:0 14px',text:'Everyone off',onclick:()=>{ for(const [rid_] of mine){ const r=tokens.get(rid_); if(r&&canEdit(r)) saveToken(rid_,{on:null}); } fillToken(); }})]));
   if(!on&&can){ // nearby tokens it could climb onto
     const p=curPos(id,t), z=num(t.size,1), near=[...tokens.entries()].filter(([cid,c])=>cid!==id&&!carries(id,cid)&&!hiddenFromMe(c))
-      .map(([cid,c])=>{ const q=curPos(cid,c), cz=num(c.size,1); return [cid,c,Math.max(0,Math.abs((q.x+cz/2)-(p.x+z/2))-cz/2-z/2,Math.abs((q.y+cz/2)-(p.y+z/2))-cz/2-z/2)]; })
+      .map(([cid,c])=>{ const q=curPos(cid,c), cz=num(c.size,1); return [cid,c,Math.max(0,Math.abs((q.x+cz/2)-(p.x+z/2))-cz/2-z/2,Math.abs((q.y+tokH(c)/2)-(p.y+tokH(t)/2))-tokH(c)/2-tokH(t)/2)]; })
       .filter(([,c,dd])=>dd<=1.01&&(num(c.size,1)>z||c.mount===true)).sort((a,b)=>a[2]-b[2]).slice(0,6);
     if(near.length){ const ch=el('div',{class:'chips'}); for(const [cid,c] of near) ch.append(el('button',{class:'chip',text:'🐎 Get on '+String(c.name||'token').slice(0,18),onclick:()=>{
-        const q=curPos(cid,c), cz=num(c.size,1); const inside=p.x+z/2>=q.x&&p.x+z/2<=q.x+cz&&p.y+z/2>=q.y&&p.y+z/2<=q.y+cz;
+        const q=curPos(cid,c), cz=num(c.size,1); const inside=p.x+z/2>=q.x&&p.x+z/2<=q.x+cz&&p.y+tokH(t)/2>=q.y&&p.y+tokH(t)/2<=q.y+tokH(c);
         saveToken(id,inside?{on:cid}:{on:cid,x:Math.round((q.x+(cz-z)/2)*1000)/1000,y:Math.round((q.y+(cz-z)/2)*1000)/1000}); fillToken(); toast(`🐎 ${String(t.name||'Token').slice(0,24)} ${rideWord(c)[0]} ${String(c.name||'it').slice(0,24)}`); }})); box.append(ch); }
   }
   if(can){ const m=el('input',{type:'checkbox'}); m.checked=t.mount===true; m.addEventListener('change',()=>{ saveToken(id,{mount:m.checked}); fillToken(); });
@@ -3067,7 +3072,7 @@ function buildFxAdd(u){
    Looks (characters and tokens) can come from your account library, which follows you to
    every table, or from the older per-table bank. Spells live only in the library. */
 const LOOK=['name','img','shape','color','size','fx','kind','ol'];              // what Swap changes
-const SAVED=[...LOOK,'hp','maxHp','ac','notes'];                          // what Save keeps
+const SAVED=[...LOOK,'th','hp','maxHp','ac','notes'];                          // what Save keeps
 const libImgUrl=id=>'/api/lib/img/'+id;
 function lookImgUrl(look){ const d=look.data; if(look.src==='lib') return /^[A-Za-z0-9]{16,64}$/.test(d.libImg||'')?libImgUrl(d.libImg):null; return okId(d.img)?imgUrl(d.img):null; }
 function lookPic(look){
@@ -3930,7 +3935,7 @@ function turnCard(list,going){
   const mine=!amDM()&&isMine(t), hid=hiddenFromMe(t);
   const pic=el('div',{class:'tcpic'}); if(!hid&&t.img) pic.style.backgroundImage=`url("${imgUrl(t.img)}")`; else pic.textContent=hid?'🎲':nm(t).slice(0,1).toUpperCase(); if(hid) pic.style.setProperty('--pc','#555'); pic.style.setProperty('--pc',okColor(t.color)?t.color:'#888');
   card.append(el('div',{class:'row'},[round,pic,el('div',{class:'tcwho'},[el('b',{text:mine?'Your turn!':hid?'The DM’s turn':`${nm(t)}’s turn`}),el('small',{text:nxt&&nxt[0]!==game.turn?`Up next: ${nm(nxt[1])}`:'—'})])]));
-  card.addEventListener('click',e=>{ if(e.target.closest('button')||hid) return; const c=game.cell, z=num(t.size,1); centerOn(game.offX+(num(t.x)+z/2)*c, game.offY+(num(t.y)+z/2)*c); });
+  card.addEventListener('click',e=>{ if(e.target.closest('button')||hid) return; const c=game.cell, z=num(t.size,1); centerOn(game.offX+(num(t.x)+z/2)*c, game.offY+(num(t.y)+tokH(t)/2)*c); });
   if(amDM()) btns.append(el('button',{class:'big',text:'◀ Back',onclick:()=>step(-1)}),el('button',{class:'big gold',text:'Next turn ▶',onclick:()=>step(1)}));
   else if(mine) btns.append(el('button',{class:'big',text:'✨ Cast a spell',onclick:showCast}),el('button',{class:'big gold',text:'✓ End my turn',onclick:()=>{ endMyTurn(); setTimeout(fillTurns,60); }}));
   else btns.append(el('p',{class:'hint',style:'margin:0',text:hid?'The DM is taking a turn.':`Waiting for ${nm(t)} — you can move and cast on your turn.`}));
@@ -3957,7 +3962,7 @@ function turnRow(id,t,inList){
     can?el('button',{class:'more'+(moreOpen===id?' on':''),title:'More: conditions, appearance, AC…',text:'⋯',onclick:e=>{ e.stopPropagation(); moreOpen=moreOpen===id?null:id; hpOpen=null; fillTurns(); }}):'',
     ini,
     ...(inList&&amDM()?[el('div',{class:'mvs'},[el('button',{class:'mv',text:'▲',title:'Earlier',onclick:e=>{ e.stopPropagation(); moveInOrder(id,-1); }}),el('button',{class:'mv',text:'▼',title:'Later',onclick:e=>{ e.stopPropagation(); moveInOrder(id,1); }})])]:[])]);
-  row.addEventListener('click',e=>{ if(e.target.closest('button,input')) return; const c=game.cell; const s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+s/2)*c); });
+  row.addEventListener('click',e=>{ if(e.target.closest('button,input')) return; const c=game.cell; const s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+tokH(t)/2)*c); });
   if(moreOpen===id&&can) return el('div',{},[row,moreEditor(id,t)]);
   if(hpOpen!==id||!can) return row;
   // damage / heal right here
@@ -4030,7 +4035,7 @@ function step(dir){
   const [id,t]=list[i]; const newRound=round>game.round;
   grouped(()=>{ saveGame(game.rollCall?{turn:id,round,rollCall:false}:{turn:id,round}); if(newRound) tickSpells(); });
   announceTurn(null);
-  const c=game.cell, s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+s/2)*c);
+  const c=game.cell, s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c, game.offY+(num(t.y)+tokH(t)/2)*c);
   fillTurns();
 }
 
@@ -4092,7 +4097,7 @@ initBar.addEventListener('pointermove',e=>{
 });
 const ibUp=e=>{
   const d=ibDrag; if(!d||e.pointerId!==d.pid) return; ibDrag=null;
-  if(!d.moved){ const t=tokens.get(d.id); if(t){ const c=game.cell, s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c,game.offY+(num(t.y)+s/2)*c); if(canEdit(t)) select(d.id); } initBar.dataset.k=''; renderInitBar(); return; }
+  if(!d.moved){ const t=tokens.get(d.id); if(t){ const c=game.cell, s=num(t.size,1); centerOn(game.offX+(num(t.x)+s/2)*c,game.offY+(num(t.y)+tokH(t)/2)*c); if(canEdit(t)) select(d.id); } initBar.dataset.k=''; renderInitBar(); return; }
   const items=[...initBar.querySelectorAll('.ibit')].filter(x=>x!==d.el), x=e.clientX;
   let at=items.findIndex(it=>{ const r=it.getBoundingClientRect(); return x<r.left+r.width/2; }); if(at<0) at=items.length;
   const ids=items.map(it=>it.dataset.id); ids.splice(at,0,d.id);

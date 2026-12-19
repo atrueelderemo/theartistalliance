@@ -85,6 +85,7 @@ function cleanBankItem(t) {
     kind: BANK_KINDS.has(t.kind) ? t.kind : "pc",
     color: okColor(t.color) ? t.color : "#2980b9",
     size: numOr(t.size, 1, 0.25, 20),
+    th: t.th == null || t.th === "" ? null : numOr(t.th, 1, 0.25, 20), // squares tall (null = square)
     shape: BANK_SHAPES.has(t.shape) ? t.shape : "circle",
     img: okId(t.img) ? t.img : null,
     hp: numOr(t.hp, 10, -9999, 99999), maxHp: numOr(t.maxHp, 10, 0, 99999), ac: numOr(t.ac, 10, 0, 99),
