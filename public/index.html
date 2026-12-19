@@ -1783,8 +1783,9 @@ function castBuff(id){
 }
 // ---- joining as a player: sign in, then pick or make your character ----
 let gateShown=null, gateWatching=false, accountChecked=false;
+let switchingKey=false;
 function checkGate(){
-  if(!roomCode||!everConnected||!accountChecked) return;
+  if(!roomCode||!everConnected||!accountChecked||switchingKey) return;
   const need=!gateWatching&&!amDM()&&Array.isArray(meta.dm)&&meta.dm.length>0;
   if(!need){ if(gateShown) hideGate(); return; }
   if(!account) return showGate('signin');
@@ -1816,7 +1817,7 @@ function showGate(step,force){
     file.addEventListener('change',()=>{ pic=file.files[0]||null; picBtn.textContent=pic?'🖼 '+pic.name.slice(0,28):'🖼 Pick a picture (optional)'; if(pic&&!name.value.trim()) name.value=cleanName(pic.name); });
     const go=el('button',{class:'big gold',style:'width:100%;margin-top:10px',text:'Create my character',onclick:async()=>{
       const nm=name.value.trim().slice(0,30); if(!nm){ name.focus(); return toast('Give your character a name.'); }
-      go.disabled=true; let img=null; if(pic){ img=await upload(pic,TOKEN_PX); if(!img){ go.disabled=false; return; } }
+      if(placingChar) return; placingChar=true; go.disabled=true; let img=null; try{ if(pic){ img=await upload(pic,TOKEN_PX); if(!img){ go.disabled=false; return; } } } finally { placingChar=false; }
       const {x,y}=centerCell();
       const id=createToken({all:false,name:nm,kind:'pc',color:myColor,size:1,shape:img?'figure':'circle',x,y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img,createdBy:myId||null});
       hideGate(); select(id); saveToLibrary(tokens.get(id)); }});
@@ -1824,11 +1825,18 @@ function showGate(step,force){
   }
   $('#lobby').style.display='flex';
 }
+let placingChar=false;
 async function placeCharacter(look){
-  const d=look.data, {x,y}=centerCell(num(d.size,1)), t={x,y,init:'',conds:[]};
-  for(const k of SAVED) t[k]=k==='fx'?cleanFx(d.fx):(d[k]===undefined?null:d[k]);
-  t.kind='pc'; t.all=false; t.img=await tableImgFor(look);
-  const id=createToken(t); hideGate(); select(id); toast(`${String(d.name||'Your character').slice(0,30)} joined the table.`);
+  if(placingChar) return; placingChar=true; // one tap is enough — picture copying can take a moment
+  $('#lobbybox').querySelectorAll('button').forEach(b=>b.disabled=true); toast('Joining the table…');
+  try{
+    const d=look.data, {x,y}=centerCell(num(d.size,1)), t={x,y,init:'',conds:[]};
+    for(const k of SAVED) t[k]=k==='fx'?cleanFx(d.fx):(d[k]===undefined?null:d[k]);
+    t.kind='pc'; t.all=false; t.img=await tableImgFor(look);
+    const have=[...tokens.entries()].find(([,o])=>isMine(o)&&o.kind==='pc'&&String(o.name||'').toLowerCase()===String(t.name||'').toLowerCase());
+    if(have){ hideGate(); select(have[0]); return; } // already here
+    const id=createToken(t); hideGate(); select(id); toast(`${String(d.name||'Your character').slice(0,30)} joined the table.`);
+  } finally { placingChar=false; }
 }
 
 /* ---------------- drawing on the map: pen, line, box, circle — with textures ----------------
@@ -3189,7 +3197,7 @@ function setSignedOut(){ myTables=null; session=null; account=null; library=[]; 
 // Your account carries your player identity, so you're the same player on every device.
 function adoptKey(k){
   if(!/^[0-9a-f]{32,64}$/.test(k||'')||k===myKey) return false;
-  myKey=k; ls.set('key',k);
+  myKey=k; ls.set('key',k); switchingKey=true; if(gateShown==='char') hideGate();
   if(roomCode){ toast('Signed in — reconnecting as you…'); setTimeout(()=>location.reload(),800); }
   return true;
 }

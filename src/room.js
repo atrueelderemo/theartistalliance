@@ -248,6 +248,12 @@ export async function handleMessage(store, sockets, ws, raw) {
         delete patch.owner; delete patch.owners; delete patch.all; // only the DM decides who controls a token
         if (patch.vis === "hidden") patch.vis = "invis"; // only the DM can hide a token from players
         if (!cur) { patch.owner = me.pid; patch.owners = [me.pid]; patch.all = wantAll !== false; } // a player's new token is theirs (and open to all unless it's their character)
+        if (!cur && patch.kind === "pc" && patch.all === false) { // their character: never place the same one twice (double taps, two devices)
+          const nm = clean(patch.name, 40).toLowerCase();
+          for (const [k, t] of await store.list("tok:")) if (t && t.kind === "pc" && t.all === false && owns(t, me.pid) && clean(t.name, 40).toLowerCase() === nm) {
+            send(ws, { t: "tokdel", id: m.id }); return deny(ws, "Your character is already on the map.");
+          }
+        }
       } else {
         if ("all" in patch) patch.all = patch.all === true;
         if ("owners" in patch) {
