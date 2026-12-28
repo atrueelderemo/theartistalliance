@@ -6,6 +6,7 @@ A live, shared battle map for D&D and other tabletop games. Start a table, send 
 
 ## How it runs
 
+- **Character sheets** — abilities, saves, skills, attacks, spells and slots, things you use up, gear and found treasure, companions, personality. Tap anything to roll it; the DM asks for saves and applies damage; print a clean sheet any time. Kept with the character in your library.
 - `public/index.html` — the whole front end (one file).
 - `src/worker.js` — a Cloudflare Worker that serves the page and routes each table to its own **Durable Object**, which stores the table (tokens, map, rolls, uploaded images) and relays live moves over WebSockets.
 - `src/room.js` — the table's game logic, shared with the local test server.

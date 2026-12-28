@@ -272,6 +272,121 @@ body:has(#panel.open) #initbar{max-width:calc(100vw - 390px)}
 .ienm{flex:1;min-width:0;display:flex;flex-direction:column} .ienm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ienm small{color:var(--mute);font-size:12px}
 .turnrow .more{width:30px;height:32px;flex:none;border-radius:9px;border:1px solid var(--line);background:#120f14;font-weight:900;padding:0;color:var(--mute)}
 .turnrow .more.on{border-color:var(--gold);color:var(--gold2)}
+
+/* ---- character sheet ---- */
+#sheetwrap{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(6,5,8,.62);backdrop-filter:blur(3px)}
+#sheetwrap.open{display:flex}
+.sheetbox{width:min(680px,100vw);height:min(92vh,980px);background:#141116;border:1px solid #4a3d2a;border-radius:20px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,.7),inset 0 0 0 1px rgba(227,174,85,.08)}
+@media (max-width:720px){ .sheetbox{width:100vw;height:100%;border-radius:0;border:0} }
+.shead{padding:14px 16px 0;background:radial-gradient(120% 140% at 0% 0%,#3a2a12 0%,#1d1610 45%,#141116 100%);border-bottom:1px solid #3a3020;position:relative}
+.shead::after{content:'';position:absolute;left:16px;right:16px;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(227,174,85,.6),transparent)}
+.srow{display:flex;align-items:center;gap:10px} .srow.tight{gap:5px}
+.spic{width:58px;height:58px;border-radius:50%;flex:none;background:#2a2430 center/cover;border:3px solid var(--pc);box-shadow:0 0 0 3px rgba(0,0,0,.4),0 0 18px rgba(227,174,85,.25);display:flex;align-items:center;justify-content:center;font:700 24px Cinzel,serif}
+.stitle{flex:1;min-width:0} .sname{font:700 26px/1.1 Cinzel,serif;color:var(--gold2);letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 2px 12px rgba(227,174,85,.25)}
+.ssub{color:var(--mute);font-size:13px;margin-top:2px}
+.sx{flex:none;width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--mute);font-size:16px}
+.squick{display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr 1fr;gap:7px;margin-top:12px}
+.sq{background:linear-gradient(180deg,#221d25,#18151b);border:1px solid #3d3542;border-radius:12px;padding:7px 4px 6px;text-align:center;color:var(--text);position:relative}
+button.sq{cursor:pointer} button.sq:active{transform:translateY(1px)}
+.sq b{display:block;font:700 21px/1.1 Inter,sans-serif} .sq b small{font-size:13px;color:var(--mute);font-weight:500}
+.sq span{display:block;font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-top:2px}
+.sq.hp{text-align:left;padding:7px 10px 6px} .sq.hp b{color:#8fe39a}
+.hpbar{height:5px;border-radius:3px;background:#0d0b0f;overflow:hidden;margin-bottom:4px} .hpbar i{display:block;height:100%;border-radius:3px}
+.sq.shield{clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%);border-radius:10px 10px 0 0;background:linear-gradient(180deg,#2c2414,#1a160f);border-color:rgba(227,174,85,.55);padding-bottom:12px}
+.sq.shield b{color:var(--gold2)}
+.stools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
+.smodes{display:flex;gap:4px} .smodes .chip,.stools>.chip{height:30px;font-size:12px;padding:0 10px}
+.stabs{display:flex;gap:2px;margin-top:8px;overflow-x:auto;scrollbar-width:none} .stabs::-webkit-scrollbar{display:none}
+.stab{flex:1;min-width:64px;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);font:600 13px Inter,sans-serif;padding:9px 4px}
+.stab.on{color:var(--gold2);border-color:var(--gold)}
+.sbody{flex:1;overflow-y:auto;padding:6px 16px 24px;-webkit-overflow-scrolling:touch}
+.slab{display:flex;align-items:center;gap:10px;margin:16px 2px 8px;font:700 12px Cinzel,serif;letter-spacing:.12em;text-transform:uppercase;color:#d8b77a}
+.slab::before,.slab::after{content:'';height:1px;background:linear-gradient(90deg,rgba(227,174,85,.45),transparent);flex:1}
+.slab::before{background:linear-gradient(270deg,rgba(227,174,85,.45),transparent);max-width:18px}
+.slab small{font:500 11px Inter,sans-serif;letter-spacing:0;text-transform:none;color:#7d766c;order:3}
+.sabs{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+@media (max-width:520px){ .sabs{grid-template-columns:repeat(3,1fr)} .squick{grid-template-columns:1.6fr 1fr 1fr 1fr} .squick .sq:last-child{display:none} }
+.sab{position:relative;background:radial-gradient(120% 90% at 50% 0%,#2a2330,#17141a);border:1px solid #463c4d;border-radius:14px 14px 22px 22px;padding:8px 4px 10px;text-align:center;color:var(--text);box-shadow:inset 0 0 0 3px #141116,inset 0 0 0 4px rgba(227,174,85,.18)}
+button.sab{cursor:pointer} button.sab:active{transform:translateY(1px)}
+.sab small{display:block;font:700 11px Cinzel,serif;letter-spacing:.12em;color:var(--mute)} .sab b{display:block;font:700 27px/1.15 Inter,sans-serif}
+.sab i{display:inline-block;font-style:normal;font-size:11.5px;color:#cfc6b9;background:#0f0d11;border:1px solid #3d3542;border-radius:10px;padding:0 8px;margin-top:2px}
+.sab.hi{border-color:rgba(227,174,85,.6);box-shadow:inset 0 0 0 3px #141116,inset 0 0 0 4px rgba(227,174,85,.45),0 0 16px rgba(227,174,85,.12)} .sab.hi b{color:var(--gold2)}
+.sab .sin{width:56px;margin-top:3px}
+.slist{background:#19161c;border:1px solid #332c38;border-radius:14px;overflow:hidden}
+.slist.two{display:grid;grid-template-columns:1fr 1fr} .slist.two .sline{border-top:1px solid #29232d} .slist.two .sline:nth-child(odd){border-right:1px solid #29232d}
+.slist.two .sline:nth-child(-n+2){border-top:0}
+@media (max-width:420px){ .slist.two .sline{font-size:12.5px;padding:7px 8px} }
+.sline{display:flex;align-items:center;gap:8px;padding:8px 11px;border:0;border-top:1px solid #29232d;background:none;color:var(--text);font:14px Inter,sans-serif;text-align:left;width:100%}
+.slist>.sline:first-child{border-top:0} button.sline{cursor:pointer} button.sline:active{background:#221d26}
+.sline .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .sline .nm small{color:#6f675e;font-size:10px}
+.sline.edit{flex-wrap:wrap} .sline.edit .sin{flex:1;min-width:80px}
+.pd{width:13px;height:13px;border-radius:50%;border:1.6px solid #6b6370;flex:none} .pd.on{background:var(--gold);border-color:var(--gold);box-shadow:0 0 8px rgba(227,174,85,.5)} .pd.ex{box-shadow:0 0 0 2px #141116,0 0 0 3.5px var(--gold)}
+.mv{font-weight:700;min-width:38px;text-align:center;background:#0f0d11;border:1px solid #3d3542;border-radius:9px;padding:2px 0;font-size:13.5px} .mv.g{color:var(--gold2);border-color:rgba(227,174,85,.5)}
+.dis{color:#e0844f;font-size:11px}
+.snote{margin-top:8px;font-size:12px;color:#e2b06b;background:#2a2113;border:1px dashed rgba(227,174,85,.45);border-radius:10px;padding:7px 10px}
+.schips{display:flex;flex-wrap:wrap;gap:6px} .chip.g{border-color:rgba(227,174,85,.5);color:var(--gold2)} .chip.mini{height:26px;padding:0 8px;font-size:11.5px} .chip.gold.on,.chip.on.gold{background:var(--gold);color:#1b1206}
+.stext{white-space:pre-wrap;color:#d8d0c4;font-size:13.5px;line-height:1.5;background:#19161c;border:1px solid #332c38;border-radius:12px;padding:10px 12px;margin-top:8px}
+.sfl{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin-top:8px}
+.sin{background:#0f0d11;border:1px solid #3d3542;border-radius:9px;color:var(--text);padding:7px 9px;font:14px Inter,sans-serif;min-width:0}
+.sin.area{min-height:78px;resize:vertical;line-height:1.45}
+.sgrid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px} .sgrid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 10px}
+.satk{display:grid;grid-template-columns:1fr auto auto;gap:7px;align-items:center;padding:9px 11px;border-top:1px solid #29232d}
+.slist>.satk:first-child{border-top:0} .satk .nm b{display:block;font-size:14.5px} .satk .nm small{color:#7d766c;font-size:11.5px}
+.pill{min-width:48px;height:36px;border-radius:10px;background:#0f0d11;border:1px solid #3d3542;color:var(--text);font:700 14px Inter,sans-serif;padding:0 10px;cursor:pointer}
+.pill.d{color:#f5a77c;border-color:#5a3a2a;background:#1d1210}
+.sres{display:flex;align-items:center;gap:10px;padding:9px 11px;border-top:1px solid #29232d} .slist>.sres:first-child{border-top:0}
+.sres .nm{flex:1;min-width:0} .sres .nm b{display:block;font-size:14px} .sres .nm small{color:#7d766c;font-size:11px}
+.pips{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:58%}
+.pip{width:20px;height:20px;border-radius:50%;border:2px solid var(--gold);background:transparent;padding:0;cursor:pointer} .pip.f{background:radial-gradient(circle at 35% 30%,#ffe3a6,#e3ae55 60%,#9a6a22);box-shadow:0 0 8px rgba(227,174,85,.4)}
+.slvl{display:flex;align-items:center;gap:8px;padding:8px 11px;background:#201a26;font:700 12px Cinzel,serif;letter-spacing:.1em;text-transform:uppercase;color:#cdb6e6;border-top:1px solid #2e2635}
+.slist>.slvl:first-child{border-top:0} .slvl>*:last-child{margin-left:auto}
+.boxes{display:flex;gap:5px} .bx{width:20px;height:20px;border-radius:5px;border:2px solid #b07ad8;background:transparent;padding:0;cursor:pointer} .bx.f{background:#6c3f91;border-color:#6c3f91;box-shadow:inset 0 0 0 3px #201a26}
+.sspell{display:flex;align-items:center;gap:8px;padding:8px 11px;border-top:1px solid #29232d;font-size:14px}
+.sspell .nm{flex:1} .tag{font-size:10px;border:1px solid #5b5163;color:var(--mute);border-radius:6px;padding:1px 6px;font-weight:600;margin-left:6px}
+.sspell .cast{height:30px;padding:0 13px;border-radius:9px;background:#2a1f33;border:1px solid #5b3f73;color:#dcbaf7;font:600 12.5px Inter,sans-serif;cursor:pointer}
+.scoins{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.coin{display:flex;flex-direction:column;align-items:center;gap:3px;background:#19161c;border:1px solid #332c38;border-radius:12px;padding:6px 4px;font-size:11px;font-weight:700;color:var(--mute)}
+.coin.gp span{color:#e3ae55} .coin.pp span{color:#cfd8e3} .coin.sp span{color:#b9c0c8} .coin.cp span{color:#c98a5a} .coin.ep span{color:#9fc6a8}
+.coin .sin{width:100%;text-align:center;padding:5px} .coin b{font-size:16px;color:var(--text)}
+.sitem{display:flex;align-items:center;gap:10px;padding:9px 11px;border-top:1px solid #29232d} .slist>.sitem:first-child{border-top:0}
+.sitem .ic{width:30px;height:30px;border-radius:9px;background:#221d26;display:flex;align-items:center;justify-content:center;flex:none}
+.sitem .nm{flex:1;min-width:0} .sitem .nm b{font-size:14px} .sitem .nm small{display:block;color:#857c71;font-size:11.5px;line-height:1.35;margin-top:1px}
+.sitem .q2{color:var(--mute);font-size:12px;text-align:right;flex:none}
+.sally{background:radial-gradient(120% 120% at 0 0,#241f28,#18151b);border:1px solid #3a3240;border-radius:14px;padding:11px;margin-top:10px}
+.sally .aic{width:44px;height:44px;border-radius:12px;background:#2a2430;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.sally .nm b{display:block;font-size:16px} .sally .nm small{display:block;color:var(--mute);font-size:12px;line-height:1.4}
+.astats{display:flex;gap:6px;margin-top:9px} .astats div{flex:1;background:#0f0d11;border:1px solid #3d3542;border-radius:9px;text-align:center;padding:4px 2px}
+.astats b{display:block;font-size:15px} .astats small{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.sfeat{background:none;border-top:1px solid #29232d;padding:9px 11px} .slist>.sfeat:first-child{border-top:0}
+.sfeat summary{font-weight:600;cursor:pointer;font-size:14px} .sfeat p{color:#cfc6b9;font-size:13px;line-height:1.5;margin:6px 0 0;white-space:pre-wrap}
+.sfeat.edit{display:flex;flex-direction:column;gap:6px}
+.strait{background:#19161c;border:1px solid #332c38;border-radius:12px;padding:9px 12px;margin-top:7px} .strait small{font:700 10.5px Cinzel,serif;letter-spacing:.1em;color:#a99577;text-transform:uppercase} .strait p{margin:3px 0 0;font-size:13.5px;line-height:1.45}
+.sline.tog .sw{width:40px;height:24px;border-radius:12px;background:#2a2430;border:1px solid #4a4150;position:relative;flex:none;padding:0;cursor:pointer}
+.sline.tog .sw::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#8a8090;transition:left .15s}
+.sline.tog .sw.on{background:#5a4318;border-color:var(--gold)} .sline.tog .sw.on::after{left:18px;background:var(--gold2)}
+.sline.tog small{color:#857c71;font-size:11.5px}
+.chip.death{gap:3px} .dsv{width:15px;height:15px;border-radius:50%;padding:0;border:1.6px solid #5fbf6a;background:transparent;cursor:pointer;margin-left:2px} .dsv.no{border-color:#e0574f} .dsv.ok.on{background:#5fbf6a} .dsv.no.on{background:#e0574f}
+.sfoot{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:22px;padding-top:14px;border-top:1px solid #29232d}
+.sstart{text-align:center;padding:40px 20px} .sstart .sbig{font-size:52px} .sstart h3{font-size:22px;color:var(--gold2);margin:10px 0 6px} .sstart .big{width:100%;max-width:320px}
+
+.slist.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .sline{min-width:0} .sline .mv{flex:none}
+.sgrid2 .sin,.sgrid3 .sin,.sfl .sin{width:100%} .sgrid2>*,.sgrid3>*{min-width:0}
+.coin .sin{width:100%!important;min-width:0} .scoins>*{min-width:0}
+.stab{min-width:0;padding:9px 2px;font-size:12.5px}
+.hpamt{width:104px;flex:none!important}
+/* ---- asking for saves ---- */
+#askdock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:70;display:flex;flex-direction:column;gap:10px;width:min(440px,calc(100vw - 20px));pointer-events:none}
+.askcard{pointer-events:auto;position:relative;background:#1c191e;border:1px solid rgba(227,174,85,.6);border-radius:16px;padding:13px 14px;box-shadow:0 14px 44px rgba(0,0,0,.6);animation:askin .25s ease-out}
+@keyframes askin{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){ .askcard{animation:none} }
+.askcard h3{font-size:16px;margin:0 30px 4px 0} .askcard p{color:var(--mute);font-size:13px;line-height:1.4;margin:0} .askcard p b{color:var(--text)}
+.askcard.res{border-color:#4a4150} .askcard.offer{border-color:#7a5ba0}
+.askrow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap} .askrow .nm{flex:1;min-width:110px} .askrow .nm b{display:block;font-size:16px} .askrow .nm small{color:#d9a35a;font-size:11.5px}
+.askrow .big{flex:none;padding:0 16px}
+.askmodes{display:flex;gap:4px;flex-wrap:wrap}
+.askx{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--mute);cursor:pointer}
+.resrow{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid #2c2730;font-size:13.5px} .resrow:first-of-type{border-top:0}
+.rv.ok{color:#8fe39a;font-weight:700} .rv.no{color:#f08a80;font-weight:700} .rv.wait{color:var(--mute)}
 .grpbar .chips .chip{height:30px}
 .turnrow .pick{width:24px;height:24px;flex:none;border-radius:50%;border:2px solid var(--pc);background:transparent;color:#1a1205;font-weight:900;font-size:13px;padding:0;line-height:1}
 .turnrow .pick.on{background:var(--gold2);border-color:var(--gold2)}
@@ -604,6 +719,7 @@ function onMsg(m){
       maps.clear(); for(const id in (m.maps||{})) maps.set(id,{...m.maps[id]});
       for(const mm of env.values()) mm.clear();
       for(const type in (m.env||{})) if(env.has(type)) for(const k in m.env[type]) if(/^[0-9a-f]{64}$/.test(m.env[type][k])) env.get(type).set(k,fromHex(m.env[type][k]));
+      sheets.clear(); for(const id in (m.sheets||{})) if(m.sheets[id]&&typeof m.sheets[id]==='object') sheets.set(id,m.sheets[id]);
       draws.clear(); for(const id in (m.draws||{})){ const d=m.draws[id]; if(d&&TEX[d.tex]&&Array.isArray(d.pts)){ draws.set(id,d); bumpDraw(id); } }
       envVer++; envChanged();
       fog.clear(); for(const k in (m.fog||{})) if(/^[0-9a-f]{64}$/.test(m.fog[k])) fog.set(k,fromHex(m.fog[k]));
@@ -624,7 +740,10 @@ function onMsg(m){
     case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ const was=tokens.get(m.id);
       if(was&&!amDM()&&tokVis(was)==='hidden'&&tokVis(m.data)!=='hidden'&&m.data.kind!=='object') revealed.push(String(m.data.name||'Something').slice(0,24)), queueReveal();
       tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); $('#bMine').style.display=[...tokens.values()].some(isMine)?'':'none'; render(); if(mode==='token') fillToken(); if(mode==='turns') fillTurns(); } break;
-    case 'tokdel': tokens.delete(m.id); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
+    case 'sheet': if(okId(m.id)){ if(m.data&&typeof m.data==='object') sheets.set(m.id,m.data); else sheets.delete(m.id); if(sheetId===m.id&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#sheetwrap'))) renderSheet(); } break;
+    case 'ask': if(okId(m.id)&&Array.isArray(m.toks)) onAsk(m); break;
+    case 'askres': if(okId(m.id)) onAskRes(m); break;
+    case 'tokdel': tokens.delete(m.id); sheets.delete(m.id); if(sheetId===m.id) closeSheet(); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
     case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); upgradeFog(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); if(mode==='cast'&&!castAim) fillCast(); announceTurn(); announceCall(); break; }
     case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); render(); if(mode==='map') fillMap(); } break;
     case 'fog': if(m.chunks&&typeof m.chunks==='object'){ for(const k in m.chunks){ const b=m.chunks[k]; if(b==null) fog.delete(k); else if(/^[0-9a-f]{64}$/.test(b)&&!fogDirty.has(k)) fog.set(k,fromHex(b)); } render(); } break;
@@ -659,6 +778,7 @@ function onMsg(m){
 function applyLocal(p){
   if(p.t==='tok'){ tokens.set(p.id,{...(tokens.get(p.id)||{}),...p.patch}); }
   else if(p.t==='tokdel'){ tokens.delete(p.id); }
+  else if(p.t==='sheet'){ if(p.data) sheets.set(p.id,p.data); else sheets.delete(p.id); }
   else if(p.t==='game'){ Object.assign(game,p.patch); sanitizeGame(); }
   else if(p.t==='map'){ maps.set(p.id,{...(maps.get(p.id)||{}),...p.patch}); }
   else if(p.t==='mapdel'){ maps.delete(p.id); }
@@ -900,7 +1020,8 @@ function dmCodeBox(){
 }
 // The name button holds two tabs: inviting people to this table, and your account.
 function meTabs(active){ ls.set('meTab',active); if(!roomCode) return '';
-  return el('div',{class:'paintseg'},[['invite','📨 Invite & table'],['account','👤 Account']].map(([k,l])=>el('button',{class:'chip'+(active===k?' on':''),text:l,onclick:()=>{ if(k===active) return; k==='invite'?showInvite():showAccount(); }}))); }
+  const tabs=[['invite','📨 Invite & table'],['account','👤 Account'],...(myCharId()?[['sheet','📜 Sheet']]:[])];
+  return el('div',{class:'paintseg'},tabs.map(([k,l])=>el('button',{class:'chip'+(active===k?' on':''),text:l,onclick:()=>{ if(k===active) return; if(k==='sheet'){ openMySheet(); return; } k==='invite'?showInvite():showAccount(); }}))); }
 function showInvite(){
   select(null); openPanel('invite','Invite & table'); pbody.append(meTabs('invite'));
   const link=location.origin+'/#'+roomCode;
@@ -1790,7 +1911,7 @@ function fireCast(){
   const lk=castLock(); if(lk){ castAim=null; castPreview=null; startCastLoop(); fillCast(); return toast(lk); }
   const t=tokens.get(cid), o=tokCenter(cid);
   const m={t:'cast',s:ca.c.shape,d:ca.c.dmg,z:ca.c.size,ts:o.z,o:{x:o.x,y:o.y},a:{x:ca.aim.x,y:ca.aim.y},n:String(ca.sp.name||'a spell').slice(0,40),by:String(t.name||myName||'').slice(0,30)};
-  playCast(m,true,ca.c.leave); sendLive(m);
+  playCast(m,true,ca.c.leave); sendLive(m); try{ offerSaves(m,ca.sp,cid); }catch(e){ console.warn(e); }
   if(spellCharges(ca.sp)){ const f=chargeFx(cid,ca.sp); if(f){ const rest=cleanFx(t.fx).filter(g=>g.id?g.id!==f.id:g!==f); const left=num(f.n,1)-1;
     saveToken(cid,{fx:left>0?[...rest,{...f,n:left}]:rest}); if(left<=0) toast(`That was the last of ${String(ca.sp.name).slice(0,30)}.`); } }
   castAim=null; castPreview=null; fillCast();
@@ -1855,7 +1976,9 @@ async function placeCharacter(look){
     t.kind='pc'; t.all=false; t.img=await tableImgFor(look);
     const have=[...tokens.entries()].find(([,o])=>isMine(o)&&o.kind==='pc'&&String(o.name||'').toLowerCase()===String(t.name||'').toLowerCase());
     if(have){ hideGate(); select(have[0]); return; } // already here
-    const id=createToken(t); hideGate(); select(id); toast(`${String(d.name||'Your character').slice(0,30)} joined the table.`);
+    if(look.src==='lib') t.lib=look.id;
+    const id=createToken(t); if(d.sheet&&typeof d.sheet==='object') putSheet(id,fixSheet(d.sheet,t),{nosync:true});
+    hideGate(); select(id); toast(`${String(d.name||'Your character').slice(0,30)} joined the table.`);
   } finally { placingChar=false; }
 }
 
@@ -2708,6 +2831,7 @@ function fillMultiBar(){
   const canDel=[...multi].filter(id=>amDM()||isMine(tokens.get(id)));
   bar.append(el('b',{text:`${multi.size} selected`}),el('span',{class:'hint',style:'margin:0',text:'Drag one to move them all'}),...(mode==='turns'?[]:hpBar(true)),
     ...hideRevealBtns([...multi]),
+    ...(amDM()?[el('button',{class:'chip',text:'🎲 Ask a roll',onclick:()=>askBuilder([...multi])})]:[]),
     canDel.length?el('button',{class:'chip',text:'🗑 Delete',onclick:e=>{ if(e.target.dataset.armed){ grouped(()=>{ for(const id of canDel) deleteToken(id); }); clearMulti(); return; } e.target.dataset.armed='1'; e.target.textContent='Tap again to delete '+canDel.length; setTimeout(()=>{ if(e.target.isConnected){ delete e.target.dataset.armed; e.target.textContent='🗑 Delete'; } },2500); }}):'',
     el('button',{class:'chip',text:'✕ Clear',onclick:clearMulti}));
 }
@@ -2925,6 +3049,7 @@ function showToken(){
     el('div',{class:'sec'},[el('label',{text:'Effects & spells on it'}),spellBox,fxList,fxAdd]),
     field('Notes',notes),
     saveBtn,
+    ...(canSeeSheet(tokens.get(id))&&tokens.get(id).kind!=='object'?[el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:sheets.has(id)?'📜 Character sheet':'📜 Make a character sheet',onclick:()=>openSheet(id)})]:[]),
     el('div',{class:'row',style:'margin-bottom:8px'},[multiBtn,dup]),
     el('div',{class:'row'},[del]),
     el('p',{class:'hint',style:'margin:8px 0 0',text:'Tip: hold a token (or Shift-click / right-click it) to select several, then drag one to move them all.'})
@@ -3130,14 +3255,16 @@ async function saveToLibrary(t){
   toast('Saving to your library…');
   const data={}; for(const k of SAVED) if(k!=='img') data[k]=k==='fx'?cleanFx(t.fx):(t[k]===undefined?null:t[k]);
   data.libImg=await libImgFor(t);
+  { const e=[...tokens.entries()].find(([,x])=>x===t); if(e&&sheets.has(e[0])) data.sheet=sheets.get(e[0]); }
   try{ await libPut(t.kind==='pc'?'character':'token','l'+rid(),data); toast(`Saved “${String(t.name||'Token').slice(0,30)}” to your library.`); }
   catch(e){ toast(e.message); }
 }
 async function addLook(look){
   const d=look.data, {x,y}=centerCell(num(d.size,1)), t={x,y,init:'',conds:[]};
   for(const k of SAVED) t[k]=k==='fx'?cleanFx(d.fx):(d[k]===undefined?null:d[k]);
-  t.img=await tableImgFor(look);
-  const id=createToken(t); closePanel(); select(id); toast(`Added ${String(d.name||'token').slice(0,30)} to the map.`);
+  t.img=await tableImgFor(look); if(look.src==='lib') t.lib=look.id;
+  const id=createToken(t); if(d.sheet&&typeof d.sheet==='object') putSheet(id,fixSheet(d.sheet,t),{nosync:true});
+  closePanel(); select(id); toast(`Added ${String(d.name||'token').slice(0,30)} to the map.`);
 }
 async function swapLook(id,look){
   const t=tokens.get(id); if(!t||!canEdit(t)) return;
@@ -3876,7 +4003,14 @@ function rollToast(r){
 function inInit(t){ return t.init!==''&&t.init!=null&&Number.isFinite(Number(t.init)); }
 // Turn order: highest initiative first; once the DM drags things around, that order wins, and anyone
 // added later slots in by their initiative number.
-function initList(){
+function initList(){ // companions (the living shield, a summoned hound) go right after whoever they belong to
+  const L0=initList0(), inL=new Set(L0.map(([i])=>i));
+  const fol=[...tokens.entries()].filter(([fid,t])=>t.follow&&t.follow!==fid&&inL.has(t.follow)); const L=L0.filter(e=>!fol.some(f=>f[0]===e[0]));
+  if(!fol.length) return L; const out=L.slice();
+  for(const f of fol){ let k=out.findIndex(([i])=>i===f[1].follow); while(k+1<out.length&&out[k+1][1].follow===f[1].follow) k++; out.splice(k+1,0,f); }
+  return out;
+}
+function initList0(){
   const base=[...tokens.entries()].filter(([,t])=>inInit(t)).sort((a,b)=>num(b[1].init)-num(a[1].init)||String(a[1].name).localeCompare(String(b[1].name)));
   const ord=(game.order||[]).filter(id=>tokens.has(id)&&inInit(tokens.get(id))); if(!ord.length) return base;
   const out=ord.map(id=>[id,tokens.get(id)]);
@@ -3899,11 +4033,11 @@ function fillTurns(){
     for(const c of CONDS){ const all=sel.length&&sel.every(([,t])=>Array.isArray(t.conds)&&t.conds.includes(c)), some=sel.some(([,t])=>Array.isArray(t.conds)&&t.conds.includes(c));
       gc.append(el('button',{class:'chip'+(all?' on':''),style:some&&!all?'border-style:dashed;border-color:var(--gold)':'',text:condIcon(c)+' '+c,title:all?'Remove from all selected':'Add to all selected',onclick:()=>{
         grouped(()=>{ for(const [id,t] of sel){ const cs=Array.isArray(t.conds)?t.conds.slice():[]; const has=cs.includes(c); if(all&&has) cs.splice(cs.indexOf(c),1); else if(!all&&!has&&cs.length<24) cs.push(c); else continue; saveToken(id,{conds:cs}); } }); fillTurns(); }})); }
-    pbody.append(el('div',{class:'grpbar'},[el('div',{class:'row',style:'width:100%'},[el('b',{text:`☑ ${n} selected`}),el('button',{class:'chip',style:'flex:none',text:grpCondOpen?'Conditions ▴':'Conditions…',onclick:()=>{ grpCondOpen=!grpCondOpen; fillTurns(); }}),el('button',{class:'chip',style:'flex:none',text:'✕ Clear',onclick:clearMulti})]),...(amDM()?[el('div',{class:'row',style:'width:100%;margin-top:6px;justify-content:flex-start'},hideRevealBtns([...multi]))]:[]),el('div',{class:'row',style:'width:100%;margin-top:6px'},hpBar(false)),gc])); }
+    pbody.append(el('div',{class:'grpbar'},[el('div',{class:'row',style:'width:100%'},[el('b',{text:`☑ ${n} selected`}),el('button',{class:'chip',style:'flex:none',text:grpCondOpen?'Conditions ▴':'Conditions…',onclick:()=>{ grpCondOpen=!grpCondOpen; fillTurns(); }}),el('button',{class:'chip',style:'flex:none',text:'✕ Clear',onclick:clearMulti})]),...(amDM()?[el('div',{class:'row',style:'width:100%;margin-top:6px;justify-content:flex-start'},[...hideRevealBtns([...multi]),el('button',{class:'chip',style:'flex:none',text:'🎲 Ask a roll',onclick:()=>askBuilder([...multi])})])]:[]),el('div',{class:'row',style:'width:100%;margin-top:6px'},hpBar(false)),gc])); }
   else pbody.append(el('p',{class:'hint',style:'margin:-4px 0 10px',text:'Tap the circles to select several — then damage or heal them all at once.'}));
   if(!list.length) pbody.append(el('p',{class:'hint',text:'Type each person’s initiative in the boxes below as they call it out — Enter jumps to the next one. Or 📣 call for initiative and let players roll.'}));
   for(const [id,t] of list) if(!hiddenFromMe(t)) pbody.append(turnRow(id,t,true));
-  const rest=[...tokens.entries()].filter(([,t])=>!(t.init!==''&&t.init!=null&&Number.isFinite(Number(t.init)))&&t.kind!=='object'&&!hiddenFromMe(t));
+  const inL=new Set(list.map(([i])=>i)); const rest=[...tokens.entries()].filter(([id,t])=>!inL.has(id)&&!(t.init!==''&&t.init!=null&&Number.isFinite(Number(t.init)))&&t.kind!=='object'&&!hiddenFromMe(t));
   if(rest.length){ pbody.append(el('label',{class:'lab',style:'margin-top:14px',text:'Not in the fight yet — type a number to add them'})); for(const [id,t] of rest) pbody.append(turnRow(id,t,false)); }
   pbody.append(el('div',{class:'row',style:'margin-top:14px'},[
     el('button',{class:'big',text:'✎ Type in initiative',onclick:showInitEntry}),
@@ -3937,13 +4071,13 @@ function turnCard(list,going){
   card.append(el('div',{class:'row'},[round,pic,el('div',{class:'tcwho'},[el('b',{text:mine?'Your turn!':hid?'The DM’s turn':`${nm(t)}’s turn`}),el('small',{text:nxt&&nxt[0]!==game.turn?`Up next: ${nm(nxt[1])}`:'—'})])]));
   card.addEventListener('click',e=>{ if(e.target.closest('button')||hid) return; const c=game.cell, z=num(t.size,1); centerOn(game.offX+(num(t.x)+z/2)*c, game.offY+(num(t.y)+tokH(t)/2)*c); });
   if(amDM()) btns.append(el('button',{class:'big',text:'◀ Back',onclick:()=>step(-1)}),el('button',{class:'big gold',text:'Next turn ▶',onclick:()=>step(1)}));
-  else if(mine) btns.append(el('button',{class:'big',text:'✨ Cast a spell',onclick:showCast}),el('button',{class:'big gold',text:'✓ End my turn',onclick:()=>{ endMyTurn(); setTimeout(fillTurns,60); }}));
+  else if(mine) btns.append(...(sheets.has(game.turn)?[el('button',{class:'big',text:'📜',title:'Your sheet',style:'flex:none;width:52px',onclick:()=>openSheet(game.turn)})]:[]),el('button',{class:'big',text:'✨ Cast a spell',onclick:showCast}),el('button',{class:'big gold',text:'✓ End my turn',onclick:()=>{ endMyTurn(); setTimeout(fillTurns,60); }}));
   else btns.append(el('p',{class:'hint',style:'margin:0',text:hid?'The DM is taking a turn.':`Waiting for ${nm(t)} — you can move and cast on your turn.`}));
   card.append(btns); return card;
 }
 let turnsFocus=null;
 function turnRow(id,t,inList){
-  const ini=el('input',{class:'in ini',type:'number',inputmode:'numeric',enterkeyhint:'next',placeholder:'Init','data-tid':id,title:'Type their initiative'}); ini.value=inList?num(t.init):''; if(!canEdit(t)) ini.disabled=true;
+  const ini=el('input',{class:'in ini',type:'number',inputmode:'numeric',enterkeyhint:'next',placeholder:'Init','data-tid':id,title:'Type their initiative'}); ini.value=inList&&inInit(t)?num(t.init):''; if(t.follow&&tokens.has(t.follow)){ ini.placeholder='↳ after'; ini.title='Goes right after '+String(tokens.get(t.follow).name||'its owner').slice(0,24); } if(!canEdit(t)) ini.disabled=true;
   const save=()=>{ const cur=tokens.get(id); if(!cur) return; const v=ini.value.trim()===''?'':Math.round(num(ini.value)); if(v!==(inInit(cur)?num(cur.init):'')) saveToken(id,{init:v}); };
   ini.addEventListener('change',save);
   ini.addEventListener('keydown',e=>{ if(e.key!=='Enter') return; e.preventDefault(); // Enter: save and go to the next person
@@ -3997,9 +4131,11 @@ function moreEditor0(id,t){
     el('div',{class:'row',style:'margin-top:10px;gap:8px;flex-wrap:wrap'},[el('span',{class:'hint',style:'margin:0;flex:none',text:'AC'}),num_(num(t.ac,10),'10','ac',0,40),el('span',{class:'hint',style:'margin:0;flex:none',text:'Init bonus'}),num_(num(t.initMod)||'','+0','initMod',-10,20),
       el('button',{class:'chip',style:'flex:none;margin-left:auto',text:'All settings ›',onclick:()=>{ moreOpen=null; select(id); }})])]);
 }
-function rollInitFor(id){ const t=tokens.get(id); if(!t||!canEdit(t)) return null; const mod=clamp(Math.round(num(t.initMod)),-10,20);
-  const r=rollDice({sides:20,mod,label:`${String(t.name||'Token').slice(0,24)} — Initiative`}); saveToken(id,{init:r.total}); return r.total; }
-function needInit(){ return [...tokens.entries()].filter(([,t])=>isMine(t)&&t.kind!=='object'&&!inInit(t)); }
+function rollInitFor(id){ const t=tokens.get(id); if(!t||!canEdit(t)) return null; const sh=sheetOf(id); const mod=sh?initOf(sh):clamp(Math.round(num(t.initMod)),-10,20);
+  const r=rollDice({sides:20,mod,label:`${String(t.name||'Token').slice(0,24)} — Initiative`}); saveToken(id,{init:r.total});
+  for(const [fid,f] of tokens) if(f.follow===id&&canEdit(f)) saveToken(fid,{init:r.total}); // companions go right after
+  return r.total; }
+function needInit(){ return [...tokens.entries()].filter(([,t])=>isMine(t)&&t.kind!=='object'&&!inInit(t)&&!(t.follow&&tokens.has(t.follow))); }
 function callInitiative(){ saveGame({rollCall:true}); toast('🎲 Everyone was asked to roll initiative.'); }
 function rollMonsters(){ let n=0; for(const [id,t] of tokens) if(t.kind==='monster'&&!inInit(t)){ saveToken(id,{init:d(20)+clamp(Math.round(num(t.initMod)),-10,20)}); n++; } toast(n?`Rolled initiative for ${n} monster${n>1?'s':''}.`:'Every monster already has initiative.'); }
 // The DM types in everyone's initiative (for players without a device of their own): one list, Enter goes to the next.
@@ -4112,6 +4248,437 @@ function toast(html){ const t=el('div',{class:'toast'}); // only our own fixed s
   const parts=String(html).split(/(<b>.*?<\/b>)/); for(const p of parts){ const m=/^<b>(.*)<\/b>$/.exec(p); t.append(m?el('b',{text:m[1]}):document.createTextNode(p)); } pushToast(t); }
 
 init();
+// =====================================================================
+// ---- character sheets: abilities, saves, skills, attacks, spells, gear, allies ----
+// A sheet sits beside its token at the table ("sheet:<id>") and is copied back to the owner's library
+// character, so it follows them to other tables. Everyone sees just a token's name and HP; the sheet
+// opens for its owner (who edits it) and the DM (who can read it, and edits sheets with no player).
+// =====================================================================
+const sheets=new Map();
+const ABS=[['str','Strength'],['dex','Dexterity'],['con','Constitution'],['int','Intelligence'],['wis','Wisdom'],['cha','Charisma']];
+const AB_NAME=Object.fromEntries(ABS);
+const SKILLS=[['acrobatics','Acrobatics','dex'],['animal','Animal Handling','wis'],['arcana','Arcana','int'],['athletics','Athletics','str'],['deception','Deception','cha'],['history','History','int'],['insight','Insight','wis'],['intimidation','Intimidation','cha'],['investigation','Investigation','int'],['medicine','Medicine','wis'],['nature','Nature','int'],['perception','Perception','wis'],['performance','Performance','cha'],['persuasion','Persuasion','cha'],['religion','Religion','int'],['sleight','Sleight of Hand','dex'],['stealth','Stealth','dex'],['survival','Survival','wis']];
+const SKILL=Object.fromEntries(SKILLS.map(s=>[s[0],s]));
+const ORD=n=>n+(n===1?'st':n===2?'nd':n===3?'rd':'th');
+// spells that call for a save, so a cast can ask the creatures it hit (ability, damage, type)
+const SAVE_INFO={'fireball':['dex','8d6','fire'],'burning hands':['dex','3d6','fire'],'thunderwave':['con','2d8','thunder'],'lightning bolt':['dex','8d6','lightning'],'cone of cold':['con','8d8','cold'],'cloudkill':['con','5d8','poison'],'vitriolic sphere':['dex','10d4','acid'],'thunderclap':['con','1d6','thunder'],'sword burst':['dex','1d6','force'],'mind sliver':['int','1d6','psychic'],'melf’s minute meteors':['dex','2d6','fire'],"melf's minute meteors":['dex','2d6','fire'],'thunder step':['con','3d10','thunder'],'shatter':['con','3d8','thunder'],'ice storm':['dex','2d8','cold'],'sacred flame':['dex','1d8','radiant'],'poison spray':['con','1d12','poison'],'word of radiance':['con','1d6','radiant'],'acid splash':['dex','1d6','acid'],'hypnotic pattern':['wis','',''],'hold person':['wis','',''],'web':['dex','',''],'entangle':['str','',''],'sleet storm':['dex','',''],'stinking cloud':['con','',''],'spirit guardians':['wis','3d8','radiant'],'call lightning':['dex','3d10','lightning'],'moonbeam':['con','2d10','radiant'],'flaming sphere':['dex','2d6','fire'],'dragon’s breath':['dex','3d6','fire'],'synaptic static':['int','8d6','psychic'],'circle of death':['con','8d6','necrotic'],'chain lightning':['dex','10d8','lightning'],'meteor swarm':['dex','40d6','fire']};
+const keyName=s=>String(s||'').toLowerCase().replace(/[’']/g,"'").trim();
+function saveInfoOf(name){ return SAVE_INFO[keyName(name)]||SAVE_INFO[String(name||'').toLowerCase().trim()]||null; }
+
+function newSheet(t){ return {v:1,cls:'',sub:'',level:1,species:'',bg:'',player:'',ab:{str:10,dex:10,con:10,int:10,wis:10,cha:10},saves:[],skills:{},
+  ac:num(t&&t.ac,10),speed:'30 ft',initX:0,temp:0,hd:'1d8',hdUsed:0,death:[0,0],resist:'',senses:'',profs:'',spellAb:'cha',spellX:0,
+  slots:{},spells:[],res:[],toggles:[],feats:[],items:[],coins:{cp:0,sp:0,ep:0,gp:0,pp:0},allies:[],attacks:[],traits:{p:'',i:'',b:'',f:''},story:'',notes:''}; }
+function fixSheet(s,t){ const d=newSheet(t), o=Object.assign(d,s&&typeof s==='object'?s:{});
+  o.ab=Object.assign({str:10,dex:10,con:10,int:10,wis:10,cha:10},o.ab||{}); for(const k of ['saves','spells','res','toggles','feats','items','allies','attacks']) if(!Array.isArray(o[k])) o[k]=[];
+  if(!o.skills||typeof o.skills!=='object') o.skills={}; if(!o.slots||typeof o.slots!=='object') o.slots={}; if(!o.coins) o.coins={cp:0,sp:0,ep:0,gp:0,pp:0}; if(!o.traits) o.traits={p:'',i:'',b:'',f:''};
+  if(!Array.isArray(o.death)) o.death=[0,0]; return o; }
+const abMod=(s,a)=>Math.floor((num(s.ab[a],10)-10)/2);
+const profOf=s=>2+Math.floor((clamp(num(s.level,1),1,20)-1)/4);
+const saveMod=(s,a)=>abMod(s,a)+(s.saves.includes(a)?profOf(s):0);
+const skillMod=(s,k)=>abMod(s,SKILL[k][2])+Math.round(num(s.skills[k],0)*profOf(s));
+const acOf=s=>num(s.ac,10)+s.toggles.filter(g=>g.on).reduce((n,g)=>n+num(g.ac,0),0);
+const spellDC=s=>8+profOf(s)+abMod(s,s.spellAb||'cha')+num(s.spellX,0);
+const spellAtk=s=>profOf(s)+abMod(s,s.spellAb||'cha');
+const initOf=s=>abMod(s,'dex')+num(s.initX,0);
+function rollModeFor(s,a){ return s&&s.toggles.some(g=>g.on&&Array.isArray(g.dis)&&g.dis.includes(a))?'dis':'normal'; }
+function sheetOf(id){ const s=sheets.get(id); return s?fixSheet(s,tokens.get(id)):null; }
+function playerOwnedTok(t){ return ownersOf(t).some(p=>p&&!(meta.dm||[]).includes(p)); }
+function canSeeSheet(t){ return !!t&&(isMine(t)||amDM()); }
+function canEditSheet(t){ return !!t&&(isMine(t)||(amDM()&&!playerOwnedTok(t))); }
+
+let sheetSyncT=0;
+function putSheet(id,data,o={}){
+  sheets.set(id,data); send({t:'sheet',id,data});
+  if(sheetId===id) renderSheet();
+  if(!o.nosync){ clearTimeout(sheetSyncT); sheetSyncT=setTimeout(()=>syncSheetToLibrary(id),1500); }
+}
+function libCharFor(t){ if(!account||!t) return null; return library.find(i=>i.id===t.lib)||library.find(i=>i.kind==='character'&&String(i.data&&i.data.name||'').toLowerCase()===String(t.name||'').toLowerCase())||null; }
+async function syncSheetToLibrary(id){ // the sheet follows the character to other tables
+  const t=tokens.get(id), s=sheets.get(id); if(!t||!s||!isMine(t)) return; const it=libCharFor(t); if(!it) return;
+  if(t.lib!==it.id) saveToken(id,{lib:it.id});
+  try{ await libPut(it.kind,it.id,{...it.data,sheet:s,hp:t.hp,maxHp:t.maxHp,ac:acOf(fixSheet(s,t))}); }catch(e){}
+}
+
+// ---- rolling from the sheet ----
+let sheetMode='normal';
+function sheetRoll(id,what,mod,mode){
+  const t=tokens.get(id), m=sheetMode!=='normal'?sheetMode:(mode||'normal'); sheetMode='normal';
+  const r=rollDice({sides:20,mod,mode:m,label:(t&&!(isMine(t)&&!amDM())?`${String(t.name||'').slice(0,12)} · ${what}`:what).slice(0,30)}); if(sheetId) renderSheet(); return r;
+}
+function parseDice(x){ const m=/^\s*(\d*)\s*d\s*(\d+)\s*([+-]\s*\d+)?/i.exec(String(x||'')); if(!m) return null; return {count:clamp(+(m[1]||1),1,40),sides:+m[2],mod:m[3]?+m[3].replace(/\s/g,''):0}; }
+function damageRoll(id,what,dice){ const p=parseDice(dice); if(!p) return toast('Type the damage like 2d6+3.'); const t=tokens.get(id);
+  return rollDice({...p,label:(t&&!(isMine(t)&&!amDM())?`${String(t.name||'').slice(0,12)} · ${what} dmg`:`${what} damage`).slice(0,30)}); }
+
+// ---- the sheet window ----
+let sheetId=null, sheetTab=ls.get('sheetTab','stats'), sheetEdit=false;
+const sheetWrap=el('div',{id:'sheetwrap'}); document.body.append(sheetWrap);
+sheetWrap.addEventListener('pointerdown',e=>{ if(e.target===sheetWrap) closeSheet(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&sheetId&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')) closeSheet(); });
+function openSheet(id){
+  const t=tokens.get(id); if(!t) return; if(!canSeeSheet(t)) return toast('Only its player and the DM can open that sheet.');
+  if(!sheets.has(id)){ const it=isMine(t)?libCharFor(t):null; if(it&&it.data&&it.data.sheet){ putSheet(id,fixSheet(it.data.sheet,t),{nosync:true}); if(t.lib!==it.id) saveToken(id,{lib:it.id}); } }
+  sheetId=id; sheetEdit=false; sheetWrap.classList.add('open'); renderSheet();
+}
+function closeSheet(){ sheetId=null; sheetWrap.classList.remove('open'); sheetWrap.textContent=''; }
+function myCharId(){ const m=[...tokens.entries()].filter(([,t])=>isMine(t)&&t.kind==='pc'); return (m.find(([id])=>sheets.has(id))||m[0]||[])[0]||null; }
+function openMySheet(){ const id=myCharId(); if(!id) return toast(amDM()?'Pick a token and tap 📜 Sheet.':'Your character isn’t on this map yet.'); openSheet(id); }
+
+function sedit(id,s,fn){ const n=fixSheet(JSON.parse(JSON.stringify(s)),tokens.get(id)); fn(n); putSheet(id,n); }
+function numIn(v,on,o={}){ const i=el('input',{class:'sin',type:'number',inputmode:'numeric',value:String(v),style:o.w?`width:${o.w}px`:null}); i.addEventListener('change',()=>on(num(i.value,0))); return i; }
+function txtIn(v,on,o={}){ const i=el(o.area?'textarea':'input',{class:'sin'+(o.area?' area':''),placeholder:o.ph||'',value:String(v??'')}); if(o.area) i.value=String(v??''); i.addEventListener('change',()=>on(i.value)); return i; }
+const sgn=fmtMod;
+
+function renderSheet(){
+  const id=sheetId, t=tokens.get(id); if(!t){ closeSheet(); return; }
+  const raw=sheets.get(id), can=canEditSheet(t), s=raw?fixSheet(raw,t):null;
+  const keepScroll=sheetWrap.querySelector('.sbody'), top=keepScroll?keepScroll.scrollTop:0;
+  sheetWrap.textContent='';
+  const box=el('div',{class:'sheetbox'}); sheetWrap.append(box);
+  // header
+  const pic=el('div',{class:'spic'}); if(okId(t.img)) pic.style.backgroundImage=`url("${imgUrl(t.img)}")`; else pic.textContent=String(t.name||'?').slice(0,1).toUpperCase(); pic.style.setProperty('--pc',okColor(t.color)?t.color:'#e3ae55');
+  const sub=s?[s.cls&&(s.cls+' '+(s.level||'')),s.sub,s.species].filter(Boolean).join(' · '):'No sheet yet';
+  const head=el('div',{class:'shead'},[el('div',{class:'srow'},[pic,el('div',{class:'stitle'},[el('div',{class:'sname',text:String(t.name||'Character')}),el('div',{class:'ssub',text:sub})]),
+    el('button',{class:'sx',text:'✕',title:'Close',onclick:closeSheet})])]);
+  box.append(head);
+  if(!s){ box.append(el('div',{class:'sbody'},[sheetStart(id,t,can)])); return; }
+  const hp=num(t.hp), mx=num(t.maxHp), pct=mx>0?clamp(hp/mx,0,1):0;
+  const hpBox=el('button',{class:'sq hp',title:'Hit points',onclick:()=>{ sheetTab='combat'; ls.set('sheetTab','combat'); renderSheet(); }},[
+    el('div',{class:'hpbar'},[el('i',{style:`width:${pct*100}%;background:${pct>.5?'#5fbf6a':pct>.25?'#e3ae55':'#e0574f'}`})]),
+    el('b',{},[String(hp),el('small',{text:' / '+mx})]),el('span',{text:s.temp?`+${s.temp} temp`:'Hit points'})]);
+  const quick=el('div',{class:'squick'},[hpBox,
+    el('div',{class:'sq shield'},[el('b',{text:String(acOf(s))}),el('span',{text:'Armor'})]),
+    el('button',{class:'sq',onclick:()=>sheetRoll(id,'Initiative',initOf(s))},[el('b',{text:sgn(initOf(s))}),el('span',{text:'Initiative'})]),
+    el('div',{class:'sq'},[el('b',{text:String(s.speed||'30').replace(/\s*ft\.?/i,'')}),el('span',{text:'Speed ft'})]),
+    el('div',{class:'sq'},[el('b',{text:sgn(profOf(s))}),el('span',{text:'Prof.'})])]);
+  head.append(quick);
+  const modes=el('div',{class:'smodes'},[['normal','Normal'],['adv','Advantage'],['dis','Disadvantage']].map(([k,l])=>el('button',{class:'chip'+(sheetMode===k?' on':''),text:l,onclick:()=>{ sheetMode=k; renderSheet(); }})));
+  const tools=el('div',{class:'stools'},[modes,can?el('button',{class:'chip'+(sheetEdit?' on gold':''),text:sheetEdit?'✓ Done editing':'✎ Edit',onclick:()=>{ sheetEdit=!sheetEdit; renderSheet(); }}):el('span',{class:'hint',style:'margin:0',text:amDM()?'👁 Read-only (player’s sheet)':''})]);
+  head.append(tools);
+  const TABS=[['stats','Stats'],['combat','Combat'],['spells','Spells'],['gear','Gear'],['allies','Allies'],['story','Story']];
+  head.append(el('div',{class:'stabs'},TABS.map(([k,l])=>el('button',{class:'stab'+(sheetTab===k?' on':''),text:l,onclick:()=>{ sheetTab=k; ls.set('sheetTab',k); renderSheet(); }}))));
+  const body=el('div',{class:'sbody'}); box.append(body);
+  const E=sheetEdit&&can, up=fn=>sedit(id,s,fn);
+  ({stats:sheetStats,combat:sheetCombat,spells:sheetSpells,gear:sheetGear,allies:sheetAllies,story:sheetStory}[sheetTab]||sheetStats)(body,id,t,s,E,up);
+  body.append(el('div',{class:'sfoot'},[el('button',{class:'chip',text:'🖨 Print sheet',onclick:()=>printSheet(id)}),el('button',{class:'chip',text:'⬇ Save a copy',onclick:()=>exportSheet(id)}),
+    ...(can?[el('button',{class:'chip',text:'⬆ Load from a file',onclick:()=>importSheet(id)})]:[])]));
+  body.scrollTop=top;
+}
+function sheetStart(id,t,can){
+  const w=el('div',{class:'sstart'},[el('div',{class:'sbig',text:'📜'}),el('h3',{class:'cz',text:can?'Make a character sheet':'No sheet yet'}),
+    el('p',{class:'hint',text:can?'Fill in abilities, skills, attacks, spells and gear once. Then roll anything with one tap, and the DM can ask you for saves.':'Its player hasn’t made a sheet yet.'})]);
+  if(can) w.append(el('button',{class:'big gold',text:'Start a blank sheet',onclick:()=>{ putSheet(id,newSheet(t)); sheetEdit=true; sheetTab='stats'; renderSheet(); }}),
+    el('button',{class:'big',style:'margin-top:8px',text:'⬆ Load a sheet file',onclick:()=>importSheet(id)}));
+  return w;
+}
+function secLab(txt,hint){ return el('div',{class:'slab'},[el('span',{text:txt}),hint?el('small',{text:hint}):'']); }
+
+function sheetStats(b,id,t,s,E,up){
+  if(E) b.append(secLab('Who'),el('div',{class:'sgrid2'},[
+    lbl('Class',txtIn(s.cls,v=>up(n=>n.cls=v))),lbl('Level',numIn(s.level,v=>up(n=>n.level=clamp(v,1,20)))),
+    lbl('Subclass',txtIn(s.sub,v=>up(n=>n.sub=v))),lbl('Species',txtIn(s.species,v=>up(n=>n.species=v))),
+    lbl('Background',txtIn(s.bg,v=>up(n=>n.bg=v))),lbl('Player',txtIn(s.player,v=>up(n=>n.player=v)))]));
+  b.append(secLab('Abilities',E?'type each score':'tap for a check'));
+  b.append(el('div',{class:'sabs'},ABS.map(([k,l])=>{ const m=abMod(s,k);
+    return el(E?'div':'button',{class:'sab'+(m>=3?' hi':''),onclick:E?null:()=>sheetRoll(id,l.slice(0,3).toUpperCase()+' check',m)},[el('small',{text:l.slice(0,3).toUpperCase()}),el('b',{text:sgn(m)}),
+      E?numIn(s.ab[k],v=>up(n=>n.ab[k]=clamp(v,1,30)),{w:56}):el('i',{text:String(s.ab[k])})]); })));
+  b.append(secLab('Saving throws',E?'tap ● for proficient':'tap to roll'));
+  b.append(el('div',{class:'slist two'},ABS.map(([k,l])=>{ const p=s.saves.includes(k), m=saveMod(s,k), mode=rollModeFor(s,k);
+    return el('button',{class:'sline',onclick:()=>E?up(n=>{ n.saves=p?n.saves.filter(x=>x!==k):[...n.saves,k]; }):sheetRoll(id,l.slice(0,3).toUpperCase()+' save',m,mode)},[
+      el('span',{class:'pd'+(p?' on':'')}),el('span',{class:'nm',text:l}),mode==='dis'?el('span',{class:'dis',title:'Disadvantage right now',text:'▼'}):'',el('span',{class:'mv'+(p?' g':''),text:sgn(m)})]); })));
+  const dt=s.toggles.filter(g=>g.on&&Array.isArray(g.dis)&&g.dis.length);
+  if(dt.length) b.append(el('div',{class:'snote',text:'▼ '+dt.map(g=>`${g.n}: disadvantage on ${g.dis.map(a=>a.toUpperCase()).join(' & ')} saves`).join(' · ')+' — added to your rolls for you.'}));
+  b.append(secLab('Skills',E?'tap ● (twice for expertise)':'tap to roll'));
+  b.append(el('div',{class:'slist two'},SKILLS.map(([k,l,a])=>{ const p=num(s.skills[k],0), m=skillMod(s,k);
+    return el('button',{class:'sline',onclick:()=>E?up(n=>{ const v=num(n.skills[k],0); n.skills[k]=v===0?1:v===1?2:0; if(!n.skills[k]) delete n.skills[k]; }):sheetRoll(id,l.slice(0,18),m)},[
+      el('span',{class:'pd'+(p?' on':'')+(p===2?' ex':'')}),el('span',{class:'nm'},[l,el('small',{text:' '+a.toUpperCase()})]),el('span',{class:'mv'+(p?' g':''),text:sgn(m)})]); })));
+  b.append(secLab('Senses & training'));
+  const pp=10+skillMod(s,'perception'), pi=10+skillMod(s,'insight'), pv=10+skillMod(s,'investigation');
+  b.append(el('div',{class:'schips'},[el('span',{class:'chip',text:'Passive Perception '+pp}),el('span',{class:'chip',text:'Insight '+pi}),el('span',{class:'chip',text:'Investigation '+pv}),...(s.senses&&!E?[el('span',{class:'chip g',text:s.senses})]:[])]));
+  if(E) b.append(lbl('Senses',txtIn(s.senses,v=>up(n=>n.senses=v),{ph:'Darkvision 120 ft'})),lbl('Weapons, tools & languages',txtIn(s.profs,v=>up(n=>n.profs=v),{area:true})));
+  else if(s.profs) b.append(el('div',{class:'stext',text:s.profs}));
+}
+function lbl(t,inp){ return el('label',{class:'sfl'},[el('span',{text:t}),inp]); }
+
+function sheetCombat(b,id,t,s,E,up){
+  const hp=num(t.hp), mx=num(t.maxHp);
+  const amt=el('input',{class:'sin hpamt',type:'number',inputmode:'numeric',placeholder:'Amount',style:'text-align:center'});
+  const hit=sign=>{ const a=Math.abs(num(amt.value)); if(!a) return; if(sign<0){ let left=a; if(s.temp){ const u=Math.min(s.temp,left); left-=u; up(n=>n.temp=s.temp-u); } saveToken(id,{hp:Math.max(0,hp-left)}); } else saveToken(id,{hp:mx>0?Math.min(mx,hp+a):hp+a}); amt.value=''; setTimeout(renderSheet,30); };
+  b.append(secLab('Hit points'),el('div',{class:'srow'},[amt,el('button',{class:'big',style:'flex:1',text:'− Damage',onclick:()=>hit(-1)}),el('button',{class:'big',style:'flex:1',text:'+ Heal',onclick:()=>hit(1)})]));
+  b.append(el('div',{class:'sgrid3'},[lbl('Current',numIn(hp,v=>{ saveToken(id,{hp:v}); setTimeout(renderSheet,30); })),lbl('Max',numIn(mx,v=>{ saveToken(id,{maxHp:Math.max(0,v)}); setTimeout(renderSheet,30); })),lbl('Temp',numIn(s.temp||0,v=>up(n=>n.temp=Math.max(0,v))))]));
+  b.append(el('div',{class:'srow',style:'margin-top:8px;flex-wrap:wrap'},[
+    el('span',{class:'chip'},[`Hit dice ${s.hd} `,el('small',{text:`(${Math.max(0,num(s.level,1)-num(s.hdUsed,0))} left)`})]),
+    el('span',{class:'chip death'},['Death saves ',...[0,1,2].map(i=>el('button',{class:'dsv ok'+(s.death[0]>i?' on':''),onclick:()=>up(n=>n.death[0]=n.death[0]>i?i:i+1)})),' ',...[0,1,2].map(i=>el('button',{class:'dsv no'+(s.death[1]>i?' on':''),onclick:()=>up(n=>n.death[1]=n.death[1]>i?i:i+1)}))]),
+    el('button',{class:'chip',text:'🎲 Death save',onclick:()=>{ const r=sheetRoll(id,'Death save',0); up(n=>{ if(r.total>=10) n.death[0]=Math.min(3,n.death[0]+(r.crit?3:1)); else n.death[1]=Math.min(3,n.death[1]+(r.fumble?2:1)); }); }})]));
+  if(E) b.append(el('div',{class:'sgrid3'},[lbl('Armor (base)',numIn(s.ac,v=>up(n=>n.ac=v))),lbl('Speed',txtIn(s.speed,v=>up(n=>n.speed=v))),lbl('Hit dice',txtIn(s.hd,v=>up(n=>n.hd=v)))]),
+    lbl('Resistances',txtIn(s.resist,v=>up(n=>n.resist=v),{ph:'Necrotic, Radiant'})),lbl('Extra initiative bonus',numIn(s.initX,v=>up(n=>n.initX=v))));
+  else if(s.resist) b.append(el('div',{class:'schips',style:'margin-top:8px'},String(s.resist).split(/[,;]/).map(x=>x.trim()).filter(Boolean).map(x=>el('span',{class:'chip g',text:'Resists '+x.toLowerCase()}))));
+  // toggles: things you switch on and off that change your numbers (holding a shield you're not trained with)
+  if(s.toggles.length||E){ b.append(secLab('Right now',E?'switches that change your numbers':'tap to switch'));
+    b.append(el('div',{class:'slist'},s.toggles.map((g,i)=>el('div',{class:'sline tog'+(g.on?' on':'')},[
+      el('button',{class:'sw'+(g.on?' on':''),onclick:()=>up(n=>n.toggles[i].on=!g.on)}),
+      E?txtIn(g.n,v=>up(n=>n.toggles[i].n=v)):el('span',{class:'nm',text:g.n}),
+      E?el('span',{class:'srow tight'},[el('small',{text:'AC'}),numIn(num(g.ac,0),v=>up(n=>n.toggles[i].ac=v),{w:52}),el('small',{text:'Disadv.'}),...['str','dex'].map(a=>el('button',{class:'chip mini'+((g.dis||[]).includes(a)?' on':''),text:a.toUpperCase(),onclick:()=>up(n=>{ const d=n.toggles[i].dis||[]; n.toggles[i].dis=d.includes(a)?d.filter(x=>x!==a):[...d,a]; })})),
+        el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.toggles.splice(i,1))})])
+      :el('small',{text:[num(g.ac,0)?`${sgn(num(g.ac,0))} AC`:'',(g.dis||[]).length?`disadv. ${(g.dis||[]).map(a=>a.toUpperCase()).join('/')} saves`:''].filter(Boolean).join(' · ')})]))));
+    if(E) b.append(el('button',{class:'chip',text:'+ Add a switch',onclick:()=>up(n=>n.toggles.push({n:'Holding a shield',on:true,ac:2,dis:[]}))})); }
+  // attacks
+  b.append(secLab('Attacks',E?'':'tap to hit, then damage'));
+  b.append(el('div',{class:'slist'},s.attacks.map((a,i)=>E?el('div',{class:'sline edit'},[txtIn(a.n,v=>up(n=>n.attacks[i].n=v),{ph:'Name'}),txtIn(a.hit,v=>up(n=>n.attacks[i].hit=v),{ph:'+5'}),txtIn(a.dmg,v=>up(n=>n.attacks[i].dmg=v),{ph:'1d8+2'}),txtIn(a.note,v=>up(n=>n.attacks[i].note=v),{ph:'piercing · 80/320'}),el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.attacks.splice(i,1))})])
+    :el('div',{class:'satk'},[el('div',{class:'nm'},[el('b',{text:a.n}),el('small',{text:a.note||''})]),el('button',{class:'pill',text:a.hit||'+0',onclick:()=>sheetRoll(id,String(a.n).slice(0,14),num(String(a.hit).replace('+',''),0))}),el('button',{class:'pill d',text:a.dmg||'—',onclick:()=>damageRoll(id,String(a.n).slice(0,12),a.dmg)})]))));
+  if(E) b.append(el('button',{class:'chip',text:'+ Add an attack',onclick:()=>up(n=>n.attacks.push({n:'Dagger',hit:'+5',dmg:'1d4+2',note:'piercing'}))}));
+  // resources
+  b.append(secLab('Things you use up',E?'':'tap a dot to spend it'));
+  b.append(el('div',{class:'slist'},s.res.map((r,i)=>{ const mx=clamp(num(r.max,1),1,30), used=clamp(num(r.used,0),0,mx);
+    if(E) return el('div',{class:'sline edit'},[txtIn(r.n,v=>up(n=>n.res[i].n=v),{ph:'Name'}),el('small',{text:'max'}),numIn(mx,v=>up(n=>n.res[i].max=clamp(v,1,30)),{w:52}),
+      el('select',{class:'sin',onchange:e=>up(n=>n.res[i].reset=e.target.value)},[['long','Long rest'],['short','Short rest'],['none','Never']].map(([v,l])=>{ const o=el('option',{value:v,text:l}); if((r.reset||'long')===v) o.selected=true; return o; })),
+      el('small',{text:'short rest +'}),numIn(num(r.short,0),v=>up(n=>n.res[i].short=Math.max(0,v)),{w:48}),txtIn(r.note,v=>up(n=>n.res[i].note=v),{ph:'note'}),el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.res.splice(i,1))})]);
+    return el('div',{class:'sres'},[el('div',{class:'nm'},[el('b',{text:r.n}),el('small',{text:[r.note,(r.reset||'long')==='none'?'doesn’t come back':(r.reset==='short'?'back on a short rest':'back on a long rest')+(num(r.short,0)&&r.reset!=='short'?` · ${r.short} back on a short rest`:'')].filter(Boolean).join(' · ')})]),
+      el('div',{class:'pips'},Array.from({length:mx},(_,k)=>el('button',{class:'pip'+(k<mx-used?' f':''),title:k<mx-used?'Use one':'Get one back',onclick:()=>up(n=>{ n.res[i].used=k<mx-used?used+1:used-1; })})))]); })));
+  if(E) b.append(el('button',{class:'chip',text:'+ Add something you use up',onclick:()=>up(n=>n.res.push({n:'Sorcery points',max:8,used:0,reset:'long'}))}));
+  b.append(el('div',{class:'srow',style:'margin-top:12px'},[el('button',{class:'big',style:'flex:1',text:'☾ Short rest',onclick:()=>restSheet(id,'short')}),el('button',{class:'big',style:'flex:1',text:'☀ Long rest',onclick:()=>restSheet(id,'long')})]));
+}
+function restSheet(id,kind){
+  const t=tokens.get(id), s=sheetOf(id); if(!t||!s||!canEditSheet(t)) return;
+  sedit(id,s,n=>{ for(const r of n.res){ const rs=r.reset||'long'; if(rs==='none') continue; if(kind==='long'||rs==='short') r.used=0; else if(num(r.short,0)) r.used=Math.max(0,num(r.used,0)-num(r.short,0)); }
+    if(kind==='long'){ for(const k in n.slots) n.slots[k][1]=0; n.hdUsed=Math.max(0,num(n.hdUsed,0)-Math.max(1,Math.floor(num(n.level,1)/2))); n.death=[0,0]; n.temp=0; } });
+  if(kind==='long') saveToken(id,{hp:num(t.maxHp,num(t.hp))});
+  toast(kind==='long'?'☀ Long rest: everything’s back, and HP is full.':'☾ Short rest: short-rest things are back.');
+}
+
+function sheetSpells(b,id,t,s,E,up){
+  b.append(el('div',{class:'schips'},[el('span',{class:'chip g',text:`Save DC ${spellDC(s)}`}),el('span',{class:'chip g',text:`Spell attack ${sgn(spellAtk(s))}`}),el('span',{class:'chip',text:AB_NAME[s.spellAb||'cha']})]));
+  if(E) b.append(el('div',{class:'sgrid3'},[lbl('Casting ability',(()=>{ const sel=el('select',{class:'sin',onchange:e=>up(n=>n.spellAb=e.target.value)},ABS.map(([k,l])=>{ const o=el('option',{value:k,text:l}); if((s.spellAb||'cha')===k) o.selected=true; return o; })); return sel; })()),lbl('DC bonus',numIn(num(s.spellX,0),v=>up(n=>n.spellX=v)))]));
+  b.append(secLab('Your spells',E?'':'Cast takes you to aiming on the map'));
+  const box=el('div',{class:'slist'}); b.append(box);
+  for(let L=0;L<=9;L++){
+    const list=s.spells.map((sp,i)=>[sp,i]).filter(([sp])=>num(sp.lvl,0)===L), sl=s.slots[L]||[0,0];
+    if(!list.length&&!(L>0&&num(sl[0],0))&&!(E&&L<=5)) continue;
+    const head=el('div',{class:'slvl'},[el('span',{text:L?ORD(L)+' level':'Cantrips'})]);
+    if(L>0){ const mx=clamp(num(sl[0],0),0,9), used=clamp(num(sl[1],0),0,mx);
+      if(E) head.append(el('span',{class:'srow tight'},[el('small',{text:'slots'}),numIn(mx,v=>up(n=>{ n.slots[L]=[clamp(v,0,9),Math.min(num((n.slots[L]||[])[1],0),clamp(v,0,9))]; }),{w:52})]));
+      else head.append(el('span',{class:'boxes'},Array.from({length:mx},(_,k)=>el('button',{class:'bx'+(k<used?' f':''),title:k<used?'Get the slot back':'Use a slot',onclick:()=>up(n=>{ const c=n.slots[L]||[mx,0]; c[1]=k<used?used-1:used+1; n.slots[L]=c; })})))); }
+    box.append(head);
+    for(const [sp,i] of list) box.append(E?el('div',{class:'sline edit'},[txtIn(sp.n,v=>up(n=>n.spells[i].n=v)),el('button',{class:'chip mini'+(sp.always?' on':''),text:'always',onclick:()=>up(n=>n.spells[i].always=!sp.always)}),el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.spells.splice(i,1))})])
+      :el('div',{class:'sspell'},[el('span',{class:'nm',text:sp.n}),sp.always?el('span',{class:'tag',text:'always'}):'',el('button',{class:'cast',text:'Cast',onclick:()=>castFromSheet(id,sp)})]));
+    if(E) box.append(el('div',{class:'sline'},[el('button',{class:'chip mini',text:`+ Add a ${L?ORD(L)+'-level spell':'cantrip'}`,onclick:()=>up(n=>n.spells.push({n:'New spell',lvl:L}))})]));
+  }
+}
+function findSpellDef(name){ const k=keyName(name);
+  const lib=(account?library:[]).filter(i=>i.kind==='spell').map(i=>i.data); const all=[...lib,...ATTACK_SPELLS,...(typeof SPELL_PRESETS!=='undefined'?SPELL_PRESETS:[])];
+  return all.find(sp=>keyName(sp.name)===k)||null; }
+function castFromSheet(id,sp){
+  const t=tokens.get(id), s=sheetOf(id); if(!t||!s) return; if(!isMine(t)&&!amDM()) return;
+  const lk=typeof castLock==='function'?castLock():null; if(lk) return toast(lk);
+  const L=num(sp.lvl,0);
+  if(L>0){ const sl=s.slots[L]||[0,0]; if(num(sl[1],0)>=num(sl[0],0)) return toast(`No ${ORD(L)}-level slots left. Tap a box on the sheet if that’s wrong.`); sedit(id,s,n=>{ const c=n.slots[L]||[0,0]; c[1]=num(c[1],0)+1; n.slots[L]=c; }); }
+  const def=findSpellDef(sp.n); closeSheet();
+  if(def&&(castOf(def)||spellFx(def))){ castFrom=id; showCast(); setTimeout(()=>startAim(def),30); return; }
+  toast(`✨ <b>${String(t.name||'').replace(/</g,'&lt;').slice(0,24)}</b> casts ${String(sp.n).replace(/</g,'&lt;').slice(0,30)}${L?` (${ORD(L)}-level slot used)`:''}.`);
+}
+
+function sheetGear(b,id,t,s,E,up){
+  b.append(secLab('Coins'),el('div',{class:'scoins'},['pp','gp','ep','sp','cp'].map(c=>el('label',{class:'coin '+c},[el('span',{text:c.toUpperCase()}),E||canEditSheet(t)?numIn(num(s.coins[c],0),v=>up(n=>n.coins[c]=Math.max(0,v)),{w:64}):el('b',{text:String(num(s.coins[c],0))})]))));
+  const CATS=[['magic','Magic & special'],['treasure','Found treasure'],['gear','Pack']];
+  for(const [cat,title] of CATS){
+    const list=s.items.map((it,i)=>[it,i]).filter(([it])=>(it.cat||'gear')===cat);
+    if(!list.length&&!E) continue;
+    const wt=cat==='gear'?list.reduce((n,[it])=>n+num(it.w,0)*num(it.q,1),0):0;
+    b.append(secLab(title,cat==='gear'&&wt?`${Math.round(wt*10)/10} lb`:cat==='treasure'?'value':''));
+    b.append(el('div',{class:'slist'},list.map(([it,i])=>E?el('div',{class:'sline edit'},[txtIn(it.n,v=>up(n=>n.items[i].n=v),{ph:'Name'}),el('small',{text:'qty'}),numIn(num(it.q,1),v=>up(n=>n.items[i].q=Math.max(0,v)),{w:52}),txtIn(cat==='gear'?it.w:it.val,v=>up(n=>{ if(cat==='gear') n.items[i].w=v; else n.items[i].val=v; }),{ph:cat==='gear'?'lb':'value'}),txtIn(it.note,v=>up(n=>n.items[i].note=v),{ph:'what it does'}),
+        ...(cat==='magic'?[el('button',{class:'chip mini'+(it.att?' on':''),text:'attuned',onclick:()=>up(n=>n.items[i].att=!it.att)})]:[]),el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.items.splice(i,1))})])
+      :el('div',{class:'sitem'},[el('span',{class:'ic',text:it.icon||(cat==='magic'?'✦':cat==='treasure'?'💎':'•')}),el('div',{class:'nm'},[el('b',{},[it.n,it.att?el('span',{class:'tag',text:'attuned'}):'']),it.note?el('small',{text:it.note}):'']),
+        el('span',{class:'q2',text:[num(it.q,1)!==1?'×'+num(it.q,1):'',cat==='gear'&&it.w?it.w+' lb':'',cat!=='gear'&&it.val?it.val:''].filter(Boolean).join(' · ')})]))));
+    if(E) b.append(el('button',{class:'chip',text:'+ Add to '+title.toLowerCase(),onclick:()=>up(n=>n.items.push({n:'New item',q:1,cat}))}));
+  }
+}
+
+function sheetAllies(b,id,t,s,E,up){
+  b.append(el('p',{class:'hint',text:'Companions, pets and anything alive that fights with you. Put one on the map and it takes its turn right after yours.'}));
+  for(const [i,a] of s.allies.entries()){
+    const onMap=[...tokens.entries()].find(([,x])=>x.follow===id&&x.ally===a.id);
+    if(E){ b.append(el('div',{class:'sally edit'},[el('div',{class:'sgrid3'},[lbl('Name',txtIn(a.n,v=>up(n=>n.allies[i].n=v))),lbl('Icon',txtIn(a.icon,v=>up(n=>n.allies[i].icon=v),{ph:'🐺'})),lbl('AC',txtIn(a.ac,v=>up(n=>n.allies[i].ac=v))),
+      lbl('HP',txtIn(a.hp,v=>up(n=>n.allies[i].hp=v),{ph:'— if it can’t be hurt'})),lbl('To hit',txtIn(a.hit,v=>up(n=>n.allies[i].hit=v),{ph:'+5'})),lbl('Damage',txtIn(a.dmg,v=>up(n=>n.allies[i].dmg=v),{ph:'2d6+3 piercing'}))]),
+      lbl('Notes',txtIn(a.note,v=>up(n=>n.allies[i].note=v),{area:true})),el('button',{class:'chip',text:'✕ Remove',onclick:()=>up(n=>n.allies.splice(i,1))})])); continue; }
+    b.append(el('div',{class:'sally'},[el('div',{class:'srow'},[el('div',{class:'aic',text:a.icon||'🐾'}),el('div',{class:'nm'},[el('b',{text:a.n}),a.note?el('small',{text:a.note}):''])]),
+      el('div',{class:'astats'},[['AC',a.ac],['HP',a.hp],['To hit',a.hit],['Damage',a.dmg]].filter(([,v])=>v!=null&&v!=='').map(([k,v])=>el('div',{},[el('b',{text:String(v)}),el('small',{text:k})]))),
+      el('div',{class:'srow',style:'margin-top:8px'},[
+        ...(a.hit?[el('button',{class:'big',style:'flex:1',text:'🎲 Attack',onclick:()=>sheetRoll(id,String(a.n).slice(0,14),num(String(a.hit).replace('+',''),0))})]:[]),
+        ...(a.dmg?[el('button',{class:'big',style:'flex:1',text:'Damage',onclick:()=>damageRoll(id,String(a.n).slice(0,12),a.dmg)})]:[]),
+        ...(canEditSheet(t)?[onMap?el('button',{class:'big',style:'flex:1',text:'On the map ✓',onclick:()=>{ closeSheet(); select(onMap[0]); }}):el('button',{class:'big gold',style:'flex:1',text:'Put on the map',onclick:()=>placeAlly(id,a)})]:[])])]));
+  }
+  if(E) b.append(el('button',{class:'chip',text:'+ Add a companion',onclick:()=>up(n=>n.allies.push({id:'a'+rid(),n:'Companion',icon:'🐾',ac:'',hp:'',hit:'',dmg:'',note:''}))}));
+  if(!s.allies.length&&!E) b.append(el('p',{class:'hint',text:canEditSheet(t)?'None yet — tap ✎ Edit to add one.':'None.'}));
+}
+function placeAlly(pid,a){
+  const p=tokens.get(pid); if(!p) return; const hp=parseInt(a.hp,10);
+  const nid=createToken({name:String(a.n||'Companion').slice(0,40),kind:'npc',color:okColor(p.color)?p.color:'#27ae60',size:1,shape:'circle',x:num(p.x)+tokW(p),y:num(p.y),
+    hp:Number.isFinite(hp)?hp:null,maxHp:Number.isFinite(hp)?hp:null,ac:num(a.ac,10),init:inInit(p)?p.init:'',conds:[],notes:String(a.note||'').slice(0,500),img:null,all:false,follow:pid,ally:a.id,createdBy:myId||null});
+  closeSheet(); select(nid); toast(`${String(a.n).replace(/</g,'&lt;').slice(0,30)} joined — they go right after ${String(p.name||'you').replace(/</g,'&lt;').slice(0,24)}.`);
+}
+
+function sheetStory(b,id,t,s,E,up){
+  b.append(secLab('Features & traits'));
+  b.append(el('div',{class:'slist'},s.feats.map((f,i)=>E?el('div',{class:'sfeat edit'},[txtIn(f.n,v=>up(n=>n.feats[i].n=v),{ph:'Name'}),txtIn(f.txt,v=>up(n=>n.feats[i].txt=v),{area:true,ph:'What it does'}),el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.feats.splice(i,1))})])
+    :el('details',{class:'sfeat'},[el('summary',{text:f.n}),el('p',{text:f.txt||''})]))));
+  if(E) b.append(el('button',{class:'chip',text:'+ Add a feature',onclick:()=>up(n=>n.feats.push({n:'New feature',txt:''}))}));
+  b.append(secLab('Personality'));
+  for(const [k,l] of [['p','Personality traits'],['i','Ideals'],['b','Bonds'],['f','Flaws']]){
+    if(E) b.append(lbl(l,txtIn(s.traits[k],v=>up(n=>n.traits[k]=v),{area:true})));
+    else if(s.traits[k]) b.append(el('div',{class:'strait'},[el('small',{text:l}),el('p',{text:s.traits[k]})]));
+  }
+  b.append(secLab('Backstory & notes'));
+  if(E) b.append(lbl('Backstory',txtIn(s.story,v=>up(n=>n.story=v),{area:true})),lbl('Notes',txtIn(s.notes,v=>up(n=>n.notes=v),{area:true})));
+  else { if(s.story) b.append(el('div',{class:'stext',text:s.story})); if(s.notes) b.append(el('div',{class:'stext',text:s.notes})); if(!s.story&&!s.notes) b.append(el('p',{class:'hint',text:'Nothing yet.'})); }
+}
+
+// ---- save / load / print ----
+function exportSheet(id){ const t=tokens.get(id), s=sheetOf(id); if(!t||!s) return;
+  const blob=new Blob([JSON.stringify({app:'battle-map-sheet',v:1,name:t.name,hp:t.hp,maxHp:t.maxHp,sheet:s},null,1)],{type:'application/json'});
+  const a=el('a',{href:URL.createObjectURL(blob),download:`${String(t.name||'character').replace(/[^\w-]+/g,'-')}-sheet.json`}); document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); }
+function importSheet(id){
+  const inp=el('input',{type:'file',accept:'.json,application/json'}); inp.addEventListener('change',async()=>{ const f=inp.files[0]; if(!f) return;
+    try{ const j=JSON.parse(await f.text()); if(!j||j.app!=='battle-map-sheet'||typeof j.sheet!=='object') throw 0; const t=tokens.get(id); if(!t) return;
+      putSheet(id,fixSheet(j.sheet,t)); const p={}; if(Number.isFinite(+j.maxHp)) p.maxHp=+j.maxHp; if(Number.isFinite(+j.hp)) p.hp=+j.hp; if(Object.keys(p).length) saveToken(id,p);
+      toast(`📜 Loaded the sheet for ${String(j.name||'your character').replace(/</g,'&lt;').slice(0,30)}.`); renderSheet();
+    }catch(e){ toast('That file isn’t a Battle Map character sheet.'); } });
+  inp.click();
+}
+function printSheet(id){
+  const t=tokens.get(id), s=sheetOf(id); if(!t||!s) return; const E=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const o=(on)=>`<span class="o${on?' p':''}"></span>`, sq=n=>'<span class="sq"></span>'.repeat(n), ci=n=>'<span class="ci"></span>'.repeat(n);
+  const abs=ABS.map(([k,l])=>`<div class="pa"><small>${l.toUpperCase()}</small><b>${sgn(abMod(s,k))}</b><i>${num(s.ab[k],10)}</i></div>`).join('');
+  const saves=ABS.map(([k,l])=>`<div class="pl">${o(s.saves.includes(k))}<span>${l}</span><span>${sgn(saveMod(s,k))}</span></div>`).join('');
+  const skills=SKILLS.map(([k,l])=>`<div class="pl">${o(num(s.skills[k],0))}<span>${l}${num(s.skills[k],0)===2?' (exp.)':''}</span><span>${sgn(skillMod(s,k))}</span></div>`).join('');
+  const atk=s.attacks.map(a=>`<tr><td>${E(a.n)}</td><td>${E(a.hit)}</td><td>${E(a.dmg)}</td><td>${E(a.note)}</td></tr>`).join('')+s.allies.filter(a=>a.hit).map(a=>`<tr><td><b>${E(a.n)}</b></td><td>${E(a.hit)}</td><td>${E(a.dmg)}</td><td>its own turn</td></tr>`).join('');
+  let spells=''; for(let L=0;L<=9;L++){ const l=s.spells.filter(sp=>num(sp.lvl,0)===L); const mx=L?num((s.slots[L]||[])[0],0):0; if(!l.length&&!mx) continue;
+    spells+=`<div class="sp"><b>${L?ORD(L):'Cantrips'}</b> ${L?sq(mx):''} ${l.map(sp=>E(sp.n)+(sp.always?'*':'')).join(', ')}</div>`; }
+  const res=s.res.map(r=>`<div>${E(r.n)} ${(clamp(num(r.max,1),1,30)>4?ci:sq)(clamp(num(r.max,1),1,30))} <span class="m">${E(r.note||'')}</span></div>`).join('');
+  const tog=s.toggles.map(g=>`${E(g.n)}${num(g.ac,0)?` (${sgn(num(g.ac,0))} AC)`:''}${(g.dis||[]).length?` — disadv. on ${(g.dis||[]).map(a=>a.toUpperCase()).join(' & ')} saves`:''}`).join('<br>');
+  const items=cat=>s.items.filter(it=>(it.cat||'gear')===cat).map(it=>`<tr><td>${E(it.n)}${it.att?' <i>(attuned)</i>':''}${it.note?`<div class="m">${E(it.note)}</div>`:''}</td><td>${num(it.q,1)}</td><td>${E(cat==='gear'?(it.w?it.w+' lb':''):(it.val||''))}</td></tr>`).join('');
+  const allies=s.allies.map(a=>`<div class="ally"><b>${E(a.icon||'')} ${E(a.n)}</b> — ${[a.ac&&'AC '+E(a.ac),a.hp&&'HP '+E(a.hp),a.hit&&'hit '+E(a.hit),a.dmg&&E(a.dmg)].filter(Boolean).join(' · ')}${a.note?`<div class="m">${E(a.note)}</div>`:''}</div>`).join('');
+  const feats=s.feats.map(f=>`<div class="ft"><b>${E(f.n)}.</b> ${E(f.txt)}</div>`).join('');
+  const traits=[['p','Personality'],['i','Ideals'],['b','Bonds'],['f','Flaws']].filter(([k])=>s.traits[k]).map(([k,l])=>`<div class="ft"><b>${l}.</b> ${E(s.traits[k])}</div>`).join('');
+  const coins=['pp','gp','ep','sp','cp'].map(c=>`${num(s.coins[c],0)} ${c}`).join(' · ');
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${E(t.name)} — character sheet</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>@page{size:letter;margin:.45in}*{box-sizing:border-box}body{margin:0;font:10.5px Inter,sans-serif;color:#1d1a16}.pg{page-break-after:always;display:flex;flex-direction:column;gap:9px}.pg:last-child{page-break-after:auto}
+.cz{font-family:Cinzel,Georgia,serif;color:#5a3d12}.hd{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:2px solid #5a3d12;padding-bottom:6px}.hd h1{font-size:30px;margin:0;line-height:1}.hd .m2{text-align:right;color:#5c544a;font-size:11px;line-height:1.5}
+.st{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.st div{border:1.5px solid #5a3d12;border-radius:8px;text-align:center;padding:3px 0}.st small,.pa small{font-size:8.5px;letter-spacing:.08em;color:#6b5b45;font-weight:700}.st b{display:block;font-size:17px}
+.ab{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.pa{border:1.5px solid #5a3d12;border-radius:10px;text-align:center;padding:4px 0}.pa b{display:block;font-size:20px}.pa i{font-style:normal;font-size:10px;border:1px solid #c9b48a;border-radius:9px;padding:0 6px}
+.cols{display:grid;grid-template-columns:1fr 1.3fr;gap:9px}.box{border:1px solid #c9b48a;border-radius:8px;padding:6px 9px;break-inside:avoid}.box h4{font-size:9px;letter-spacing:.12em;color:#6b5b45;margin:0 0 4px;font-weight:700}
+.pl{display:flex;gap:5px;align-items:center;padding:1px 0}.pl span:last-child{margin-left:auto;font-weight:700}.o{width:8px;height:8px;border-radius:50%;border:1.2px solid #6b5b45;flex:none}.o.p{background:#5a3d12;border-color:#5a3d12}
+table{width:100%;border-collapse:collapse}td,th{padding:2px 3px;border-bottom:1px solid #e3d6bb;text-align:left;vertical-align:top}th{font-size:8.5px;color:#6b5b45;letter-spacing:.08em}
+.sq{display:inline-block;width:9px;height:9px;border:1.2px solid #5a3d12;border-radius:2px;margin-left:2px;vertical-align:-1px}.ci{display:inline-block;width:9px;height:9px;border:1.2px solid #5a3d12;border-radius:50%;margin-left:2px;vertical-align:-1px}
+.m{color:#7a6a52;font-size:9.5px}.sp{margin:2px 0}.ft{margin:2px 0 4px}.ally{margin:2px 0 5px}.foot{font-size:8.5px;color:#8a7f70;display:flex;justify-content:space-between}</style></head><body>
+<div class="pg"><div class="hd"><div><div style="font-size:9px;letter-spacing:.15em;color:#8a7f70">CHARACTER SHEET</div><h1 class="cz">${E(t.name)}</h1></div><div class="m2"><b>${E(s.cls)} ${E(s.level)}</b>${s.sub?` (${E(s.sub)})`:''}${s.species?' · '+E(s.species):''}${s.bg?' · '+E(s.bg):''}<br>${s.player?'Player: '+E(s.player)+' · ':''}printed ${new Date().toLocaleDateString()}</div></div>
+<div class="st"><div><small>ARMOR CLASS</small><b>${acOf(s)}</b></div><div><small>HIT POINTS</small><b>____ / ${num(t.maxHp)}</b></div><div><small>INITIATIVE</small><b>${sgn(initOf(s))}</b></div><div><small>SPEED</small><b>${E(s.speed)}</b></div><div><small>PROFICIENCY</small><b>${sgn(profOf(s))}</b></div></div>
+<div class="ab">${abs}</div>
+<div class="cols"><div style="display:flex;flex-direction:column;gap:9px"><div class="box"><h4>SAVING THROWS</h4>${saves}${tog?`<div class="m" style="margin-top:3px">${tog}</div>`:''}</div><div class="box"><h4>SKILLS</h4>${skills}</div>
+<div class="box"><h4>SENSES & DEFENSES</h4>Passive Perception ${10+skillMod(s,'perception')} · Insight ${10+skillMod(s,'insight')} · Investigation ${10+skillMod(s,'investigation')}${s.senses?'<br>'+E(s.senses):''}${s.resist?'<br>Resists '+E(s.resist):''}<br>Hit dice ${E(s.hd)} · Death saves ${ci(3)} / ${ci(3)}</div>${s.profs?`<div class="box"><h4>TRAINING & LANGUAGES</h4>${E(s.profs)}</div>`:''}</div>
+<div style="display:flex;flex-direction:column;gap:9px"><div class="box"><h4>ATTACKS</h4><table><tr><th>NAME</th><th>HIT</th><th>DAMAGE</th><th>NOTES</th></tr>${atk}</table></div>
+${spells?`<div class="box"><h4>SPELLS — DC ${spellDC(s)} · ATTACK ${sgn(spellAtk(s))} · ${AB_NAME[s.spellAb||'cha'].toUpperCase()}</h4>${spells}<div class="m">* always prepared</div></div>`:''}
+${res?`<div class="box"><h4>THINGS YOU USE UP</h4>${res}</div>`:''}</div></div>
+<div class="foot"><span>Page 1 of 2</span><span>theartistalliance.co</span></div></div>
+<div class="pg"><div class="hd"><h1 class="cz" style="font-size:22px">${E(t.name)} — gear, allies & story</h1><div class="m2">${coins}</div></div>
+<div class="cols"><div style="display:flex;flex-direction:column;gap:9px">
+${items('magic')?`<div class="box"><h4>MAGIC & SPECIAL</h4><table>${items('magic')}</table></div>`:''}${items('treasure')?`<div class="box"><h4>FOUND TREASURE</h4><table>${items('treasure')}</table></div>`:''}${items('gear')?`<div class="box"><h4>PACK</h4><table><tr><th>ITEM</th><th>QTY</th><th>WEIGHT</th></tr>${items('gear')}</table></div>`:''}</div>
+<div style="display:flex;flex-direction:column;gap:9px">${allies?`<div class="box"><h4>ALLIES</h4>${allies}</div>`:''}${feats?`<div class="box"><h4>FEATURES & TRAITS</h4>${feats}</div>`:''}${traits?`<div class="box"><h4>PERSONALITY</h4>${traits}</div>`:''}
+${s.story||s.notes?`<div class="box"><h4>BACKSTORY & NOTES</h4>${E(s.story)}${s.story&&s.notes?'<br><br>':''}${E(s.notes)}</div>`:''}</div></div>
+<div class="foot"><span>Page 2 of 2</span><span>theartistalliance.co</span></div></div>
+<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
+  const w=window.open('','_blank'); if(!w){ toast('Allow pop-ups for this site to print the sheet.'); return; } w.document.open(); w.document.write(html); w.document.close();
+}
+
+// ---- asking for saves: "Fireball hits you — Dexterity save, DC 15" ----
+const asks=new Map(); // id -> {msg, res:{tok:{total,ok,by}}}
+const askDock=el('div',{id:'askdock'}); document.body.append(askDock);
+function sendAsk(o){ const id='q'+rid(); const m={t:'ask',id,...o}; sendLive(m); onAsk({...m,from:myPid,by:myName}); }
+function askTargetsForMe(m){ return m.toks.filter(tid=>{ const t=tokens.get(tid); if(!t) return false; return amDM()?!playerOwnedTok(t):isMine(t); }); }
+function onAsk(m){ asks.set(m.id,{msg:m,res:{}}); renderAskDock(); }
+function onAskRes(m){ const a=asks.get(m.id); if(!a) return; a.res[m.tok]={total:m.total,ok:m.ok,by:m.by}; renderAskDock(); }
+function askWhat(m){ return m.kind==='check'?(m.skill&&SKILL[m.skill]?SKILL[m.skill][1]:AB_NAME[m.ab])+' check':AB_NAME[m.ab]+' saving throw'; }
+function rollForAsk(m,tid,mode,modOverride){
+  const t=tokens.get(tid); if(!t) return; const s=sheetOf(tid);
+  const mod=modOverride!=null?modOverride:s?(m.kind==='check'?(m.skill&&SKILL[m.skill]?skillMod(s,m.skill):abMod(s,m.ab)):saveMod(s,m.ab)):0;
+  const r=rollDice({sides:20,mod,mode,label:`${String(t.name||'').slice(0,12)} · ${m.ab.toUpperCase()} ${m.kind==='check'?'check':'save'}`.slice(0,30)});
+  const ok=r.total>=m.dc; sendLive({t:'askres',id:m.id,tok:tid,total:r.total,ok}); onAskRes({id:m.id,tok:tid,total:r.total,ok,by:myName});
+}
+function renderAskDock(){
+  askDock.textContent='';
+  for(const [id,a] of [...asks.entries()].slice(-4)){
+    const m=a.msg, mine=askTargetsForMe(m).filter(tid=>!a.res[tid]), asker=m.from===myPid, showRes=asker||amDM();
+    const done=m.toks.every(tid=>a.res[tid]||!tokens.has(tid));
+    // the card that asks me to roll
+    if(mine.length){
+      const card=el('div',{class:'askcard'}), many=mine.length>1||amDM();
+      card.append(el('h3',{text:m.label?`${m.label}${m.kind==='save'?' — save!':''}`:'Roll!'}),el('p',{},[`Make a `,el('b',{text:askWhat(m)}),` — DC ${m.dc}.`,m.dmg&&m.kind==='save'?` Fail: ${m.dmg}${m.dtype?' '+m.dtype:''}. Save: half.`:'']));
+      for(const tid of mine.slice(0,8)){ const t=tokens.get(tid), s=sheetOf(tid);
+        const mod=s?(m.kind==='check'?(m.skill&&SKILL[m.skill]?skillMod(s,m.skill):abMod(s,m.ab)):saveMod(s,m.ab)):null;
+        let mode=m.kind==='save'&&s?rollModeFor(s,m.ab):'normal';
+        const modIn=mod==null?el('input',{class:'sin',type:'number',value:'0',style:'width:58px;text-align:center',title:'Its bonus'}):null;
+        const modes=el('div',{class:'askmodes'}); const drawModes=()=>{ modes.textContent=''; for(const [k,l] of [['adv','Adv.'],['normal','Normal'],['dis','Disadv.']]) modes.append(el('button',{class:'chip mini'+(mode===k?' on':''),text:l,onclick:()=>{ mode=k; drawModes(); }})); }; drawModes();
+        card.append(el('div',{class:'askrow'},[el('div',{class:'nm'},[el('b',{text:many?String(t.name||'').slice(0,24):'d20 '+sgn(mod||0)}),el('small',{text:many?(mod!=null?'d20 '+sgn(mod):'no sheet — its bonus:'):(mode==='dis'&&s&&rollModeFor(s,m.ab)==='dis'?'disadvantage from your switches':'')})]),modIn||'',modes,
+          el('button',{class:'big gold',text:many?'🎲 Roll':'🎲 Roll my '+(m.kind==='check'?'check':'save'),onclick:()=>rollForAsk(m,tid,mode,modIn?num(modIn.value,0):null)})]));
+      }
+      if(mine.length>1) card.append(el('button',{class:'chip',style:'margin-top:6px',text:'🎲 Roll them all',onclick:()=>{ for(const tid of mine) rollForAsk(m,tid,'normal',null); }}));
+      card.append(el('button',{class:'askx',text:'✕',title:'Dismiss',onclick:()=>{ for(const tid of mine) a.res[tid]=a.res[tid]||{skip:true}; renderAskDock(); }}));
+      askDock.append(card); continue;
+    }
+    if(!showRes) continue;
+    // results, for whoever asked and the DM
+    const card=el('div',{class:'askcard res'});
+    card.append(el('h3',{text:`${m.label||'Rolls'} · ${m.ab.toUpperCase()} ${m.kind==='check'?'check':'save'} DC ${m.dc}`}));
+    for(const tid of m.toks){ const t=tokens.get(tid); if(!t) continue; const r=a.res[tid];
+      card.append(el('div',{class:'resrow'},[el('span',{class:'nm',text:String(t.name||'').slice(0,24)}),el('span',{class:'rv '+(r&&!r.skip?(r.ok?'ok':'no'):'wait'),text:r&&!r.skip?`${r.total} ${r.ok?'✓ saved':'✗ failed'}`:'waiting…'})])); }
+    if(amDM()&&m.kind==='save'&&m.dmg!==undefined){
+      const dIn=el('input',{class:'sin',type:'number',placeholder:'Damage',style:'width:90px;text-align:center'});
+      card.append(el('div',{class:'srow',style:'margin-top:8px'},[
+        ...(parseDice(m.dmg)?[el('button',{class:'chip',text:`🎲 ${m.dmg}`,onclick:()=>{ const r=rollDice({...parseDice(m.dmg),label:`${String(m.label||'').slice(0,18)} dmg`}); dIn.value=String(r.total); }})]:[]),
+        dIn,el('button',{class:'big gold',style:'flex:1',text:'Apply',title:'Full damage to fails, half to saves',onclick:()=>{ const dmg=Math.max(0,num(dIn.value)); if(!dmg) return toast('Type or roll the damage first.'); applyAskDamage(m,a,dmg); asks.delete(id); renderAskDock(); }})]));
+    }
+    card.append(el('button',{class:'askx',text:'✕',title:'Close',onclick:()=>{ asks.delete(id); renderAskDock(); }}));
+    askDock.append(card);
+    if(done&&!amDM()&&asker) setTimeout(()=>{ if(asks.get(id)===a){ asks.delete(id); renderAskDock(); } },8000);
+  }
+}
+function applyAskDamage(m,a,dmg){
+  const lines=[];
+  grouped(()=>{ for(const tid of m.toks){ const t=tokens.get(tid), r=a.res[tid]; if(!t||!r||r.skip) continue;
+    let d=r.ok?Math.floor(dmg/2):dmg; const s=sheetOf(tid);
+    if(s&&m.dtype&&new RegExp('\\b'+m.dtype+'\\b','i').test(s.resist||'')) d=Math.floor(d/2);
+    if(s&&s.temp){ const u=Math.min(s.temp,d); d-=u; putSheet(tid,{...s,temp:s.temp-u},{nosync:false}); }
+    saveToken(tid,{hp:Math.max(0,num(t.hp)-d)}); lines.push(`${String(t.name||'').slice(0,18)} −${d}`); } });
+  if(lines.length) toast('💥 '+lines.join(', ').replace(/</g,'&lt;'));
+}
+// after a spell lands: offer to ask everything it hit for a save
+function offerSaves(m,sp,cid){
+  const info=saveInfoOf(m.n)||(sp&&sp.save?[sp.save,sp.dmgDice||'',m.d]:null); if(!info&&m.s==='ray') return;
+  const g=castGeom(m.s,m.o,m.a,m.z,m.ts), hit=[];
+  for(const [id,t] of tokens){ if(id===cid||t.kind==='object') continue; const c=tokCenter(id); if(inGeom(g,c.x,c.y)) hit.push(id); }
+  if(!hit.length) return;
+  const s=sheetOf(cid); let ab=info?info[0]:'dex', dc=s?spellDC(s):13;
+  const bar=el('div',{class:'askcard offer'}), abRow=el('div',{class:'askmodes'}), dcIn=el('input',{class:'sin',type:'number',value:String(dc),style:'width:64px;text-align:center'});
+  const drawAb=()=>{ abRow.textContent=''; for(const [k] of ABS) abRow.append(el('button',{class:'chip mini'+(ab===k?' on':''),text:k.toUpperCase(),onclick:()=>{ ab=k; drawAb(); }})); }; drawAb();
+  const names=hit.map(id=>tokens.get(id)).filter(t=>!hiddenFromMe(t)).map(t=>String(t.name||'?').slice(0,16));
+  bar.append(el('h3',{text:`${String(m.n||'Spell').slice(0,30)} hit ${hit.length}`}),el('p',{text:names.slice(0,6).join(', ')+(names.length>6?'…':'')+(names.length<hit.length?' + hidden':'')}),
+    el('div',{class:'srow',style:'flex-wrap:wrap;gap:6px'},[abRow,el('small',{text:'DC'}),dcIn]),
+    el('div',{class:'srow',style:'margin-top:8px'},[el('button',{class:'big gold',style:'flex:1',text:'Ask for saves',onclick:()=>{ sendAsk({toks:hit,kind:'save',ab,dc:num(dcIn.value,13),label:String(m.n||'').slice(0,40),dmg:info?info[1]:'',dtype:info?info[2]:m.d}); bar.remove(); }}),
+      el('button',{class:'big',text:'No save',onclick:()=>bar.remove()})]),el('button',{class:'askx',text:'✕',onclick:()=>bar.remove()}));
+  askDock.append(bar); setTimeout(()=>bar.remove(),45000);
+}
+// the DM asks selected tokens for any roll
+function askBuilder(ids){
+  if(!ids.length) return; let ab='dex', kind='save', skill='';
+  const bar=el('div',{class:'askcard offer'}), abRow=el('div',{class:'askmodes'}), kRow=el('div',{class:'askmodes'}), dcIn=el('input',{class:'sin',type:'number',value:'13',style:'width:64px;text-align:center'});
+  const skSel=el('select',{class:'sin',style:'max-width:160px'},[el('option',{value:'',text:'(just the ability)'}),...SKILLS.map(([k,l])=>el('option',{value:k,text:l}))]); skSel.addEventListener('change',()=>{ skill=skSel.value; if(skill){ ab=SKILL[skill][2]; drawAb(); } });
+  const drawAb=()=>{ abRow.textContent=''; for(const [k] of ABS) abRow.append(el('button',{class:'chip mini'+(ab===k?' on':''),text:k.toUpperCase(),onclick:()=>{ ab=k; drawAb(); }})); };
+  const drawK=()=>{ kRow.textContent=''; for(const [k,l] of [['save','Saving throw'],['check','Check']]) kRow.append(el('button',{class:'chip mini'+(kind===k?' on':''),text:l,onclick:()=>{ kind=k; skSel.style.display=k==='check'?'':'none'; drawK(); }})); };
+  drawAb(); drawK(); skSel.style.display='none';
+  bar.append(el('h3',{text:`Ask ${ids.length} for a roll`}),kRow,el('div',{class:'srow',style:'flex-wrap:wrap;gap:6px;margin-top:6px'},[abRow,skSel,el('small',{text:'DC'}),dcIn]),
+    el('div',{class:'srow',style:'margin-top:8px'},[el('button',{class:'big gold',style:'flex:1',text:'Ask',onclick:()=>{ sendAsk({toks:ids,kind,ab,skill:kind==='check'?skill:'',dc:num(dcIn.value,13),label:kind==='save'?'The DM asks':'The DM asks'}); bar.remove(); }}),el('button',{class:'big',text:'Cancel',onclick:()=>bar.remove()})]));
+  askDock.append(bar);
+}
+
 })();
 </script>
 </body>

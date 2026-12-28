@@ -13,7 +13,7 @@ const USER_RE = /^[a-z0-9_.-]{3,20}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const HEX_KEY = /^[0-9a-f]{32,64}$/;
 const KINDS = new Set(["character", "token", "spell"]);
-const MAX_ITEMS = 300, MAX_ITEM = 16000;
+const MAX_ITEMS = 300, MAX_ITEM = 40000; // a character with its full sheet
 const MAX_IMGS = 200, MAX_IMG = 3 * 1024 * 1024, CHUNK = 1024 * 1024;
 const ITER = 100000; // PBKDF2 rounds (the most Cloudflare Workers allow)
 

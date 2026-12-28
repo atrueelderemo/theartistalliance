@@ -105,7 +105,10 @@ async function snapshot(store) {
   for (const [k, v] of await store.list("env:")) { const [, type, ck] = k.split(":"); (env[type] = env[type] || {})[ck] = v; }
   const draws = {};
   for (const [k, v] of await store.list("draw:")) draws[k.slice(5)] = v;
+  const sheets = {};
+  for (const [k, v] of await store.list("sheet:")) sheets[k.slice(6)] = v;
   return {
+    sheets,
     game: (await store.get("game")) || {},
     tokens,
     maps,
@@ -302,6 +305,7 @@ export async function handleMessage(store, sockets, ws, raw) {
         return deny(ws, "Only its owner or the DM can delete that token.");
       }
       await store.delete("tok:" + m.id);
+      await store.delete("sheet:" + m.id);
       broadcast(sockets, { t: "tokdel", id: m.id }, ws);
       return;
     }
@@ -459,6 +463,35 @@ export async function handleMessage(store, sockets, ws, raw) {
       broadcast(sockets, { t: "dragend", from: me.id }, ws);
       return;
     }
+    case "sheet": { // a character sheet, kept beside its token (too big to live on the token itself)
+      if (!okId(m.id)) return;
+      const tok = await store.get("tok:" + m.id); if (!tok) return;
+      const meta = await getMeta(store), dm = isDM(meta, me);
+      const playerOwned = (Array.isArray(tok.owners) ? tok.owners : [tok.owner]).some((p) => okPid(p) && !meta.dm.includes(p));
+      // a player's own sheet is theirs: the DM can read it but not change it (sheets with no player, the DM keeps)
+      if (!owns(tok, me.pid) && !(dm && !playerOwned)) {
+        const cur = await store.get("sheet:" + m.id); send(ws, { t: "sheet", id: m.id, data: cur || null });
+        return deny(ws, dm ? "That's a player's sheet — you can read it, but only they can change it." : "That isn't your character.");
+      }
+      if (m.data === null) { await store.delete("sheet:" + m.id); broadcast(sockets, { t: "sheet", id: m.id, data: null }, ws); return; }
+      if (!isObj(m.data) || JSON.stringify(m.data).length > 28000) return deny(ws, "That sheet is too big to save.");
+      await store.put("sheet:" + m.id, m.data);
+      broadcast(sockets, { t: "sheet", id: m.id, data: m.data }, ws);
+      return;
+    }
+    case "ask": { // "make a Dexterity save, DC 15" to the tokens a spell hit (or that the DM picked)
+      const toks = Array.isArray(m.toks) ? m.toks.filter(okId).slice(0, 40) : [];
+      if (!toks.length || !okId(m.id)) return;
+      const ABS = ["str", "dex", "con", "int", "wis", "cha"];
+      broadcast(sockets, { t: "ask", id: m.id, toks, kind: m.kind === "check" ? "check" : "save", ab: ABS.includes(m.ab) ? m.ab : "dex", skill: clean(m.skill, 20) || null,
+        dc: Math.max(1, Math.min(40, Math.round(Number(m.dc) || 10))), label: clean(m.label, 40), dmg: clean(m.dmg, 20), dtype: clean(m.dtype, 12), from: me.pid, by: me.name });
+      return;
+    }
+    case "askres": { // someone rolled what they were asked
+      if (!okId(m.id) || !okId(m.tok)) return;
+      broadcast(sockets, { t: "askres", id: m.id, tok: m.tok, total: Math.round(Number(m.total) || 0), ok: !!m.ok, by: me.name });
+      return;
+    }
     case "cast": {
       // A spell someone cast: everyone else plays the same animation. Nothing is stored.
       const pt = (p) => isObj(p) && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5;
@@ -509,7 +542,7 @@ export async function exportTable(store, imgs, key) {
   for (const m of Object.values(snap.maps)) if (okId(m.img)) used.add(m.img);
   const images = {};
   for (const id of used) { const im = await imgs.get(id); if (im) images[id] = { type: im.type, data: b64(im.bytes) }; }
-  return { status: 200, body: { app: "battle-map", version: 1, exportedAt: new Date().toISOString(), game: snap.game, tokens: snap.tokens, maps: snap.maps, fog: snap.fog, env: snap.env, draws: snap.draws, rolls: snap.rolls, images } };
+  return { status: 200, body: { app: "battle-map", version: 1, exportedAt: new Date().toISOString(), game: snap.game, tokens: snap.tokens, maps: snap.maps, fog: snap.fog, env: snap.env, draws: snap.draws, sheets: snap.sheets, rolls: snap.rolls, images } };
 }
 
 export async function restoreTable(store, imgs, key, data, sockets) {
@@ -520,8 +553,9 @@ export async function restoreTable(store, imgs, key, data, sockets) {
     if (!okId(id) || !isObj(im) || !/^image\/(png|jpeg|webp|gif)$/.test(im.type) || typeof im.data !== "string") continue;
     if (!(await imgs.get(id))) await imgs.put(id, im.type, unb64(im.data));
   }
-  for (const prefix of ["tok:", "map:", "fog:", "env:", "draw:"]) for (const k of (await store.list(prefix)).keys()) await store.delete(k);
+  for (const prefix of ["tok:", "map:", "fog:", "env:", "draw:", "sheet:"]) for (const k of (await store.list(prefix)).keys()) await store.delete(k);
   { let k = 0; for (const [id, d] of Object.entries(isObj(data.draws) ? data.draws : {})) { const c = okId(id) && cleanDraw(d, isObj(d) && typeof d.by === "string" ? d.by : null); if (c && k++ < MAX_DRAWS) await store.put("draw:" + id, c); } }
+  for (const [id, sh] of Object.entries(isObj(data.sheets) ? data.sheets : {})) if (okId(id) && isObj(data.tokens[id]) && isObj(sh) && JSON.stringify(sh).length <= 28000) await store.put("sheet:" + id, sh);
   let n = 0;
   for (const [id, t] of Object.entries(data.tokens)) if (okId(id) && isObj(t) && n++ < MAX_TOKENS) await store.put("tok:" + id, t);
   n = 0;
