@@ -373,7 +373,7 @@ button.sab{cursor:pointer} button.sab:active{transform:translateY(1px)}
 .sgrid2 .sin,.sgrid3 .sin,.sfl .sin{width:100%} .sgrid2>*,.sgrid3>*{min-width:0}
 .coin .sin{width:100%!important;min-width:0} .scoins>*{min-width:0}
 .stab{min-width:0;padding:9px 2px;font-size:12.5px}
-.hpamt{width:104px;flex:none!important}
+.hpamt{width:104px;flex:none!important} .srcleft{font:600 11px Inter,sans-serif;letter-spacing:0;text-transform:none;color:#e9a46a}
 /* ---- asking for saves ---- */
 #askdock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:70;display:flex;flex-direction:column;gap:10px;width:min(440px,calc(100vw - 20px));pointer-events:none}
 .askcard{pointer-events:auto;position:relative;background:#1c191e;border:1px solid rgba(227,174,85,.6);border-radius:16px;padding:13px 14px;box-shadow:0 14px 44px rgba(0,0,0,.6);animation:askin .25s ease-out}
@@ -4276,6 +4276,7 @@ const abMod=(s,a)=>Math.floor((num(s.ab[a],10)-10)/2);
 const profOf=s=>2+Math.floor((clamp(num(s.level,1),1,20)-1)/4);
 const saveMod=(s,a)=>abMod(s,a)+(s.saves.includes(a)?profOf(s):0);
 const skillMod=(s,k)=>abMod(s,SKILL[k][2])+Math.round(num(s.skills[k],0)*profOf(s));
+const resistOf=s=>[s.resist,...s.toggles.filter(g=>g.on&&g.resist).map(g=>g.resist)].filter(Boolean).join(', ');
 const acOf=s=>num(s.ac,10)+s.toggles.filter(g=>g.on).reduce((n,g)=>n+num(g.ac,0),0);
 const spellDC=s=>8+profOf(s)+abMod(s,s.spellAb||'cha')+num(s.spellX,0);
 const spellAtk=s=>profOf(s)+abMod(s,s.spellAb||'cha');
@@ -4411,15 +4412,15 @@ function sheetCombat(b,id,t,s,E,up){
     el('button',{class:'chip',text:'🎲 Death save',onclick:()=>{ const r=sheetRoll(id,'Death save',0); up(n=>{ if(r.total>=10) n.death[0]=Math.min(3,n.death[0]+(r.crit?3:1)); else n.death[1]=Math.min(3,n.death[1]+(r.fumble?2:1)); }); }})]));
   if(E) b.append(el('div',{class:'sgrid3'},[lbl('Armor (base)',numIn(s.ac,v=>up(n=>n.ac=v))),lbl('Speed',txtIn(s.speed,v=>up(n=>n.speed=v))),lbl('Hit dice',txtIn(s.hd,v=>up(n=>n.hd=v)))]),
     lbl('Resistances',txtIn(s.resist,v=>up(n=>n.resist=v),{ph:'Necrotic, Radiant'})),lbl('Extra initiative bonus',numIn(s.initX,v=>up(n=>n.initX=v))));
-  else if(s.resist) b.append(el('div',{class:'schips',style:'margin-top:8px'},String(s.resist).split(/[,;]/).map(x=>x.trim()).filter(Boolean).map(x=>el('span',{class:'chip g',text:'Resists '+x.toLowerCase()}))));
+  else if(resistOf(s)) b.append(el('div',{class:'schips',style:'margin-top:8px'},String(resistOf(s)).split(/[,;]/).map(x=>x.trim()).filter(Boolean).map(x=>el('span',{class:'chip g',text:'Resists '+x.toLowerCase()}))));
   // toggles: things you switch on and off that change your numbers (holding a shield you're not trained with)
   if(s.toggles.length||E){ b.append(secLab('Right now',E?'switches that change your numbers':'tap to switch'));
     b.append(el('div',{class:'slist'},s.toggles.map((g,i)=>el('div',{class:'sline tog'+(g.on?' on':'')},[
       el('button',{class:'sw'+(g.on?' on':''),onclick:()=>up(n=>n.toggles[i].on=!g.on)}),
       E?txtIn(g.n,v=>up(n=>n.toggles[i].n=v)):el('span',{class:'nm',text:g.n}),
       E?el('span',{class:'srow tight'},[el('small',{text:'AC'}),numIn(num(g.ac,0),v=>up(n=>n.toggles[i].ac=v),{w:52}),el('small',{text:'Disadv.'}),...['str','dex'].map(a=>el('button',{class:'chip mini'+((g.dis||[]).includes(a)?' on':''),text:a.toUpperCase(),onclick:()=>up(n=>{ const d=n.toggles[i].dis||[]; n.toggles[i].dis=d.includes(a)?d.filter(x=>x!==a):[...d,a]; })})),
-        el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.toggles.splice(i,1))})])
-      :el('small',{text:[num(g.ac,0)?`${sgn(num(g.ac,0))} AC`:'',(g.dis||[]).length?`disadv. ${(g.dis||[]).map(a=>a.toUpperCase()).join('/')} saves`:''].filter(Boolean).join(' · ')})]))));
+        txtIn(g.resist||'',v=>up(n=>n.toggles[i].resist=v),{ph:'resists…'}),el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.toggles.splice(i,1))})])
+      :el('small',{text:[num(g.ac,0)?`${sgn(num(g.ac,0))} AC`:'',(g.dis||[]).length?`disadv. ${(g.dis||[]).map(a=>a.toUpperCase()).join('/')} saves`:'',g.resist?`resist ${String(g.resist).toLowerCase()}`:''].filter(Boolean).join(' · ')})]))));
     if(E) b.append(el('button',{class:'chip',text:'+ Add a switch',onclick:()=>up(n=>n.toggles.push({n:'Holding a shield',on:true,ac:2,dis:[]}))})); }
   // attacks
   b.append(secLab('Attacks',E?'':'tap to hit, then damage'));
@@ -4432,17 +4433,20 @@ function sheetCombat(b,id,t,s,E,up){
     if(E) return el('div',{class:'sline edit'},[txtIn(r.n,v=>up(n=>n.res[i].n=v),{ph:'Name'}),el('small',{text:'max'}),numIn(mx,v=>up(n=>n.res[i].max=clamp(v,1,30)),{w:52}),
       el('select',{class:'sin',onchange:e=>up(n=>n.res[i].reset=e.target.value)},[['long','Long rest'],['short','Short rest'],['none','Never']].map(([v,l])=>{ const o=el('option',{value:v,text:l}); if((r.reset||'long')===v) o.selected=true; return o; })),
       el('small',{text:'short rest +'}),numIn(num(r.short,0),v=>up(n=>n.res[i].short=Math.max(0,v)),{w:48}),txtIn(r.note,v=>up(n=>n.res[i].note=v),{ph:'note'}),el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.res.splice(i,1))})]);
-    return el('div',{class:'sres'},[el('div',{class:'nm'},[el('b',{text:r.n}),el('small',{text:[r.note,(r.reset||'long')==='none'?'doesn’t come back':(r.reset==='short'?'back on a short rest':'back on a long rest')+(num(r.short,0)&&r.reset!=='short'?` · ${r.short} back on a short rest`:'')].filter(Boolean).join(' · ')})]),
+    return el('div',{class:'sres'},[el('div',{class:'nm'},[el('b',{text:r.n}),el('small',{text:[r.note,r.regain?`${r.regain} back each long rest`:(r.reset||'long')==='none'?'doesn’t come back':(r.reset==='short'?'back on a short rest':'back on a long rest')+(num(r.short,0)&&r.reset!=='short'?` · ${r.short} back on a short rest`:'')].filter(Boolean).join(' · ')})]),
       el('div',{class:'pips'},Array.from({length:mx},(_,k)=>el('button',{class:'pip'+(k<mx-used?' f':''),title:k<mx-used?'Use one':'Get one back',onclick:()=>up(n=>{ n.res[i].used=k<mx-used?used+1:used-1; })})))]); })));
   if(E) b.append(el('button',{class:'chip',text:'+ Add something you use up',onclick:()=>up(n=>n.res.push({n:'Sorcery points',max:8,used:0,reset:'long'}))}));
   b.append(el('div',{class:'srow',style:'margin-top:12px'},[el('button',{class:'big',style:'flex:1',text:'☾ Short rest',onclick:()=>restSheet(id,'short')}),el('button',{class:'big',style:'flex:1',text:'☀ Long rest',onclick:()=>restSheet(id,'long')})]));
 }
 function restSheet(id,kind){
   const t=tokens.get(id), s=sheetOf(id); if(!t||!s||!canEditSheet(t)) return;
-  sedit(id,s,n=>{ for(const r of n.res){ const rs=r.reset||'long'; if(rs==='none') continue; if(kind==='long'||rs==='short') r.used=0; else if(num(r.short,0)) r.used=Math.max(0,num(r.used,0)-num(r.short,0)); }
+  const back=[];
+  sedit(id,s,n=>{ for(const r of n.res){ const rs=r.reset||'long';
+    if(kind==='long'&&r.regain&&parseDice(r.regain)&&num(r.used,0)>0){ const p=parseDice(r.regain); let v=p.mod; for(let k=0;k<p.count;k++) v+=d(p.sides); r.used=Math.max(0,num(r.used,0)-v); back.push(`${r.n} +${v}`); continue; }
+    if(rs==='none') continue; if(kind==='long'||rs==='short') r.used=0; else if(num(r.short,0)) r.used=Math.max(0,num(r.used,0)-num(r.short,0)); }
     if(kind==='long'){ for(const k in n.slots) n.slots[k][1]=0; n.hdUsed=Math.max(0,num(n.hdUsed,0)-Math.max(1,Math.floor(num(n.level,1)/2))); n.death=[0,0]; n.temp=0; } });
   if(kind==='long') saveToken(id,{hp:num(t.maxHp,num(t.hp))});
-  toast(kind==='long'?'☀ Long rest: everything’s back, and HP is full.':'☾ Short rest: short-rest things are back.');
+  toast((kind==='long'?'☀ Long rest: everything’s back, and HP is full.':'☾ Short rest: short-rest things are back.')+(back.length?' '+back.join(', ').replace(/</g,'&lt;')+'.':''));
 }
 
 function sheetSpells(b,id,t,s,E,up){
@@ -4451,7 +4455,7 @@ function sheetSpells(b,id,t,s,E,up){
   b.append(secLab('Your spells',E?'':'Cast takes you to aiming on the map'));
   const box=el('div',{class:'slist'}); b.append(box);
   for(let L=0;L<=9;L++){
-    const list=s.spells.map((sp,i)=>[sp,i]).filter(([sp])=>num(sp.lvl,0)===L), sl=s.slots[L]||[0,0];
+    const list=s.spells.map((sp,i)=>[sp,i]).filter(([sp])=>!sp.src&&num(sp.lvl,0)===L), sl=s.slots[L]||[0,0];
     if(!list.length&&!(L>0&&num(sl[0],0))&&!(E&&L<=5)) continue;
     const head=el('div',{class:'slvl'},[el('span',{text:L?ORD(L)+' level':'Cantrips'})]);
     if(L>0){ const mx=clamp(num(sl[0],0),0,9), used=clamp(num(sl[1],0),0,mx);
@@ -4462,6 +4466,15 @@ function sheetSpells(b,id,t,s,E,up){
       :el('div',{class:'sspell'},[el('span',{class:'nm',text:sp.n}),sp.always?el('span',{class:'tag',text:'always'}):'',el('button',{class:'cast',text:'Cast',onclick:()=>castFromSheet(id,sp)})]));
     if(E) box.append(el('div',{class:'sline'},[el('button',{class:'chip mini',text:`+ Add a ${L?ORD(L)+'-level spell':'cantrip'}`,onclick:()=>up(n=>n.spells.push({n:'New spell',lvl:L}))})]));
   }
+  // spells cast from an item, paid with its charges (Staff of Fire)
+  const srcs=[...new Set(s.spells.filter(sp=>sp.src).map(sp=>sp.src))];
+  for(const src of srcs){
+    const list=s.spells.map((sp,i)=>[sp,i]).filter(([sp])=>sp.src===src), resName=list[0][0].res, r=s.res.find(x=>x.n===resName);
+    const left=r?clamp(num(r.max,1),1,30)-num(r.used,0):null;
+    box.append(el('div',{class:'slvl'},[el('span',{text:'From '+src}),r?el('span',{class:'srcleft',text:`${left} / ${num(r.max,1)} charges`}):'']));
+    for(const [sp,i] of list) box.append(E?el('div',{class:'sline edit'},[txtIn(sp.n,v=>up(n=>n.spells[i].n=v)),el('small',{text:'charges'}),numIn(num(sp.cost,1),v=>up(n=>n.spells[i].cost=Math.max(0,v)),{w:52}),el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.spells.splice(i,1))})])
+      :el('div',{class:'sspell'},[el('span',{class:'nm',text:sp.n}),el('span',{class:'tag',text:`${num(sp.cost,1)} charge${num(sp.cost,1)===1?'':'s'}`}),el('button',{class:'cast',text:'Cast',onclick:()=>castFromSheet(id,sp)})]));
+  }
 }
 function findSpellDef(name){ const k=keyName(name);
   const lib=(account?library:[]).filter(i=>i.kind==='spell').map(i=>i.data); const all=[...lib,...ATTACK_SPELLS,...(typeof SPELL_PRESETS!=='undefined'?SPELL_PRESETS:[])];
@@ -4470,7 +4483,11 @@ function castFromSheet(id,sp){
   const t=tokens.get(id), s=sheetOf(id); if(!t||!s) return; if(!isMine(t)&&!amDM()) return;
   const lk=typeof castLock==='function'?castLock():null; if(lk) return toast(lk);
   const L=num(sp.lvl,0);
-  if(L>0){ const sl=s.slots[L]||[0,0]; if(num(sl[1],0)>=num(sl[0],0)) return toast(`No ${ORD(L)}-level slots left. Tap a box on the sheet if that’s wrong.`); sedit(id,s,n=>{ const c=n.slots[L]||[0,0]; c[1]=num(c[1],0)+1; n.slots[L]=c; }); }
+  if(sp.src&&sp.res){ const ri=s.res.findIndex(x=>x.n===sp.res), r=s.res[ri]; const cost=num(sp.cost,1);
+    if(r){ const left=clamp(num(r.max,1),1,30)-num(r.used,0); if(left<cost) return toast(`Not enough charges — ${left} left.`);
+      sedit(id,s,n=>{ n.res[ri].used=num(n.res[ri].used,0)+cost; });
+      if(left-cost===0) setTimeout(()=>{ const r2=rollDice({sides:20,label:`${String(sp.src).slice(0,16)} last charge`}); if(r2.total===1) toast(`💀 The ${String(sp.src).replace(/</g,'&lt;')} blackens and crumbles into cinders.`); },900); }
+  } else if(L>0){ const sl=s.slots[L]||[0,0]; if(num(sl[1],0)>=num(sl[0],0)) return toast(`No ${ORD(L)}-level slots left. Tap a box on the sheet if that’s wrong.`); sedit(id,s,n=>{ const c=n.slots[L]||[0,0]; c[1]=num(c[1],0)+1; n.slots[L]=c; }); }
   const def=findSpellDef(sp.n); closeSheet();
   if(def&&(castOf(def)||spellFx(def))){ castFrom=id; showCast(); setTimeout(()=>startAim(def),30); return; }
   toast(`✨ <b>${String(t.name||'').replace(/</g,'&lt;').slice(0,24)}</b> casts ${String(sp.n).replace(/</g,'&lt;').slice(0,30)}${L?` (${ORD(L)}-level slot used)`:''}.`);
@@ -4498,12 +4515,18 @@ function sheetAllies(b,id,t,s,E,up){
     const onMap=[...tokens.entries()].find(([,x])=>x.follow===id&&x.ally===a.id);
     if(E){ b.append(el('div',{class:'sally edit'},[el('div',{class:'sgrid3'},[lbl('Name',txtIn(a.n,v=>up(n=>n.allies[i].n=v))),lbl('Icon',txtIn(a.icon,v=>up(n=>n.allies[i].icon=v),{ph:'🐺'})),lbl('AC',txtIn(a.ac,v=>up(n=>n.allies[i].ac=v))),
       lbl('HP',txtIn(a.hp,v=>up(n=>n.allies[i].hp=v),{ph:'— if it can’t be hurt'})),lbl('To hit',txtIn(a.hit,v=>up(n=>n.allies[i].hit=v),{ph:'+5'})),lbl('Damage',txtIn(a.dmg,v=>up(n=>n.allies[i].dmg=v),{ph:'2d6+3 piercing'}))]),
+      el('div',{class:'sgrid3'},[lbl('Speed',txtIn(a.speed,v=>up(n=>n.allies[i].speed=v))),lbl('Size (squares)',numIn(num(a.size,1),v=>up(n=>n.allies[i].size=clamp(v,0.5,6)))),lbl('Can be ridden',(()=>{ const c=el('input',{type:'checkbox'}); c.checked=!!a.mount; c.addEventListener('change',()=>up(n=>n.allies[i].mount=c.checked)); return c; })())]),
+      ...(Array.isArray(a.atks)?a.atks:[]).map((k,j)=>el('div',{class:'sline edit'},[txtIn(k.n,v=>up(n=>n.allies[i].atks[j].n=v),{ph:'Bite'}),txtIn(k.hit,v=>up(n=>n.allies[i].atks[j].hit=v),{ph:'+6'}),txtIn(k.dmg,v=>up(n=>n.allies[i].atks[j].dmg=v),{ph:'2d10+4 piercing'}),txtIn(k.note,v=>up(n=>n.allies[i].atks[j].note=v),{ph:'note'}),el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.allies[i].atks.splice(j,1))})])),
+      el('button',{class:'chip',text:'+ Add an attack',onclick:()=>up(n=>{ n.allies[i].atks=Array.isArray(n.allies[i].atks)?n.allies[i].atks:[]; n.allies[i].atks.push({n:'Attack',hit:'+5',dmg:'1d8+3'}); })}),
       lbl('Notes',txtIn(a.note,v=>up(n=>n.allies[i].note=v),{area:true})),el('button',{class:'chip',text:'✕ Remove',onclick:()=>up(n=>n.allies.splice(i,1))})])); continue; }
-    b.append(el('div',{class:'sally'},[el('div',{class:'srow'},[el('div',{class:'aic',text:a.icon||'🐾'}),el('div',{class:'nm'},[el('b',{text:a.n}),a.note?el('small',{text:a.note}):''])]),
-      el('div',{class:'astats'},[['AC',a.ac],['HP',a.hp],['To hit',a.hit],['Damage',a.dmg]].filter(([,v])=>v!=null&&v!=='').map(([k,v])=>el('div',{},[el('b',{text:String(v)}),el('small',{text:k})]))),
+    const atks=Array.isArray(a.atks)&&a.atks.length?a.atks:(a.hit||a.dmg?[{n:'Attack',hit:a.hit,dmg:a.dmg}]:[]);
+    b.append(el('div',{class:'sally'},[el('div',{class:'srow'},[el('div',{class:'aic',text:a.icon||'🐾'}),el('div',{class:'nm'},[el('b',{text:a.n}),a.kind?el('small',{text:a.kind}):''])]),
+      el('div',{class:'astats'},[['AC',a.ac],['HP',a.hp],['Speed',a.speed]].filter(([,v])=>v!=null&&v!=='').map(([k,v])=>el('div',{},[el('b',{text:String(v)}),el('small',{text:k})]))),
+      ...(atks.length?[el('div',{class:'slist',style:'margin-top:8px'},atks.map(k=>el('div',{class:'satk'},[el('div',{class:'nm'},[el('b',{text:k.n||'Attack'}),el('small',{text:k.note||''})]),
+        k.hit?el('button',{class:'pill',text:k.hit,onclick:()=>sheetRoll(id,`${String(a.n).split(' ')[0].slice(0,10)} ${String(k.n||'').slice(0,10)}`,num(String(k.hit).replace('+',''),0))}):el('span'),
+        k.dmg?el('button',{class:'pill d',text:String(k.dmg).split(' ')[0],onclick:()=>damageRoll(id,`${String(a.n).split(' ')[0].slice(0,8)} ${String(k.n||'').slice(0,8)}`,k.dmg)}):el('span')])))]:[]),
+      ...(a.note?[el('details',{class:'sfeat',style:'border:0;padding:8px 2px 0'},[el('summary',{text:'Traits & abilities'}),el('p',{text:a.note})])]:[]),
       el('div',{class:'srow',style:'margin-top:8px'},[
-        ...(a.hit?[el('button',{class:'big',style:'flex:1',text:'🎲 Attack',onclick:()=>sheetRoll(id,String(a.n).slice(0,14),num(String(a.hit).replace('+',''),0))})]:[]),
-        ...(a.dmg?[el('button',{class:'big',style:'flex:1',text:'Damage',onclick:()=>damageRoll(id,String(a.n).slice(0,12),a.dmg)})]:[]),
         ...(canEditSheet(t)?[onMap?el('button',{class:'big',style:'flex:1',text:'On the map ✓',onclick:()=>{ closeSheet(); select(onMap[0]); }}):el('button',{class:'big gold',style:'flex:1',text:'Put on the map',onclick:()=>placeAlly(id,a)})]:[])])]));
   }
   if(E) b.append(el('button',{class:'chip',text:'+ Add a companion',onclick:()=>up(n=>n.allies.push({id:'a'+rid(),n:'Companion',icon:'🐾',ac:'',hp:'',hit:'',dmg:'',note:''}))}));
@@ -4511,7 +4534,7 @@ function sheetAllies(b,id,t,s,E,up){
 }
 function placeAlly(pid,a){
   const p=tokens.get(pid); if(!p) return; const hp=parseInt(a.hp,10);
-  const nid=createToken({name:String(a.n||'Companion').slice(0,40),kind:'npc',color:okColor(p.color)?p.color:'#27ae60',size:1,shape:'circle',x:num(p.x)+tokW(p),y:num(p.y),
+  const nid=createToken({name:String(a.n||'Companion').slice(0,40),kind:'npc',color:okColor(p.color)?p.color:'#27ae60',size:clamp(num(a.size,1),0.5,6),shape:'circle',x:num(p.x)+tokW(p),y:num(p.y),mount:!!a.mount,
     hp:Number.isFinite(hp)?hp:null,maxHp:Number.isFinite(hp)?hp:null,ac:num(a.ac,10),init:inInit(p)?p.init:'',conds:[],notes:String(a.note||'').slice(0,500),img:null,all:false,follow:pid,ally:a.id,createdBy:myId||null});
   closeSheet(); select(nid); toast(`${String(a.n).replace(/</g,'&lt;').slice(0,30)} joined — they go right after ${String(p.name||'you').replace(/</g,'&lt;').slice(0,24)}.`);
 }
@@ -4549,13 +4572,15 @@ function printSheet(id){
   const abs=ABS.map(([k,l])=>`<div class="pa"><small>${l.toUpperCase()}</small><b>${sgn(abMod(s,k))}</b><i>${num(s.ab[k],10)}</i></div>`).join('');
   const saves=ABS.map(([k,l])=>`<div class="pl">${o(s.saves.includes(k))}<span>${l}</span><span>${sgn(saveMod(s,k))}</span></div>`).join('');
   const skills=SKILLS.map(([k,l])=>`<div class="pl">${o(num(s.skills[k],0))}<span>${l}${num(s.skills[k],0)===2?' (exp.)':''}</span><span>${sgn(skillMod(s,k))}</span></div>`).join('');
-  const atk=s.attacks.map(a=>`<tr><td>${E(a.n)}</td><td>${E(a.hit)}</td><td>${E(a.dmg)}</td><td>${E(a.note)}</td></tr>`).join('')+s.allies.filter(a=>a.hit).map(a=>`<tr><td><b>${E(a.n)}</b></td><td>${E(a.hit)}</td><td>${E(a.dmg)}</td><td>its own turn</td></tr>`).join('');
-  let spells=''; for(let L=0;L<=9;L++){ const l=s.spells.filter(sp=>num(sp.lvl,0)===L); const mx=L?num((s.slots[L]||[])[0],0):0; if(!l.length&&!mx) continue;
+  const atk=s.attacks.map(a=>`<tr><td>${E(a.n)}</td><td>${E(a.hit)}</td><td>${E(a.dmg)}</td><td>${E(a.note)}</td></tr>`).join('');
+  let spells=''; for(let L=0;L<=9;L++){ const l=s.spells.filter(sp=>!sp.src&&num(sp.lvl,0)===L); const mx=L?num((s.slots[L]||[])[0],0):0; if(!l.length&&!mx) continue;
     spells+=`<div class="sp"><b>${L?ORD(L):'Cantrips'}</b> ${L?sq(mx):''} ${l.map(sp=>E(sp.n)+(sp.always?'*':'')).join(', ')}</div>`; }
+  for(const src of [...new Set(s.spells.filter(sp=>sp.src).map(sp=>sp.src))]) spells+=`<div class="sp"><b>${E(src)}:</b> ${s.spells.filter(sp=>sp.src===src).map(sp=>`${E(sp.n)} (${num(sp.cost,1)})`).join(', ')}</div>`;
   const res=s.res.map(r=>`<div>${E(r.n)} ${(clamp(num(r.max,1),1,30)>4?ci:sq)(clamp(num(r.max,1),1,30))} <span class="m">${E(r.note||'')}</span></div>`).join('');
   const tog=s.toggles.map(g=>`${E(g.n)}${num(g.ac,0)?` (${sgn(num(g.ac,0))} AC)`:''}${(g.dis||[]).length?` — disadv. on ${(g.dis||[]).map(a=>a.toUpperCase()).join(' & ')} saves`:''}`).join('<br>');
   const items=cat=>s.items.filter(it=>(it.cat||'gear')===cat).map(it=>`<tr><td>${E(it.n)}${it.att?' <i>(attuned)</i>':''}${it.note?`<div class="m">${E(it.note)}</div>`:''}</td><td>${num(it.q,1)}</td><td>${E(cat==='gear'?(it.w?it.w+' lb':''):(it.val||''))}</td></tr>`).join('');
-  const allies=s.allies.map(a=>`<div class="ally"><b>${E(a.icon||'')} ${E(a.n)}</b> — ${[a.ac&&'AC '+E(a.ac),a.hp&&'HP '+E(a.hp),a.hit&&'hit '+E(a.hit),a.dmg&&E(a.dmg)].filter(Boolean).join(' · ')}${a.note?`<div class="m">${E(a.note)}</div>`:''}</div>`).join('');
+  const allies=s.allies.map(a=>{ const at=Array.isArray(a.atks)&&a.atks.length?a.atks:(a.hit?[{n:'Attack',hit:a.hit,dmg:a.dmg}]:[]);
+    return `<div class="ally"><b>${E(a.icon||'')} ${E(a.n)}</b>${a.kind?' <span class="m">'+E(a.kind)+'</span>':''} — ${[a.ac&&'AC '+E(a.ac),a.hp&&'HP '+E(a.hp),a.speed&&'Speed '+E(a.speed)].filter(Boolean).join(' · ')}${at.map(k=>`<div>${E(k.n)} ${E(k.hit)} · ${E(k.dmg)}${k.note?' <span class="m">'+E(k.note)+'</span>':''}</div>`).join('')}${a.note?`<div class="m" style="white-space:pre-wrap">${E(a.note)}</div>`:''}</div>`; }).join('');
   const feats=s.feats.map(f=>`<div class="ft"><b>${E(f.n)}.</b> ${E(f.txt)}</div>`).join('');
   const traits=[['p','Personality'],['i','Ideals'],['b','Bonds'],['f','Flaws']].filter(([k])=>s.traits[k]).map(([k,l])=>`<div class="ft"><b>${l}.</b> ${E(s.traits[k])}</div>`).join('');
   const coins=['pp','gp','ep','sp','cp'].map(c=>`${num(s.coins[c],0)} ${c}`).join(' · ');
@@ -4574,7 +4599,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:2px 3px;border-bottom:1p
 <div class="st"><div><small>ARMOR CLASS</small><b>${acOf(s)}</b></div><div><small>HIT POINTS</small><b>____ / ${num(t.maxHp)}</b></div><div><small>INITIATIVE</small><b>${sgn(initOf(s))}</b></div><div><small>SPEED</small><b>${E(s.speed)}</b></div><div><small>PROFICIENCY</small><b>${sgn(profOf(s))}</b></div></div>
 <div class="ab">${abs}</div>
 <div class="cols"><div style="display:flex;flex-direction:column;gap:9px"><div class="box"><h4>SAVING THROWS</h4>${saves}${tog?`<div class="m" style="margin-top:3px">${tog}</div>`:''}</div><div class="box"><h4>SKILLS</h4>${skills}</div>
-<div class="box"><h4>SENSES & DEFENSES</h4>Passive Perception ${10+skillMod(s,'perception')} · Insight ${10+skillMod(s,'insight')} · Investigation ${10+skillMod(s,'investigation')}${s.senses?'<br>'+E(s.senses):''}${s.resist?'<br>Resists '+E(s.resist):''}<br>Hit dice ${E(s.hd)} · Death saves ${ci(3)} / ${ci(3)}</div>${s.profs?`<div class="box"><h4>TRAINING & LANGUAGES</h4>${E(s.profs)}</div>`:''}</div>
+<div class="box"><h4>SENSES & DEFENSES</h4>Passive Perception ${10+skillMod(s,'perception')} · Insight ${10+skillMod(s,'insight')} · Investigation ${10+skillMod(s,'investigation')}${s.senses?'<br>'+E(s.senses):''}${resistOf(s)?'<br>Resists '+E(resistOf(s)):''}<br>Hit dice ${E(s.hd)} · Death saves ${ci(3)} / ${ci(3)}</div>${s.profs?`<div class="box"><h4>TRAINING & LANGUAGES</h4>${E(s.profs)}</div>`:''}</div>
 <div style="display:flex;flex-direction:column;gap:9px"><div class="box"><h4>ATTACKS</h4><table><tr><th>NAME</th><th>HIT</th><th>DAMAGE</th><th>NOTES</th></tr>${atk}</table></div>
 ${spells?`<div class="box"><h4>SPELLS — DC ${spellDC(s)} · ATTACK ${sgn(spellAtk(s))} · ${AB_NAME[s.spellAb||'cha'].toUpperCase()}</h4>${spells}<div class="m">* always prepared</div></div>`:''}
 ${res?`<div class="box"><h4>THINGS YOU USE UP</h4>${res}</div>`:''}</div></div>
@@ -4645,7 +4670,7 @@ function applyAskDamage(m,a,dmg){
   const lines=[];
   grouped(()=>{ for(const tid of m.toks){ const t=tokens.get(tid), r=a.res[tid]; if(!t||!r||r.skip) continue;
     let d=r.ok?Math.floor(dmg/2):dmg; const s=sheetOf(tid);
-    if(s&&m.dtype&&new RegExp('\\b'+m.dtype+'\\b','i').test(s.resist||'')) d=Math.floor(d/2);
+    if(s&&m.dtype&&new RegExp('\\b'+m.dtype+'\\b','i').test(resistOf(s))) d=Math.floor(d/2);
     if(s&&s.temp){ const u=Math.min(s.temp,d); d-=u; putSheet(tid,{...s,temp:s.temp-u},{nosync:false}); }
     saveToken(tid,{hp:Math.max(0,num(t.hp)-d)}); lines.push(`${String(t.name||'').slice(0,18)} −${d}`); } });
   if(lines.length) toast('💥 '+lines.join(', ').replace(/</g,'&lt;'));
