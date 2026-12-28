@@ -664,6 +664,12 @@ let dmView=!!ls.get('dm',false), fogTool='reveal', fogBrush=2, fogStroke=null, f
 let calib=null, calibDrag=null, fogPending=null;
 const remoteDrag=new Map(), dragFrom=new Map();
 let snap=ls.get('snap',true);
+let altHeld=false; addEventListener('keydown',e=>{ if(e.key==='Alt') altHeld=true; }); addEventListener('keyup',e=>{ if(e.key==='Alt') altHeld=false; }); addEventListener('blur',()=>altHeld=false);
+function setSnap(v){ snap=!!v; ls.set('snap',snap); for(const c of document.querySelectorAll('.snaptog input')) c.checked=snap; }
+// a token can follow your setting, always snap, or always move freely; holding Alt places freely just this once
+function snapFor(t){ if(altHeld) return false; if(t&&t.snap==='on') return true; if(t&&t.snap==='off') return false; return snap; }
+function snapToggle(){ const c=el('input',{type:'checkbox'}); c.checked=snap; c.addEventListener('change',()=>{ setSnap(c.checked); toast(snap?'🧲 Snapping on — things land on whole squares.':'🧲 Snapping off — place things anywhere.'); });
+  return el('div',{class:'sec'},[el('label',{class:'tog snaptog'},[el('span',{},[el('b',{text:'🧲 Snap to squares'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Tokens, maps and drawings land on whole squares (just for you). Hold Alt while dragging to place one freely.'})]),c])]); }
 let myColor=ls.get('color',null); if(!okColor(myColor)){myColor=COLORS[Math.floor(Math.random()*COLORS.length)];ls.set('color',myColor);}
 let myName=String(ls.get('name','')||'').slice(0,24);
 let peers=[]; let emptyDismissed=false;
@@ -1056,8 +1062,8 @@ function meAtTable(){
   const name=el('input',{class:'in',maxlength:'24',placeholder:'Your name at the table'}); name.value=myName||'';
   const saveMe=()=>{ const v=name.value.trim().slice(0,24); if(v){ myName=v; ls.set('name',v); } sendLive({t:'rename',name:myName,color:myColor}); renderPeople(); };
   name.addEventListener('change',saveMe);
-  return el('div',{class:'sec'},[el('label',{text:'Your name & color at the table'}),name,el('div',{style:'margin-top:8px'},[swatchRow(saveMe)]),
-    el('p',{class:'hint',style:'margin:6px 0 0',text:'What others see next to your rolls, spells and rulers.'})]);
+  return el('div',{},[el('div',{class:'sec'},[el('label',{text:'Your name & color at the table'}),name,el('div',{style:'margin-top:8px'},[swatchRow(saveMe)]),
+    el('p',{class:'hint',style:'margin:6px 0 0',text:'What others see next to your rolls, spells and rulers.'})]),snapToggle()]);
 }
 
 /* ---------------- ready-made maps (drawn in code) ---------------- */
@@ -2233,7 +2239,7 @@ let drawRaf=0; function queueDrawPreview(){ if(drawRaf) return; drawRaf=requestA
 function drawMove(e,c){
   const a=drawAct; if(!a) return;
   if(a.erase){ eraseDrawAt(c); return; }
-  if(a.move){ let dx=c.x-a.start.x, dy=c.y-a.start.y; if(snap){ dx=Math.round(dx); dy=Math.round(dy); } if(dx!==a.dx||dy!==a.dy){ a.dx=dx; a.dy=dy; renderDraws(); } return; }
+  if(a.move){ let dx=c.x-a.start.x, dy=c.y-a.start.y; if(snap&&!altHeld){ dx=Math.round(dx); dy=Math.round(dy); } if(dx!==a.dx||dy!==a.dy){ a.dx=dx; a.dy=dy; renderDraws(); } return; }
   const q=a.d.pts;
   if(a.d.kind==='pen'){ const lx=q[q.length-2], ly=q[q.length-1]; if(Math.hypot(c.x-lx,c.y-ly)<.07||q.length>=4000) return; q.push(Math.round(c.x*100)/100,Math.round(c.y*100)/100); }
   else { const b=snapPt(c); q[2]=b.x; q[3]=b.y; }
@@ -2663,7 +2669,7 @@ vp.addEventListener('contextmenu',e=>e.preventDefault()); // right-click on the 
 vp.addEventListener('pointerup',pointerEnd);
 vp.addEventListener('pointercancel',pointerEnd);
 // How far the map moves, matching where it will land when dropped (whole squares when snapping).
-function mapMoveDelta(d){ let dx=d.cur.x-d.o.x, dy=d.cur.y-d.o.y; if(snap){ dx=Math.round(d.cur.x)-d.o.x; dy=Math.round(d.cur.y)-d.o.y; } return {x:dx,y:dy}; }
+function mapMoveDelta(d){ let dx=d.cur.x-d.o.x, dy=d.cur.y-d.o.y; if(snap&&!altHeld){ dx=Math.round(d.cur.x)-d.o.x; dy=Math.round(d.cur.y)-d.o.y; } return {x:dx,y:dy}; }
 // Move revealed fog inside the map's area along with it (by whole squares).
 function shiftFog(o,dx,dy){
   if(!fog.size||(!dx&&!dy)) return;
@@ -2694,13 +2700,13 @@ function finishDrag(cancel){
   if(!d.moved){ if(cancel||d.held){ render(); return; } if(multi.size){ toggleMulti(d.id); return; } select(d.id); render(); return; } // with a group going, a tap adds/removes
   if(cancel){ render(); return; }
   if(multi.size>1&&multi.has(d.id)){ // move the whole group by the same amount
-    let dx=d.x-d.ox, dy=d.y-d.oy; if(snap){ dx=Math.round(dx); dy=Math.round(dy); }
+    let dx=d.x-d.ox, dy=d.y-d.oy; if(snapFor(tokens.get(d.id))){ dx=Math.round(dx); dy=Math.round(dy); }
     const ids=[...multi].filter(id=>{ const t=tokens.get(id); return t&&canEdit(t)&&!(t.on&&multi.has(t.on)); });
     grouped(()=>{ for(const id of ids){ const t=tokens.get(id); saveToken(id,{x:Math.round((num(t.x)+(id===d.id?0:0)+dx)*1000)/1000,y:Math.round((num(t.y)+dy)*1000)/1000}); } });
     render(); return;
   }
   let x=d.x,y=d.y;
-  if(snap){ const t=tokens.get(d.id); const s=num(t&&t.size,1); if(s<1){ x=Math.round(x*2)/2; y=Math.round(y*2)/2; } else { x=Math.round(x); y=Math.round(y); } }
+  if(snapFor(tokens.get(d.id))){ const t=tokens.get(d.id); const s=num(t&&t.size,1); if(s<1){ x=Math.round(x*2)/2; y=Math.round(y*2)/2; } else { x=Math.round(x); y=Math.round(y); } }
   x=Math.round(x*1000)/1000; y=Math.round(y*1000)/1000;
   const t=tokens.get(d.id), was=t&&t.on&&tokens.has(t.on)?t.on:null, now=t?mountAt(d.id,x,y):null, patch={x,y};
   if(now!==was) patch.on=now;
@@ -2967,7 +2973,7 @@ function showToken(){
   const ownerBox=el('div',{class:'ownerbox'});
   const swapBox=el('div');
   const saveBtn=el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:account?'★ Save to my library':'★ Save to this table’s bank',onclick:()=>{ const t=tokens.get(id); if(t) saveToLibrary(t); }});
-  const snapC=el('input',{type:'checkbox'}); snapC.checked=snap; snapC.addEventListener('change',()=>{snap=snapC.checked;ls.set('snap',snap);});
+  const snapC=el('div',{class:'chips'}); const snapBtns={}; for(const [k,l] of [['','Follow my 🧲 setting'],['on','Always snap'],['off','Move freely']]){ snapBtns[k]=el('button',{class:'chip',text:l,onclick:()=>{ saveToken(id,{snap:k||null}); fillToken(); }}); snapC.append(snapBtns[k]); }
   const name=el('input',{class:'in',maxlength:'40',placeholder:'Name'});
   let nameT; name.addEventListener('input',()=>{clearTimeout(nameT);const v=name.value.slice(0,40);const t=tokens.get(selected);if(t){t.name=v;render();}nameT=setTimeout(()=>saveToken(id,{name:v}),350);});
   const kinds=el('div',{class:'chips'}); const kindBtns={};
@@ -3040,7 +3046,7 @@ function showToken(){
     field('Appearance',el('div',{},[viss,visHint])),
     field('Rotate',rotRow),
     field('Size',el('div',{},[sizes,el('div',{class:'row',style:'margin-top:8px;flex-wrap:wrap;gap:8px'},[el('span',{class:'hint',style:'margin:0'},['Squares wide']),sizeIn,el('span',{class:'hint',style:'margin:0'},['× tall']),tallIn])])),
-    el('div',{class:'sec'},[el('label',{class:'tog'},[el('span',{text:'Snap to squares when moving (just you)'}),snapC])]),
+    el('div',{class:'sec'},[el('label',{text:'Snapping for this token'}),snapC,el('p',{class:'hint',style:'margin:6px 0 0',text:'“Move freely” suits flying creatures or things between squares. Turn snapping on or off for everything in the Map tab (DM) or Account tab.'})]),
     field('Style',el('div',{},[shapes,shapeHint])),
     el('div',{class:'sec'},[el('label',{text:'Hit points'}),el('div',{class:'row'},[hpIn,el('span',{text:'/',style:'flex:none;color:var(--mute)'}),maxIn]),
       el('div',{class:'row',style:'margin-top:8px'},[el('button',{class:'big red',text:'− Damage',onclick:()=>adj(-1)}),amt,el('button',{class:'big green',text:'+ Heal',onclick:()=>adj(1)})])]),
@@ -3050,13 +3056,14 @@ function showToken(){
     field('Notes',notes),
     saveBtn,
     ...(canSeeSheet(tokens.get(id))&&tokens.get(id).kind!=='object'?[el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:sheets.has(id)?'📜 Character sheet':'📜 Make a character sheet',onclick:()=>openSheet(id)})]:[]),
+    ...companionRow(id),
     el('div',{class:'row',style:'margin-bottom:8px'},[multiBtn,dup]),
     el('div',{class:'row'},[del]),
     el('p',{class:'hint',style:'margin:8px 0 0',text:'Tip: hold a token (or Shift-click / right-click it) to select several, then drag one to move them all.'})
   );
-  if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>{ if(n!==snapC&&n!==saveBtn) n.disabled=true; });
+  if(ro) pbody.querySelectorAll('input,button,textarea').forEach(n=>{ if(n!==saveBtn) n.disabled=true; });
   if(!amDM()&&!isMine(t)){ del.disabled=true; del.title='Only the DM or its player can delete it'; }
-  tokUI={id,rotLab,rideBox,spellBox,modIn,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,tallIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
+  tokUI={id,snapBtns,rotLab,rideBox,spellBox,modIn,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,tallIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
   fillToken();
 }
 function setVal(inp,v){ if(document.activeElement!==inp) inp.value=v; }
@@ -3067,7 +3074,7 @@ function fillToken(){
   for(const k in u.kindBtns) u.kindBtns[k].classList.toggle('on',(t.kind||'pc')===k);
   for(const c in u.swBtns) u.swBtns[c].classList.toggle('on',t.color===c);
   for(const s in u.sizeBtns) u.sizeBtns[s].classList.toggle('on',num(t.size,1)===+s&&tokH(t)===tokW(t));
-  setVal(u.sizeIn,num(t.size,1)); setVal(u.tallIn,tokH(t));
+  setVal(u.sizeIn,num(t.size,1)); setVal(u.tallIn,tokH(t)); if(u.snapBtns) for(const k in u.snapBtns) u.snapBtns[k].classList.toggle('on',(t.snap||'')===k);
   for(const s in u.shapeBtns) u.shapeBtns[s].classList.toggle('on',(isCut(t)?'figure':(t.shape==='figure'&&!t.img)?'circle':(t.shape||'circle'))===s);
   setVal(u.hpIn,num(t.hp)); setVal(u.maxIn,num(t.maxHp)); setVal(u.acIn,num(t.ac,10)); setVal(u.initIn,t.init===''||t.init==null?'':num(t.init)); setVal(u.modIn,num(t.initMod)?fmtMod(num(t.initMod)):'');
   const cs=Array.isArray(t.conds)?t.conds:[]; for(const c in u.condBtns) u.condBtns[c].classList.toggle('on',cs.includes(c));
@@ -3664,7 +3671,8 @@ function showMap(){
       el('label',{class:'tog'},[el('span',{text:'Show grid'}),showGrid]),
       styles,
     ]),
-    alpha
+    alpha,
+    snapToggle()
   );
   mapUI={selBox,list,showGrid,styleBtns,alpha}; fillMap();
 }
@@ -4531,6 +4539,12 @@ function sheetAllies(b,id,t,s,E,up){
   }
   if(E) b.append(el('button',{class:'chip',text:'+ Add a companion',onclick:()=>up(n=>n.allies.push({id:'a'+rid(),n:'Companion',icon:'🐾',ac:'',hp:'',hit:'',dmg:'',note:''}))}));
   if(!s.allies.length&&!E) b.append(el('p',{class:'hint',text:canEditSheet(t)?'None yet — tap ✎ Edit to add one.':'None.'}));
+}
+function companionRow(id){ // quick buttons for a character's companions (from their sheet) on the token panel
+  const t=tokens.get(id), sh=sheetOf(id); if(!t||!sh||!sh.allies.length||!canEditSheet(t)) return [];
+  return [el('div',{class:'sec'},[el('label',{text:'🐾 Companions'}),el('div',{class:'chips'},sh.allies.map(a=>{ const on=[...tokens.entries()].find(([,x])=>x.follow===id&&x.ally===a.id);
+    return el('button',{class:'chip'+(on?' on':''),text:`${a.icon||'🐾'} ${String(a.n||'').slice(0,22)}${on?' ✓':''}`,title:on?'On the map — tap to select it':'Put it on the map',onclick:()=>on?select(on[0]):placeAlly(id,a)}); })),
+    el('p',{class:'hint',style:'margin:6px 0 0',text:'Tap one to put it on the map next to you. It takes its turn right after you.'})])];
 }
 function placeAlly(pid,a){
   const p=tokens.get(pid); if(!p) return; const hp=parseInt(a.hp,10);
