@@ -2185,6 +2185,19 @@ function groupBitmap(ds){
   const g=c.getContext('2d'); g.setTransform(pps,0,0,pps,-X0*pps,-Y0*pps); try{ paintGroup(g,ds); }catch(err){ console.warn(err); }
   return {c,bx:X0,by:Y0,bw,bh};
 }
+const touchCache=new Map(); let touchCv=null;
+function drawsTouch(a,b,A,B){ // do the two actually overlap? (coarse raster test, cached)
+  const k=a<b?`${a}:${drawSeq.get(a)||0}|${b}:${drawSeq.get(b)||0}`:`${b}:${drawSeq.get(b)||0}|${a}:${drawSeq.get(a)||0}`;
+  if(touchCache.has(k)) return touchCache.get(k);
+  const x0=Math.max(A[0],B[0]), y0=Math.max(A[1],B[1]), x1=Math.min(A[2],B[2]), y1=Math.min(A[3],B[3]);
+  const sc=Math.max(1,Math.min(6,Math.floor(160/Math.max(x1-x0,y1-y0,.01)))), W=Math.max(1,Math.ceil((x1-x0)*sc)), H=Math.max(1,Math.ceil((y1-y0)*sc));
+  touchCv=touchCv||document.createElement('canvas'); touchCv.width=W; touchCv.height=H; const g=touchCv.getContext('2d',{willReadFrequently:true});
+  const paint=(d,op)=>{ g.globalCompositeOperation=op; g.setTransform(sc,0,0,sc,-x0*sc,-y0*sc); const pth=drawPath(d); g.fillStyle=g.strokeStyle='#000'; g.lineJoin=g.lineCap='round';
+    if(drawIsFill(d)){ g.fill(pth); g.lineWidth=.3; g.stroke(pth); } else { g.lineWidth=Math.max(d.w,.1)+.25; g.stroke(pth); } };
+  g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); paint(draws.get(a),'source-over'); paint(draws.get(b),'source-in');
+  const px=g.getImageData(0,0,W,H).data; let hit=false; for(let i=3;i<px.length;i+=4) if(px[i]>40){ hit=true; break; }
+  if(touchCache.size>4000) touchCache.clear(); touchCache.set(k,hit); return hit;
+}
 function drawGroupOf(id){ const u=drawUnits(true).find(([,mem])=>mem.includes(id)); return u?u[1]:[id]; }
 function drawUnits(plain){ // [unitId, [ids], [drawings]] in stacking order
   const list=[...draws.entries()].filter(([,d])=>!d.hid||amDM()).sort((a,b)=>num(a[1].at)-num(b[1].at));
@@ -2196,7 +2209,7 @@ function drawUnits(plain){ // [unitId, [ids], [drawings]] in stacking order
   const ids=[...boxes.keys()];
   const kOf=x=>(ss.has(x)?'s:':'')+keyOf0(draws.get(x));
   for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++){ const a=ids[i], b=ids[j]; if(kOf(a)!==kOf(b)) continue;
-    const A=boxes.get(a), B=boxes.get(b); if(A[0]<=B[2]&&B[0]<=A[2]&&A[1]<=B[3]&&B[1]<=A[3]) par.set(find(a),find(b)); }
+    const A=boxes.get(a), B=boxes.get(b); if(A[0]<=B[2]&&B[0]<=A[2]&&A[1]<=B[3]&&B[1]<=A[3]&&find(a)!==find(b)&&drawsTouch(a,b,A,B)) par.set(find(a),find(b)); }
   const groups=new Map(); for(const id of ids){ const r=find(id); if(!groups.has(r)) groups.set(r,[]); groups.get(r).push(id); }
   const out=[], done=new Set();
   for(let k=list.length-1;k>=0;k--){ const [id]=list[k]; if(done.has(id)) continue; // a group sits where its newest drawing is
@@ -2208,7 +2221,9 @@ function drawPPS(bw,bh){ // pixels per square: sharp, but never more than ~4 mil
   return Math.max(4,Math.min(96,Math.floor(4096/Math.max(bw,bh,.1)),Math.floor(Math.sqrt(4e6/Math.max(bw*bh,.01)))));
 }
 function placeDrawEl(rec){ const cl=game.cell; Object.assign(rec.el.style,{left:(game.offX+rec.bx*cl)+'px',top:(game.offY+rec.by*cl)+'px',width:(rec.bw*cl)+'px',height:(rec.bh*cl)+'px'}); }
-function renderDraws(){
+let drawsRaf=0;
+function renderDraws(){ if(drawsRaf) return; drawsRaf=requestAnimationFrame(()=>{ drawsRaf=0; renderDrawsNow(); }); }
+function renderDrawsNow(){
   const list=drawUnits();
   if(drawAct&&drawAct.d) list.push(['__pv',['__pv']]);
   const seen=new Set(), order=[];
@@ -2282,7 +2297,7 @@ function textPrompt(c,sx,sy){ // type straight onto the map
   box.append(ta,el('div',{class:'row',style:'margin-top:6px'},[el('button',{class:'chip',text:'Cancel',onclick:()=>box.remove()}),el('button',{class:'chip on',text:'Place it',onclick:done})]));
   document.body.append(box); setTimeout(()=>ta.focus(),20);
 }
-let drawRaf=0; function queueDrawPreview(){ if(drawRaf) return; drawRaf=requestAnimationFrame(()=>{ drawRaf=0; if(drawAct&&drawAct.d) drawAct.k++; renderDraws(); }); }
+let drawRaf=0; function queueDrawPreview(){ if(drawRaf) return; drawRaf=requestAnimationFrame(()=>{ drawRaf=0; if(drawAct&&drawAct.d) drawAct.k++; renderDrawsNow(); }); }
 function drawMove(e,c){
   const a=drawAct; if(!a) return;
   if(a.erase){ eraseDrawAt(c); return; }
