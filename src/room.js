@@ -21,7 +21,7 @@ const CAST_SHAPES = new Set(["ray", "line", "cone", "burst", "self"]);
 const CAST_DMG = new Set(["fire", "cold", "lightning", "thunder", "poison", "acid", "radiant", "necrotic", "force", "psychic"]);
 const MAX_ENV_CHUNKS = 4000;
 // Drawings (pen, line, box, circle with a texture): stored as shapes so they can be moved, changed and deleted.
-const DRAW_TEX = new Set(["ink", "bushes", "trees", "boulders", "water", "grass", "dirt", "sand", "stone", "wood"]);
+const DRAW_TEX = new Set(["ink", "bushes", "trees", "boulders", "water", "grass", "dirt", "sand", "stone", "wood", "stairs"]);
 const DRAW_KINDS = new Set(["pen", "line", "rect", "ellipse", "text"]);
 const MAX_DRAWS = 3000;
 function cleanDraw(d, by) {

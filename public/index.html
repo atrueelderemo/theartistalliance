@@ -2070,6 +2070,7 @@ const TEX={
   bushes:{label:'Bushes',icon:'🌿',fill:true,w:1,c:'#3e7a2b'},
   trees:{label:'Trees',icon:'🌳',fill:true,w:2,c:'#2f5d22'},
   boulders:{label:'Boulders',icon:'🪨',fill:false,w:1,c:'#7d7a74'},
+  stairs:{label:'Stairs',icon:'🪜',fill:false,w:2,c:'#8b8478'},
   water:{label:'Water / river',icon:'🌊',fill:true,w:1.5,c:'#2b6a96'},
   grass:{label:'Grass',icon:'🌱',fill:true,w:1,c:'#4a7a32'},
   dirt:{label:'Dirt path',icon:'🟫',fill:true,w:1,c:'#7b5b3b'},
@@ -2100,7 +2101,8 @@ const SKINS={stone:{label:'Grey stone',tile:'stone',top:'#6c6f76'},brick:{label:
   log:{label:'Log palisade',tile:'w_log',top:'#6a4527'},hedge:{label:'Hedge',tile:'w_hedge',top:'#2f5d22'},ice:{label:'Ice',tile:'w_ice',top:'#bfe6ff'}};
 const isWall=d=>!!d&&(d.tex==='stone'||d.tex==='wood');
 const skinOf=d=>SKINS[d&&d.skin]?d.skin:(d&&d.tex==='wood'?'wood':'stone');
-const wallHOf=d=>num(d&&d.h,0)>0?num(d.h):(d&&d.tex==='wood'?1.4:1.6);
+const wallHOf=d=>num(d&&d.h,0)>0?num(d.h):(d&&d.tex==='wood'?1.4:d&&d.tex==='stairs'?1:1.6);
+const isBuilt=d=>isWall(d)||(!!d&&d.tex==='stairs');
 function texTile(k){
   if(texTiles[k]) return texTiles[k];
   const S=128, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), r=rng32(hashStr('tile'+k));
@@ -2185,7 +2187,7 @@ function treeStamp(g,x,y,r,rand){
   g.fillStyle='rgba(10,30,8,.35)'; for(let i=0;i<4;i++){ g.beginPath(); g.arc(x+(rand()-.5)*r,y+(rand()-.5)*r,r*.08,0,7); g.fill(); }
 }
 // ---- geometry ----
-const drawIsFill=d=>d.kind==='text'||(!!d.fill&&d.kind!=='line');
+const drawIsFill=d=>d.kind==='text'||(d.tex==='stairs'?(d.kind==='rect'||d.kind==='ellipse'):(!!d.fill&&d.kind!=='line'));
 const TEXT_FONT=sz=>`700 ${sz}px Cinzel, Georgia, serif`;
 function textLines(d){ return String(d.txt||'').split('\n').slice(0,12); }
 function textBox(d){ const h=hctx(); h.font=TEXT_FONT(100); const lines=textLines(d); const w=Math.max(.5,...lines.map(l=>h.measureText(l||' ').width/100*d.w)); return [d.pts[0],d.pts[1],d.pts[0]+w,d.pts[1]+lines.length*d.w*1.25]; }
@@ -2207,10 +2209,26 @@ function outlinePts(d){ // points along the drawn line, for stamping bushes/tree
   if(d.kind==='rect') return [x0,y0,x1,y0,x1,y1,x0,y1,x0,y0];
   const o=[], cx=(x0+x1)/2, cy=(y0+y1)/2, rx=(x1-x0)/2, ry=(y1-y0)/2; for(let i=0;i<=48;i++){ const a=i/48*6.2832; o.push(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry); } return o;
 }
-function drawPad(d){ if(d.kind==='text') return d.w*.3; const f=drawIsFill(d); let p=f?.12:d.w/2+.12; if(STAMP_TEX[d.tex]) p+=f?(d.tex==='trees'?.65*d.w:d.tex==='boulders'?.7*d.w:.7):d.w*.7; return p; }
+function drawPad(d){ if(d.kind==='text') return d.w*.3; if(d.tex==='stairs') return (d.kind==='rect'||d.kind==='ellipse')?.15:d.w/2+.2; const f=drawIsFill(d); let p=f?.12:d.w/2+.12; if(STAMP_TEX[d.tex]) p+=f?(d.tex==='trees'?.65*d.w:d.tex==='boulders'?.7*d.w:.7):d.w*.7; return p; }
 let hitCtx=null; function hctx(){ return hitCtx||(hitCtx=document.createElement('canvas').getContext('2d')); }
 // ---- render one drawing into a bitmap ----
+function stairGeom(d){ // bottom → top: A, B, width, length, unit vectors
+  const q=d.pts; let A,B,W;
+  if(d.kind==='rect'||d.kind==='ellipse'){ const [x0,y0,x1,y1]=q; if(Math.abs(x1-x0)>=Math.abs(y1-y0)){ const m=(y0+y1)/2; A=[x0,m]; B=[x1,m]; W=Math.abs(y1-y0); } else { const m=(x0+x1)/2; A=[m,y0]; B=[m,y1]; W=Math.abs(x1-x0); } }
+  else { A=[q[0],q[1]]; B=[q[q.length-2],q[q.length-1]]; W=Math.max(.3,d.w); }
+  const L=Math.max(.01,Math.hypot(B[0]-A[0],B[1]-A[1])), ux=(B[0]-A[0])/L, uy=(B[1]-A[1])/L;
+  return {A,B,W:Math.max(.3,W),L,ux,uy,nx:-uy,ny:ux,N:Math.max(2,Math.min(60,Math.round(L/.5)))}; }
+function paintStairs(g,d){ const s=stairGeom(d), sk=SKINS[skinOf(d)]||SKINS.stone, pat=texPattern(g,sk.tile);
+  const P=(t,o)=>[s.A[0]+s.ux*t+s.nx*o, s.A[1]+s.uy*t+s.ny*o], quad=(t0,t1)=>{ const a=P(t0,-s.W/2),b=P(t1,-s.W/2),c=P(t1,s.W/2),e=P(t0,s.W/2); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.lineTo(c[0],c[1]); g.lineTo(e[0],e[1]); g.closePath(); };
+  g.fillStyle='rgba(0,0,0,.35)'; quad(-.06,s.L+.06); g.fill();
+  for(let i=0;i<s.N;i++){ const t0=i/s.N*s.L, t1=(i+1)/s.N*s.L; quad(t0,t1); g.fillStyle=pat; g.fill(); g.fillStyle=`rgba(0,0,0,${(.5*(1-i/s.N)).toFixed(3)})`; g.fill(); // lower steps darker
+    g.strokeStyle='rgba(255,255,255,.18)'; g.lineWidth=.04; const a=P(t1,-s.W/2),b=P(t1,s.W/2); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke();
+    g.strokeStyle='rgba(0,0,0,.55)'; g.lineWidth=.05; const c=P(t0,-s.W/2),e=P(t0,s.W/2); g.beginPath(); g.moveTo(c[0],c[1]); g.lineTo(e[0],e[1]); g.stroke(); }
+  g.strokeStyle='rgba(20,18,16,.8)'; g.lineWidth=.08; for(const o of [-s.W/2,s.W/2]){ const a=P(0,o),b=P(s.L,o); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); }
+  const ah=Math.min(.5,s.W*.3,s.L*.3), tip=P(s.L-.15,0), l=P(s.L-.15-ah,-ah*.8), r=P(s.L-.15-ah,ah*.8); // "up" arrow
+  g.strokeStyle='rgba(255,240,210,.85)'; g.lineWidth=.08; g.lineCap='round'; g.beginPath(); g.moveTo(l[0],l[1]); g.lineTo(tip[0],tip[1]); g.lineTo(r[0],r[1]); g.stroke(); }
 function paintDraw(g,d){
+  if(d.tex==='stairs'){ paintStairs(g,d); return; }
   if(d.kind==='text'){ g.font=TEXT_FONT(d.w); g.textBaseline='top'; g.lineJoin='round'; const lines=textLines(d);
     g.strokeStyle='rgba(10,8,12,.8)'; g.lineWidth=d.w*.16; g.fillStyle=d.c||'#ffffff';
     lines.forEach((l,i)=>{ const y=d.pts[1]+i*d.w*1.25+d.w*.1; g.strokeText(l,d.pts[0],y); g.fillText(l,d.pts[0],y); }); return; }
@@ -2300,7 +2318,7 @@ function drawGroupOf(id){ const u=drawUnits(true).find(([,mem])=>mem.includes(id
 function drawUnits(plain){ // [unitId, [ids], [drawings]] in stacking order
   const list=[...draws.entries()].filter(([,d])=>!d.hid||amDM()).sort((a,b)=>num(a[1].at)-num(b[1].at));
   const ss=plain?new Set():selSet();
-  const solo=id=>STAMP_TEX[draws.get(id).tex]||draws.get(id).kind==='text'||(ss.size===1&&ss.has(id));
+  const solo=id=>STAMP_TEX[draws.get(id).tex]||draws.get(id).tex==='stairs'||draws.get(id).kind==='text'||(ss.size===1&&ss.has(id));
   const keyOf0=d=>(d.hid?'h:':'')+(d.tex==='ink'?'ink'+d.c:d.tex);
   const par=new Map(), find=x=>{ while(par.get(x)!==x){ par.set(x,par.get(par.get(x))); x=par.get(x); } return x; };
   const boxes=new Map(); for(const [id,d] of list) if(!solo(id)){ par.set(id,id); const [x0,y0,x1,y1]=drawBox(d), pd=drawPad(d); boxes.set(id,[x0-pd,y0-pd,x1+pd,y1+pd]); }
@@ -2382,7 +2400,7 @@ function drawDown(e,c){
   if(drawTool==='text'){ const id=hitDraw(c); const d=id&&draws.get(id);
     if(d&&d.kind==='text'&&canEditDraw(d)){ selectDraw(id); if(d.lock){ fillEnv(); renderDraws(); return true; } drawAct={pid:e.pointerId,move:true,id,ids:[id],start:c,dx:0,dy:0}; fillEnv(); renderDraws(); return true; }
     textPrompt(c,e.rawX??e.clientX,e.rawY??e.clientY); return true; }
-  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood')?{skin:drawSkin[drawTex]||drawTex,h:drawWallH[drawTex]||(drawTex==='wood'?1.4:1.6)}:{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
+  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood'||drawTex==='stairs')?{skin:drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex),h:drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6)}:{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
   if(drawTool==='pen'||drawTool==='lasso') drawAct={pid:e.pointerId,k:1,lasso:drawTool==='lasso',d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base,...(drawTool==='lasso'?{w:.08,tex:drawTex==='ink'?'ink':drawTex}:{})}};
   else { const a=snapPt(c); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
   queueDrawPreview(); return true;
@@ -2447,14 +2465,14 @@ function fillDraw(){
     ts.addEventListener('change',()=>{ if(sel){ putDraw(drawSel,{...sel,w:Math.round(num(ts.value,.8)*10)/10}); renderDraws(); } });
     const ed=sel?el('textarea',{class:'in',rows:'2',style:'width:100%;margin-bottom:8px'}):''; if(ed){ ed.value=sel.txt||''; ed.addEventListener('change',()=>{ putDraw(drawSel,{...draws.get(drawSel),txt:ed.value.slice(0,300)}); renderDraws(); }); }
     textSec=el('div',{class:'sec'},[el('label',{text:sel?'Text':'Text size'}),ed||'',ts,tl,sel?'':el('p',{class:'hint',style:'margin:6px 0 0',text:'Tap the map where the label goes and type. Tap a label to move or change it.'})]); }
-  const wallNow=sel?isWall(sel):(drawTex==='stone'||drawTex==='wood'); let wallSec='';
-  if(wallNow&&!isText){ const curSkin=sel?skinOf(sel):(drawSkin[drawTex]||drawTex), curH=sel?wallHOf(sel):(drawWallH[drawTex]||(drawTex==='wood'?1.4:1.6));
-    const chips=el('div',{class:'chips'}); for(const k in SKINS) chips.append(el('button',{class:'chip'+(curSkin===k?' on':''),onclick:()=>{ if(sel){ putSel(d=>isWall(d)?{...d,skin:k}:d); } else { drawSkin[drawTex]=k; ls.set('drawSkin',JSON.stringify(drawSkin)); } fillEnv(); }},
+  const wallNow=sel?isBuilt(sel):(drawTex==='stone'||drawTex==='wood'||drawTex==='stairs'), stairNow=sel?sel.tex==='stairs':drawTex==='stairs'; let wallSec='';
+  if(wallNow&&!isText){ const curSkin=sel?skinOf(sel):(drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex)), curH=sel?wallHOf(sel):(drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6));
+    const chips=el('div',{class:'chips'}); for(const k in SKINS) chips.append(el('button',{class:'chip'+(curSkin===k?' on':''),onclick:()=>{ if(sel){ putSel(d=>isBuilt(d)?{...d,skin:k}:d); } else { drawSkin[drawTex]=k; ls.set('drawSkin',JSON.stringify(drawSkin)); } fillEnv(); }},
       [el('span',{class:'texsw',style:`background:url(${wallTex(SKINS[k].tile)}) center/28px`}),document.createTextNode(SKINS[k].label)]));
     const hl=el('span',{class:'hint',style:'margin:4px 0 0',text:`${curH} square${curH===1?'':'s'} tall (${Math.round(curH*5)} ft) — shows in the 3D view`}), hs=el('input',{type:'range',min:'0.2',max:'10',step:'0.1'}); hs.value=curH;
     hs.addEventListener('input',()=>{ const v=Math.round(num(hs.value,1.6)*10)/10; hl.textContent=`${v} square${v===1?'':'s'} tall (${Math.round(v*5)} ft) — shows in the 3D view`; if(!sel){ drawWallH[drawTex]=v; ls.set('drawWallH',JSON.stringify(drawWallH)); } });
-    hs.addEventListener('change',()=>{ if(sel){ const v=Math.round(num(hs.value,1.6)*10)/10; putSel(d=>isWall(d)?{...d,h:v}:d); fillEnv(); } });
-    wallSec=el('div',{},[el('div',{class:'sec'},[el('label',{text:'Wall look'}),chips]),el('div',{class:'sec'},[el('label',{text:'Wall height'}),hs,hl])]); }
+    hs.addEventListener('change',()=>{ if(sel){ const v=Math.round(num(hs.value,1.6)*10)/10; putSel(d=>isBuilt(d)?{...d,h:v}:d); fillEnv(); } });
+    wallSec=el('div',{},[stairNow?el('p',{class:'hint',style:'margin:0 0 10px',text:'Draw stairs from the bottom step to the top (Line or Box). The arrow points up.'}):'',el('div',{class:'sec'},[el('label',{text:stairNow?'Stair look':'Wall look'}),chips]),el('div',{class:'sec'},[el('label',{text:stairNow?'How high they climb':'Wall height'}),hs,hl])]); }
   const hideSec=amDM()?el('div',{class:'sec'},[sel?el('button',{class:'big'+(sel.hid?' gold':''),style:'width:100%',text:sel.hid?'🙈 Hidden from players — tap to show them':'👁 Players can see this — tap to hide it',onclick:()=>{ const d=draws.get(drawSel); if(!d) return; const h=!d.hid; putSel(x=>({...x,hid:h})); renderDraws(); fillEnv(); }})
     :el('label',{class:'tog'},[el('span',{},[el('b',{text:'🙈 Hide new drawings & text from players'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Reveal them later, one at a time'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=hideDrawNew; c.addEventListener('change',()=>{ hideDrawNew=c.checked; ls.set('hideDrawNew',hideDrawNew); }); return c; })()])]):'';
   const inkNow=sel?sel.tex==='ink':drawTex==='ink', cols=el('div',{class:'swatches',style:'margin-top:6px'});
@@ -5137,6 +5155,8 @@ function collectProps(){ // walls cut into ~1-square pieces (for correct overlap
     if(isWall(d)){ const sk=SKINS[skinOf(d)], h=wallHOf(d);
       for(const [x0,y0,x1,y1] of wallSegs(d)){ const L=Math.hypot(x1-x0,y1-y0), k=Math.max(1,Math.ceil(L/1.5));
         for(let i=0;i<k&&n<2500;i++,n++){ const a=i/k, b=(i+1)/k; out.push({w:1,x0:x0+(x1-x0)*a,y0:y0+(y1-y0)*a,x1:x0+(x1-x0)*b,y1:y0+(y1-y0)*b,h,sk,L0:L*a}); } } }
+    else if(d.tex==='stairs'){ const g0=stairGeom(d), sk=SKINS[skinOf(d)]||SKINS.stone, H=wallHOf(d);
+      for(let i=0;i<g0.N&&n<2500;i++,n++) out.push({st:1,g:g0,i,sk,H}); }
     else if(d.tex==='boulders'||d.tex==='trees'){ for(const [x,y,r] of stampSpots(d)){ if(n++>2500) break; out.push({s:1,x,y,r,tree:d.tex==='trees',v:Math.floor((x*7+y*13)%4+4)%4}); } }
   }
   return out;
@@ -5153,6 +5173,7 @@ function draw3d(){
   const items=[], lx=-.55, ly=-.8; // light from the top-left
   for(const it of props3d_list){
     if(it.w){ const mx=(it.x0+it.x1)/2, my=(it.y0+it.y1)/2; if(fogHidesSq(mx,my)) continue; const b=P(mx,my,0); if(b.w<=0) continue; items.push({d:b.y,it}); }
+    else if(it.st){ const G=it.g, tm=(it.i+.5)/G.N*G.L, mx=G.A[0]+G.ux*tm, my=G.A[1]+G.uy*tm; if(fogHidesSq(mx,my)) continue; const b=P(mx,my,0); if(b.w<=0) continue; items.push({d:b.y,it}); }
     else { if(fogHidesSq(it.x,it.y)) continue; const b=P(it.x,it.y,0); if(b.w<=0||b.x<-400||b.x>r.width+400||b.y<-400||b.y>r.height+900) continue; items.push({d:b.y,it,b}); }
   }
   // tokens: draw them where the (invisible) real token stands, so taps still land on them
@@ -5161,6 +5182,16 @@ function draw3d(){
   items.sort((a,b)=>a.d-b.d);
   for(const o of items){ const it=o.it;
     if(o.tok){ drawTok3d(g,o); continue; }
+    if(it.st){ const G=it.g, t0=it.i/G.N*G.L, t1=(it.i+1)/G.N*G.L, z0=it.i/G.N*it.H, z1=(it.i+1)/G.N*it.H, hw=G.W/2;
+      const Q=(t,o,z)=>P(G.A[0]+G.ux*t+G.nx*o, G.A[1]+G.uy*t+G.ny*o, z), tex=texTile(it.sk.tile), tw=tex.width;
+      const r0=Q(t0,-hw,0), r1=Q(t0,hw,0), r2=Q(t0,hw,z1), r3=Q(t0,-hw,z1), p2=Q(t1,hw,z1), p3=Q(t1,-hw,z1);
+      const face=(pts,shade,uv)=>{ if(plain){ g.fillStyle=it.sk.top; } else { texTri(g,tex,uv[0],uv[1],uv[2],pts[0],pts[1],pts[2]); texTri(g,tex,uv[0],uv[2],uv[3],pts[0],pts[2],pts[3]); g.fillStyle='transparent'; }
+        g.beginPath(); pts.forEach((q,k)=>k?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.closePath(); if(plain) g.fill(); g.fillStyle=`rgba(0,0,0,${shade})`; g.fill(); };
+      const sz=G.W*tw, dz=(t1-t0)*tw, hz=Math.max(.05,z1)*tw;
+      g.fillStyle=it.sk.top; for(const o of [-hw,hw]){ const s0=Q(t0,o,0), s1=Q(t1,o,0), s2=Q(t1,o,z1), s3=Q(t0,o,z1); g.beginPath(); g.moveTo(s0.x,s0.y); g.lineTo(s1.x,s1.y); g.lineTo(s2.x,s2.y); g.lineTo(s3.x,s3.y); g.closePath(); g.fill(); g.fillStyle='rgba(0,0,0,.5)'; g.fill(); g.fillStyle=it.sk.top; } // sides
+      face([r0,r1,r2,r3],.38,[[0,hz],[sz,hz],[sz,0],[0,0]]);      // riser (front of the step, from the floor up)
+      face([r3,r2,p2,p3],.06,[[0,0],[sz,0],[sz,dz],[0,dz]]);      // tread (top of the step)
+      g.strokeStyle='rgba(0,0,0,.45)'; g.lineWidth=1; g.beginPath(); g.moveTo(r3.x,r3.y); g.lineTo(r2.x,r2.y); g.stroke(); continue; }
     if(it.w){ const a0=P(it.x0,it.y0,0), a1=P(it.x1,it.y1,0), b1=P(it.x1,it.y1,it.h), b0=P(it.x0,it.y0,it.h);
       let nx=-(it.y1-it.y0), ny=(it.x1-it.x0); const nl=Math.hypot(nx,ny)||1; nx/=nl; ny/=nl; const lit=.55+.45*Math.abs(nx*lx+ny*ly);
       const L=Math.hypot(it.x1-it.x0,it.y1-it.y0), tex=texTile(it.sk.tile), tw=tex.width;
