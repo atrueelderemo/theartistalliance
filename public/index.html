@@ -41,6 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 #vp{position:fixed;inset:0;touch-action:none;overflow:hidden;
   background:radial-gradient(1200px 800px at 50% 40%,#1d1920 0%,#0c0a0d 70%)}
+#stage{position:absolute;inset:0;transform-origin:0 0} body.cam3d #stage,body.cam3d #board,body.cam3d #tokens{transform-style:preserve-3d}
 #board,#maps,#draws{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
 #draws{pointer-events:none} #draws .drawing{position:absolute;pointer-events:none}
 #draws .drawing.sel{outline:2px dashed var(--gold2);outline-offset:2px}
@@ -385,7 +386,13 @@ body.spacepan #vp,body.spacepan #vp *{cursor:grab!important} body.panning #vp,bo
 .tokhn{min-width:0}.tokname{font:700 20px Cinzel,Georgia,serif;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toksub{font-size:13px;color:var(--mute);margin-top:2px}
 #sheetwrap .sbody.tokbody{padding:14px 16px} .tokbody .tokhead{display:none}
 #bMine{position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;width:48px;height:48px;border-radius:50%;background:#1c191e;border:1px solid var(--gold);color:var(--gold2);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.5);cursor:pointer;padding:0}
-#bMine svg{width:22px;height:22px} @media (min-width:721px){ body:has(#panel.open) #bMine{right:376px} } @media (max-width:720px){ body:has(#panel.open) #bMine{display:none!important} }
+#bMine svg{width:22px;height:22px}
+#camctl{position:fixed;right:14px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;display:flex;flex-direction:column;gap:8px}
+#camctl button{width:48px;height:48px;border-radius:50%;background:#1c191e;border:1px solid var(--line);color:var(--text);font:800 14px Inter,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.5);cursor:pointer;padding:0}
+#camctl button.on{border-color:var(--gold);color:var(--gold2)} #bNorth svg{width:26px;height:26px;transition:transform .15s} #bNorth{display:none!important} body.camturned #bNorth{display:flex!important}
+@media (min-width:721px){ body:has(#panel.open) #camctl{right:376px} } @media (max-width:720px){ body:has(#panel.open) #camctl{display:none} }
+body.camturned .tok{transform:rotateZ(calc(var(--vrot) * -1))} body.cam3d .tok{transform-origin:50% 92%;transform:rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9));filter:drop-shadow(0 6px 4px rgba(0,0,0,.45))}
+body.cam3d .tok.dragging,body.cam3d .tok.rotating{filter:none} @media (min-width:721px){ body:has(#panel.open) #bMine{right:376px} } @media (max-width:720px){ body:has(#panel.open) #bMine{display:none!important} }
 #bAcct .cpic{width:22px;height:22px;border-radius:50%;background:#2a2430 center/cover;border:2px solid var(--pc,#e3ae55);flex:none;display:inline-flex;align-items:center;justify-content:center;font:700 11px Cinzel,serif;color:var(--pc,#e3ae55)}
 .drawing.hidd{opacity:.45;outline:2px dashed rgba(227,174,85,.7);outline-offset:2px}
 .textprompt{position:fixed;z-index:90;width:270px;background:#1c191e;border:1px solid var(--gold);border-radius:12px;padding:8px;box-shadow:0 12px 40px rgba(0,0,0,.6)} .textprompt textarea{width:100%;background:#0f0d11;border:1px solid var(--line);border-radius:8px;color:var(--text);font:15px Inter,sans-serif;padding:7px;resize:none}
@@ -572,7 +579,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 </style>
 </head>
 <body>
-<div id="vp">
+<div id="vp"><div id="stage">
   <div id="maps"></div>
   <div id="draws"></div>
   <canvas id="env"></canvas>
@@ -583,7 +590,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     <div id="fx"></div>
   </div>
   <canvas id="cast"></canvas>
-</div>
+</div></div>
+<div id="camctl" class="ui"><button id="bTilt" title="Tilted 3D view (T)">3D</button><button id="bNorth" title="Reset rotation and tilt" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M12 2 16 12h-8z" fill="#e0574f"/><path d="M12 22 8 12h8z" fill="currentColor" opacity=".55"/></svg></button></div>
 <div id="dropAsk"><div class="box"></div></div>
 <div id="dropHint">Drop pictures to add them to the map</div>
 <div id="addMenu">
@@ -661,6 +669,39 @@ const maps=new Map();
 let selMap=null;
 let rolls=[];
 let view={tx:0,ty:0,s:1}, fitted=false;
+// Camera: rotation and tilt are per viewer. The map plane is turned/tipped as a whole; taps are mapped back onto it.
+const cam={rot:num(localStorage.getItem('camRot'),0)||0, tilt:localStorage.getItem('camTilt')==='1'?48:0, M:null, H:null, Hi:null};
+function camMatrix(S){ const r=vp.getBoundingClientRect(), cx=r.width/2, cy=r.height/2, P=Math.max(900,1.3*Math.max(r.width,r.height));
+  return new DOMMatrix().translate(cx,cy).multiply(new DOMMatrix([1,0,0,0, 0,1,0,0, 0,0,1,-1/P, 0,0,0,1])).scale(S,S,1).rotate(cam.tilt,0,0).rotate(0,0,cam.rot).translate(-cx,-cy); }
+function homog(M){ return [M.m11,M.m21,M.m41, M.m12,M.m22,M.m42, M.m14,M.m24,M.m44]; }
+function inv3(a){ const [a0,a1,a2,a3,a4,a5,a6,a7,a8]=a, A=a4*a8-a5*a7, B=a5*a6-a3*a8, C=a3*a7-a4*a6, d=a0*A+a1*B+a2*C||1e-9;
+  return [A/d,(a2*a7-a1*a8)/d,(a1*a5-a2*a4)/d, B/d,(a0*a8-a2*a6)/d,(a2*a3-a0*a5)/d, C/d,(a1*a6-a0*a7)/d,(a0*a4-a1*a3)/d]; }
+function hApply(h,x,y){ const w=h[6]*x+h[7]*y+h[8]; return {x:(h[0]*x+h[1]*y+h[2])/w, y:(h[3]*x+h[4]*y+h[5])/w}; }
+function camOn(){ return !!(cam.rot||cam.tilt); }
+function applyCam(){
+  const stage=$('#stage'); document.body.classList.toggle('cam3d',!!cam.tilt); document.body.classList.toggle('camturned',camOn());
+  document.documentElement.style.setProperty('--vrot',cam.rot+'deg'); document.documentElement.style.setProperty('--vtilt',cam.tilt+'deg');
+  const bt=$('#bTilt'); if(bt) bt.classList.toggle('on',!!cam.tilt); const bn=$('#bNorth svg'); if(bn) bn.style.transform=`rotate(${cam.rot}deg)`;
+  if(!camOn()){ stage.style.transform=''; cam.M=cam.H=cam.Hi=null; return; }
+  const r=vp.getBoundingClientRect(), W=r.width, Hh=r.height, inside=S=>{ const hi=inv3(homog(camMatrix(S))); return [[0,0],[W,0],[0,Hh],[W,Hh]].every(([x,y])=>{ const q=hApply(hi,x,y); return q.x>=-2&&q.y>=-2&&q.x<=W+2&&q.y<=Hh+2; }); };
+  let lo=1, hi=6; if(!inside(hi)) lo=hi; else for(let i=0;i<22;i++){ const m=(lo+hi)/2; if(inside(m)) hi=m; else lo=m; } // smallest zoom that leaves no empty corners
+  cam.M=camMatrix(hi); cam.H=homog(cam.M); cam.Hi=inv3(cam.H); stage.style.transform=cam.M.toString();
+}
+function flatXY(x,y){ if(!cam.Hi) return {x,y}; const r=vp.getBoundingClientRect(), q=hApply(cam.Hi,x-r.left,y-r.top); return {x:q.x+r.left,y:q.y+r.top}; }
+function screenXY(x,y){ if(!cam.H) return {x,y}; const r=vp.getBoundingClientRect(), q=hApply(cam.H,x-r.left,y-r.top); return {x:q.x+r.left,y:q.y+r.top}; }
+function setCam(o){ const r0=vp.getBoundingClientRect(), mid=flatXY(r0.left+r0.width/2,r0.top+r0.height/2);
+  if('rot' in o) cam.rot=((Math.round(o.rot*10)/10)%360+540)%360-180; if('tilt' in o) cam.tilt=o.tilt;
+  try{ localStorage.setItem('camRot',String(cam.rot)); localStorage.setItem('camTilt',cam.tilt?'1':'0'); }catch(_){}
+  applyCam(); const after=flatXY(r0.left+r0.width/2,r0.top+r0.height/2); view.tx+=after.x-mid.x; view.ty+=after.y-mid.y; // keep the same spot in the middle
+  if(typeof applyView==='function') applyView(); if(typeof render==='function') render(); }
+// every map pointer event: swap screen coordinates for flat map coordinates (keep the real ones for hit tests)
+const rawPtrs=new Map();
+for(const ev of ['pointerdown','pointermove']) window.addEventListener(ev,e=>{ if(e.target instanceof Element&&e.target.closest('#vp')&&(ev==='pointerdown'||rawPtrs.has(e.pointerId))) rawPtrs.set(e.pointerId,{x:e.rawX??e.clientX,y:e.rawY??e.clientY}); },true);
+for(const ev of ['pointerup','pointercancel']) window.addEventListener(ev,e=>rawPtrs.delete(e.pointerId),true);
+function rawAngle(){ const v=[...rawPtrs.values()]; return v.length>=2?Math.atan2(v[1].y-v[0].y,v[1].x-v[0].x)*180/Math.PI:null; }
+for(const ev of ['pointerdown','pointermove','pointerup','pointercancel','wheel','dblclick','click','contextmenu']) window.addEventListener(ev,e=>{
+  if(!cam.Hi||e.__flat||!(e.target instanceof Element)||!e.target.closest('#vp')||e.clientX==null) return; e.__flat=true;
+  const f=flatXY(e.clientX,e.clientY); try{ Object.defineProperty(e,'rawX',{value:e.clientX}); Object.defineProperty(e,'rawY',{value:e.clientY}); Object.defineProperty(e,'clientX',{value:f.x}); Object.defineProperty(e,'clientY',{value:f.y}); }catch(_){} },true);
 let selected=null, mode=null;
 let localDrag=null, mapDrag=null;
 const fog=new Map(), fogDirty=new Set(); const FOGC=16;
@@ -2300,7 +2341,7 @@ function drawDown(e,c){
   if(drawTool==='erase'){ drawAct={pid:e.pointerId,erase:true}; eraseDrawAt(c); return true; }
   if(drawTool==='text'){ const id=hitDraw(c); const d=id&&draws.get(id);
     if(d&&d.kind==='text'&&canEditDraw(d)){ selectDraw(id); if(d.lock){ fillEnv(); renderDraws(); return true; } drawAct={pid:e.pointerId,move:true,id,ids:[id],start:c,dx:0,dy:0}; fillEnv(); renderDraws(); return true; }
-    textPrompt(c,e.clientX,e.clientY); return true; }
+    textPrompt(c,e.rawX??e.clientX,e.rawY??e.clientY); return true; }
   const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid};
   if(drawTool==='pen'||drawTool==='lasso') drawAct={pid:e.pointerId,k:1,lasso:drawTool==='lasso',d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base,...(drawTool==='lasso'?{w:.08,tex:drawTex==='ink'?'ink':drawTex}:{})}};
   else { const a=snapPt(c); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
@@ -2495,7 +2536,7 @@ function tokFit(t){ // the picture's own box inside the token's square, as fract
 function tokRectSq(id,t,p){ const z=tokW(t), h=tokH(t), f=h===z?tokFit(t):null; p=p||curPos(id,t);
   return f?{x:p.x+f.x*z,y:p.y+f.y*z,w:f.w*z,h:f.h*z}:{x:p.x,y:p.y,w:z,h}; }
 function solidAt(te,cx,cy){ // is there picture (not see-through) at this screen point?
-  const t=tokens.get(te.dataset.id), f=t&&tokFit(t); if(!f) return true;
+  const t=tokens.get(te.dataset.id), f=t&&tokFit(t); if(!f||camOn()) return true;
   const r=te.getBoundingClientRect(), a=-(parseFloat(te.children[0].style.rotate)||0)*Math.PI/180;
   let dx=cx-(r.left+r.width/2), dy=cy-(r.top+r.height/2); const rx=dx*Math.cos(a)-dy*Math.sin(a), ry=dx*Math.sin(a)+dy*Math.cos(a);
   // when turned 90°/270° the picture's own width and height swap on screen
@@ -2507,9 +2548,10 @@ function solidAt(te,cx,cy){ // is there picture (not see-through) at this screen
 }
 function pickTok(e){ // the token under the pointer, looking through see-through parts of pictures
   const first=e.target.closest&&e.target.closest('.tok'); if(!first) return null;
-  if(!(e.target===first||e.target===first.children[0])||solidAt(first,e.clientX,e.clientY)) return first;
-  for(const n of document.elementsFromPoint(e.clientX,e.clientY)){ if(n===vp) break; const te=n.closest&&n.closest('.tok');
-    if(te&&te!==first&&(n!==te&&n!==te.children[0]||solidAt(te,e.clientX,e.clientY))) return te; }
+  const RX=e.rawX??e.clientX, RY=e.rawY??e.clientY;
+  if(!(e.target===first||e.target===first.children[0])||solidAt(first,RX,RY)) return first;
+  for(const n of document.elementsFromPoint(RX,RY)){ if(n===vp) break; const te=n.closest&&n.closest('.tok');
+    if(te&&te!==first&&(n!==te&&n!==te.children[0]||solidAt(te,RX,RY))) return te; }
   return null;
 }
 function mountAt(id,x,y){ // the smallest token under this one's center that can carry it
@@ -2680,7 +2722,7 @@ vp.addEventListener('pointerdown',e=>{
   } else if(ptrs.size===2){
     clearTimeout(lpTimer);
     const [a,b]=[...ptrs.values()]; const r=vp.getBoundingClientRect();
-    gesture={type:'pinch',d0:Math.max(10,dist2(a,b)),s0:view.s,m0:{x:mid(a,b).x-r.left,y:mid(a,b).y-r.top},tx0:view.tx,ty0:view.ty};
+    gesture={type:'pinch',a0:rawAngle(),rot0:cam.rot,turning:false,d0:Math.max(10,dist2(a,b)),s0:view.s,m0:{x:mid(a,b).x-r.left,y:mid(a,b).y-r.top},tx0:view.tx,ty0:view.ty};
   }
 });
 vp.addEventListener('pointermove',e=>{
@@ -2726,6 +2768,9 @@ vp.addEventListener('pointermove',e=>{
     if(!gesture.moved&&Math.hypot(dx,dy)>6){gesture.moved=true;clearTimeout(lpTimer);}
     if(gesture.moved){ view.tx=gesture.tx+dx; view.ty=gesture.ty+dy; applyView(); }
   } else if(gesture.type==='pinch'&&ptrs.size>=2){
+    const ang=rawAngle(); if(ang!=null&&gesture.a0!=null){ let d=((ang-gesture.a0)%360+540)%360-180; // two-finger twist turns the map
+      if(!gesture.turning&&Math.abs(d)>14){ gesture.turning=true; gesture.a0=ang; d=0; }
+      if(gesture.turning){ setCam({rot:gesture.rot0+d}); return; } }
     const [a,b]=[...ptrs.values()]; const r=vp.getBoundingClientRect();
     const m={x:mid(a,b).x-r.left,y:mid(a,b).y-r.top};
     const s=clamp(gesture.s0*dist2(a,b)/gesture.d0,0.05,6);
@@ -2814,6 +2859,7 @@ function finishDrag(cancel){
 }
 vp.addEventListener('wheel',e=>{
   e.preventDefault(); const r=vp.getBoundingClientRect();
+  if(e.shiftKey&&!e.ctrlKey){ setCam({rot:cam.rot+((e.deltaY||e.deltaX)>0?7.5:-7.5)}); return; } // Shift + scroll turns the map
   if(!e.ctrlKey && e.deltaMode===0 && Math.abs(e.deltaX)>0 && Math.abs(e.deltaY)<40 && !Number.isInteger(e.deltaY)){ view.tx-=e.deltaX; view.ty-=e.deltaY; applyView(); return; }
   const k=Math.exp(-e.deltaY*(e.ctrlKey?0.012:0.0018)); zoomAt(e.clientX-r.left,e.clientY-r.top,view.s*k);
 },{passive:false});
@@ -2837,6 +2883,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){ if(multi.size) clearMulti(); else if(mode==='map'&&selMap){ selMap=null; fillMap(); render(); } else select(null); }
   if((e.key==='Delete'||e.key==='Backspace')&&mode==='env'&&drawSel&&canEditDraw(draws.get(drawSel))&&!draws.get(drawSel).lock){ delSel(); renderDraws(); fillEnv(); return; }
   if((e.key==='Delete'||e.key==='Backspace')&&selected&&canEdit(tokens.get(selected))) deleteToken(selected);
+  if(!e.metaKey&&!e.ctrlKey&&!e.altKey){ const k=e.key.toLowerCase(); if(k==='q'){ setCam({rot:cam.rot-15}); return; } if(k==='e'){ setCam({rot:cam.rot+15}); return; } if(k==='t'){ setCam({tilt:cam.tilt?0:48}); return; } if(k==='n'){ setCam({rot:0,tilt:0}); return; } }
   if((e.key==='r'||e.key==='R')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(multi.size||selected)) rotateBy(multi.size?[...multi]:[selected],e.shiftKey?-45:45);
 });
 window.addEventListener('resize',()=>{ if(!fitted) fit(); });
@@ -2945,6 +2992,9 @@ function select(id){
   $('#bAcct').classList.toggle('on',!!selected&&mode==='token'&&selected===myCharId());
 }
 $('#bFit').onclick=fit;
+$('#bTilt').onclick=()=>setCam({tilt:cam.tilt?0:48});
+$('#bNorth').onclick=()=>setCam({rot:0,tilt:0});
+addEventListener('resize',()=>{ if(camOn()) applyCam(); }); setTimeout(()=>{ applyCam(); applyView(); },0);
 $('#eMap').onclick=()=>{emptyDismissed=true;showMap();render();};
 $('#eTok').onclick=e=>{emptyDismissed=true;render();$('#bAdd').onclick(e);};
 $('#bMap').onclick=()=>mode==='map'?closePanel():showMap();
@@ -2966,6 +3016,11 @@ function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').cla
     ...row(K('Scroll'),'Zoom in and out (pinch on a trackpad)'),
     ...row(K('Two-finger swipe'),'Move the map on a trackpad'),
     ...row(K('Double-click'),'Ping a spot for everyone (or press and hold on a touch screen)'),
+    el('h4',{text:'3D view & turning the map'}),
+    ...row(K('T'),'Tilted 3D view on or off (or the 3D button) — only for you'),
+    ...row(or(K('Q'),K('E')),'Turn the map left or right'),
+    ...row(K('Shift','scroll'),'Turn the map (twist two fingers on a touch screen)'),
+    ...row(K('N'),'Back to north and flat (or tap the compass)'),
     el('h4',{text:'Tokens'}),
     ...row(K(OPT,'drag'),'Move freely — no snapping to squares'),
     ...row(or(K('Shift','click'),K('Right-click')),'Add a token to a group (or press and hold it); drag one to move them all'),
