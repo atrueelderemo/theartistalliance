@@ -375,6 +375,10 @@ button.sab{cursor:pointer} button.sab:active{transform:translateY(1px)}
 .coin .sin{width:100%!important;min-width:0} .scoins>*{min-width:0}
 .stab{min-width:0;padding:9px 2px;font-size:12.5px}
 .hpamt{width:104px;flex:none!important}
+body.spacepan #vp,body.spacepan #vp *{cursor:grab!important} body.panning #vp,body.panning #vp *{cursor:grabbing!important}
+.keys{display:grid;grid-template-columns:1fr;gap:3px;margin:0 0 16px} .keys .k{margin-top:10px} .keys h4{grid-column:1/-1;margin:8px 0 0;font:700 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.keys .k{white-space:nowrap} .keys kbd{display:inline-block;min-width:22px;padding:3px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--panel2);font:600 12px Inter,sans-serif;color:var(--text);text-align:center}
+.keys span.d{font-size:14px;color:var(--mute);line-height:1.35}
 .tokhead{display:flex;align-items:center;gap:12px;margin:-2px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .tokpic{flex:none;width:52px;height:52px;border-radius:50%;background:#2a2430 center/cover;border:3px solid var(--pc);display:flex;align-items:center;justify-content:center;font:700 22px Cinzel,serif;color:var(--pc)}
 .tokhn{min-width:0}.tokname{font:700 20px Cinzel,Georgia,serif;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toksub{font-size:13px;color:var(--mute);margin-top:2px}
@@ -676,6 +680,9 @@ let dmView=!!ls.get('dm',false), fogTool='reveal', fogBrush=2, fogStroke=null, f
 let calib=null, calibDrag=null, fogPending=null;
 const remoteDrag=new Map(), dragFrom=new Map();
 let snap=ls.get('snap',true);
+let spaceHeld=false; const typing=()=>/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')||(document.activeElement&&document.activeElement.isContentEditable);
+addEventListener('keydown',e=>{ if(e.code==='Space'&&!typing()){ e.preventDefault(); if(!spaceHeld){ spaceHeld=true; document.body.classList.add('spacepan'); } } });
+addEventListener('keyup',e=>{ if(e.code==='Space'){ spaceHeld=false; document.body.classList.remove('spacepan'); } }); addEventListener('blur',()=>{ spaceHeld=false; document.body.classList.remove('spacepan'); });
 let altHeld=false; addEventListener('keydown',e=>{ if(e.key==='Alt') altHeld=true; }); addEventListener('keyup',e=>{ if(e.key==='Alt') altHeld=false; }); addEventListener('blur',()=>altHeld=false);
 function setSnap(v){ snap=!!v; ls.set('snap',snap); for(const c of document.querySelectorAll('.snaptog input')) c.checked=snap; }
 // a token can follow your setting, always snap, or always move freely; holding Alt places freely just this once
@@ -1041,8 +1048,8 @@ function dmCodeBox(){
 }
 // The name button holds two tabs: inviting people to this table, and your account.
 function meTabs(active){ ls.set('meTab',active); if(!roomCode) return '';
-  const tabs=[['invite','📨 Invite & table'],['account','👤 Account']];
-  return el('div',{class:'paintseg'},tabs.map(([k,l])=>el('button',{class:'chip'+(active===k?' on':''),text:l,onclick:()=>{ if(k===active) return; if(k==='sheet'){ openMySheet(); return; } k==='invite'?showInvite():showAccount(); }}))); }
+  const tabs=[['invite','📨 Invite'],['account','👤 Account'],['keys','⌨ Keys']];
+  return el('div',{class:'paintseg'},tabs.map(([k,l])=>el('button',{class:'chip'+(active===k?' on':''),text:l,onclick:()=>{ if(k===active) return; if(k==='keys'){ showKeys(); return; } k==='invite'?showInvite():showAccount(); }}))); }
 function showInvite(){
   select(null); openPanel('invite','Invite & table'); pbody.append(meTabs('invite'));
   const link=location.origin+'/#'+roomCode;
@@ -2594,6 +2601,8 @@ vp.addEventListener('pointerdown',e=>{
     if(castAim) castAim.down=false;
     envPending=null; if(envStroke){ envStroke=null; envEnd(); } if(envSelDrag) envSelEnd(); if(drawAct) drawUp(true); if(envCircle){ envCircle.el.remove(); envCircle=null; }
     fogPending=null; if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
+  if(ptrs.size===1&&e.pointerType==='mouse'&&(e.button===1||spaceHeld||(e.button===2&&(mode==='env'||mode==='fog'||mode==='cast'||measuring||!(e.target.closest&&e.target.closest('.tok')))))){
+    clearTimeout(lpTimer); gesture={type:'pan',pid:e.pointerId,sx:e.clientX,sy:e.clientY,tx:view.tx,ty:view.ty,moved:true}; document.body.classList.add('panning'); return; } // right-drag, middle-drag or Space+drag: move the map with any tool
   if(ptrs.size===1&&measuring){
     gesture=null; clearTimeout(lpTimer); const a=rulerPoint(toCells(e.clientX,e.clientY));
     myRuler={pid:e.pointerId,a,b:a}; drawRuler('me',{a,b:a,s:mShape,r:mRule,color:myColor,name:''}); return;
@@ -2712,7 +2721,7 @@ vp.addEventListener('pointermove',e=>{
 });
 function pointerEnd(e){
   if(!ptrs.has(e.pointerId)) return;
-  ptrs.delete(e.pointerId); clearTimeout(lpTimer);
+  ptrs.delete(e.pointerId); clearTimeout(lpTimer); document.body.classList.remove('panning');
   if(localDrag&&localDrag.pid===e.pointerId){ finishDrag(e.type==='pointercancel'); return; }
   if(mapDrag&&mapDrag.pid===e.pointerId){ finishMapDrag(e.type==='pointercancel'); return; }
   if(rotDrag&&rotDrag.pid===e.pointerId){ const d=rotDrag; rotDrag=null; if(e.type==='pointerup'&&d.a!==d.start) saveToken(d.id,{rot:d.a}); render(); if(mode==='token') fillToken(); return; }
@@ -2740,7 +2749,7 @@ function pointerEnd(e){
   }
 }
 vp.addEventListener('pointermove',e=>{ if(castAim&&castAim.c&&!ptrs.size&&e.pointerType==='mouse') aimAt(e.clientX,e.clientY); });
-vp.addEventListener('contextmenu',e=>e.preventDefault()); // right-click on the map is ours (it selects tokens)
+vp.addEventListener('contextmenu',e=>e.preventDefault()); vp.addEventListener('mousedown',e=>{ if(e.button===1) e.preventDefault(); }); // no browser autoscroll on middle-click // right-click on the map is ours (it selects tokens)
 vp.addEventListener('pointerup',pointerEnd);
 vp.addEventListener('pointercancel',pointerEnd);
 // How far the map moves, matching where it will land when dropped (whole squares when snapping).
@@ -2931,7 +2940,30 @@ $('#bFog').onclick=()=>mode==='fog'?closePanel():showFog();
 $('#bBank').onclick=()=>mode==='lib'?closePanel():showLibrary();
 $('#bEnv').onclick=()=>mode==='env'?closePanel():showEnv();
 $('#bCast').onclick=()=>mode==='cast'?closePanel():showCast();
-$('#bSet').onclick=()=>(mode==='account'||mode==='invite')?closePanel():(roomCode&&ls.get('meTab','invite')==='invite'?showInvite():showAccount());
+$('#bSet').onclick=()=>(mode==='account'||mode==='invite'||mode==='keys')?closePanel():(roomCode&&ls.get('meTab','invite')==='invite'?showInvite():roomCode&&ls.get('meTab')==='keys'?showKeys():showAccount());
+function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').classList.add('on'); const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
+  const OPT=mac?'⌥ Option':'Alt', CMD=mac?'⌘':'Ctrl', K=(...ks)=>el('span',{class:'k'},ks.flatMap((k,i)=>i?[' + ',el('kbd',{text:k})]:[el('kbd',{text:k})]));
+  const row=(k,d)=>[k,el('span',{class:'d',text:d})], or=(a,b)=>el('span',{class:'k'},[a,' or ',b]);
+  pbody.append(meTabs('keys'),el('div',{class:'keys'},[
+    el('h4',{text:'Moving around'}),
+    ...row(K('Right-click','drag'),'Move the map — works with any tool, even while painting'),
+    ...row(K('Space','drag'),'Move the map'),
+    ...row(K('Middle-click','drag'),'Move the map'),
+    ...row(K('Scroll'),'Zoom in and out (pinch on a trackpad)'),
+    ...row(K('Two-finger swipe'),'Move the map on a trackpad'),
+    ...row(K('Double-click'),'Ping a spot for everyone (or press and hold on a touch screen)'),
+    el('h4',{text:'Tokens'}),
+    ...row(K(OPT,'drag'),'Move freely — no snapping to squares'),
+    ...row(or(K('Shift','click'),K('Right-click')),'Add a token to a group (or press and hold it); drag one to move them all'),
+    ...row(K('R'),'Turn the selected token 45° right (Shift + R turns left)'),
+    ...row(K('Shift','turn handle'),'Turn to any angle instead of 15° steps'),
+    ...row(or(K('Delete'),K('Backspace')),'Delete the selected token or drawing'),
+    el('h4',{text:'Everything else'}),
+    ...row(K(CMD,'Z'),'Undo'),
+    ...row(K('M'),'Measure on or off'),
+    ...row(K('Esc'),'Deselect, or close the character window'),
+    ...row(K('Enter'),'Place a text label (Shift + Enter for a new line)'),
+  ])); }
 $('#bAcct').onclick=()=>{ const id=myCharId(); if(id){ if(sheetId===id){ closeSheet(); return; } openCharWin(id); return; } if(mode==='account') closePanel(); else showAccount(); };
 function openCharWin(id,tab){ const t=tokens.get(id); if(!t) return; if(tab){ sheetTab=tab; ls.set('sheetTab',tab); } else if(sheetTab==='token'&&!canEdit(t)){ sheetTab='stats'; }
   if(selected!==id){ selected=id; render(); } if(mode==='token') closePanel(); openSheet(id); }
