@@ -397,7 +397,7 @@ body.spacepan #vp,body.spacepan #vp *{cursor:grab!important} body.panning #vp,bo
 #props3d .sp{position:absolute;left:0;top:0;background:center bottom/100% 100% no-repeat;transform-origin:50% 100%}
 #props3d .fogged{display:none}
 body.cam3d #draws .drawing.stamp3d{opacity:.0}
-body.camturned .tok{transform:rotateZ(calc(var(--vrot) * -1))} body.cam3d .tok{transform-origin:50% 92%;transform:rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9));filter:drop-shadow(0 6px 4px rgba(0,0,0,.45))}
+body.camturned .tok{transform:rotateZ(calc(var(--vrot) * -1))} body.cam3d .tok{transform-origin:50% 92%;transform:rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9))}
 body.cam3d .tok.dragging,body.cam3d .tok.rotating{filter:none} @media (min-width:721px){ body:has(#panel.open) #bMine{right:376px} } @media (max-width:720px){ body:has(#panel.open) #bMine{display:none!important} }
 #bAcct .cpic{width:22px;height:22px;border-radius:50%;background:#2a2430 center/cover;border:2px solid var(--pc,#e3ae55);flex:none;display:inline-flex;align-items:center;justify-content:center;font:700 11px Cinzel,serif;color:var(--pc,#e3ae55)}
 .drawing.hidd{opacity:.45;outline:2px dashed rgba(227,174,85,.7);outline-offset:2px}
@@ -677,7 +677,7 @@ let selMap=null;
 let rolls=[];
 let view={tx:0,ty:0,s:1}, fitted=false;
 // Camera: rotation and tilt are per viewer. The map plane is turned/tipped as a whole; taps are mapped back onto it.
-const cam={rot:num(localStorage.getItem('camRot'),0)||0, tilt:localStorage.getItem('camTilt')==='1'?48:0, M:null, H:null, Hi:null};
+const cam={rot:0, tilt:0, M:null, H:null, Hi:null}; try{ localStorage.removeItem('camRot'); localStorage.removeItem('camTilt'); }catch(_){}
 function camMatrix(S){ const r=vp.getBoundingClientRect(), cx=r.width/2, cy=r.height/2, P=Math.max(900,1.3*Math.max(r.width,r.height));
   return new DOMMatrix().translate(cx,cy).multiply(new DOMMatrix([1,0,0,0, 0,1,0,0, 0,0,1,-1/P, 0,0,0,1])).scale(S,S,1).rotate(cam.tilt,0,0).rotate(0,0,cam.rot).translate(-cx,-cy); }
 function homog(M){ return [M.m11,M.m21,M.m41, M.m12,M.m22,M.m42, M.m14,M.m24,M.m44]; }
@@ -700,7 +700,6 @@ function flatXY(x,y){ if(!cam.Hi) return {x,y}; const r=vp.getBoundingClientRect
 function screenXY(x,y){ if(!cam.H) return {x,y}; const r=vp.getBoundingClientRect(), q=hApply(cam.H,x-r.left,y-r.top); return {x:q.x+r.left,y:q.y+r.top}; }
 function setCam(o){ const r0=vp.getBoundingClientRect(), mid=flatXY(r0.left+r0.width/2,r0.top+r0.height/2);
   if('rot' in o) cam.rot=((Math.round(o.rot*10)/10)%360+540)%360-180; if('tilt' in o) cam.tilt=o.tilt;
-  try{ localStorage.setItem('camRot',String(cam.rot)); localStorage.setItem('camTilt',cam.tilt?'1':'0'); }catch(_){}
   applyCam(); const after=flatXY(r0.left+r0.width/2,r0.top+r0.height/2); view.tx+=after.x-mid.x; view.ty+=after.y-mid.y; // keep the same spot in the middle
   if(typeof applyView==='function') applyView(); if(typeof render==='function') render(); }
 // every map pointer event: swap screen coordinates for flat map coordinates (keep the real ones for hit tests)
