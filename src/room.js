@@ -22,7 +22,7 @@ const CAST_DMG = new Set(["fire", "cold", "lightning", "thunder", "poison", "aci
 const MAX_ENV_CHUNKS = 4000;
 // Drawings (pen, line, box, circle with a texture): stored as shapes so they can be moved, changed and deleted.
 const DRAW_TEX = new Set(["ink", "bushes", "trees", "water", "grass", "dirt", "sand", "stone", "wood"]);
-const DRAW_KINDS = new Set(["pen", "line", "rect", "ellipse"]);
+const DRAW_KINDS = new Set(["pen", "line", "rect", "ellipse", "text"]);
 const MAX_DRAWS = 3000;
 function cleanDraw(d, by) {
   if (!isObj(d) || !DRAW_KINDS.has(d.kind) || !DRAW_TEX.has(d.tex) || !Array.isArray(d.pts)) return null;
@@ -30,7 +30,9 @@ function cleanDraw(d, by) {
   if (pts.length < 4 || pts.length % 2 || !pts.every((v) => Number.isFinite(v) && Math.abs(v) < 1e5)) return null;
   const w = Number(d.w);
   return { kind: d.kind, tex: d.tex, pts: pts.map((v) => Math.round(v * 100) / 100), w: Number.isFinite(w) ? Math.max(0.05, Math.min(6, w)) : 0.3,
-    fill: d.fill === true, c: typeof d.c === "string" && /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : "#222222", at: Number.isFinite(Number(d.at)) ? Number(d.at) : Date.now(), by };
+    fill: d.fill === true, c: typeof d.c === "string" && /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : "#222222", at: Number.isFinite(Number(d.at)) ? Number(d.at) : Date.now(), by,
+    ...(d.kind === "text" ? { txt: String(d.txt ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").slice(0, 300) } : {}),
+    ...(d.hid === true ? { hid: true } : {}), ...(d.lock === true ? { lock: true } : {}) };
 }
 const MAX_ROLLS = 40;
 const MAX_MSG = 32 * 1024;
@@ -381,6 +383,7 @@ export async function handleMessage(store, sockets, ws, raw) {
       if (cur && cur.by !== me.pid && !dm) { send(ws, { t: "draw", id: m.id, d: cur }); return deny(ws, "That drawing is someone else's."); }
       if (!cur && (await store.list("draw:")).size >= MAX_DRAWS) return deny(ws, "This table has as many drawings as it can hold.");
       const d = cleanDraw(m.d, cur ? cur.by : me.pid); if (!d) return;
+      if (!dm) { if (cur && cur.hid) d.hid = true; else delete d.hid; } // only the DM hides things from players
       if (JSON.stringify(d).length > 90000) return deny(ws, "That drawing is too big.");
       await store.put(key, d); broadcast(sockets, { t: "draw", id: m.id, d }, ws);
       return;
