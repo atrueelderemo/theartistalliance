@@ -2093,7 +2093,14 @@ function canEditDraw(d){ return !!d&&(amDM()||!d.by||d.by===myPid); }
 function rng32(seed){ let a=seed>>>0; return ()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
 // ---- texture tiles (128px, seamless) ----
-const texTiles={}, TILE_SQ={water:2,grass:1,dirt:1,sand:1,stone:1,wood:1};
+const texTiles={}, TILE_SQ={water:2,grass:1,dirt:1,sand:1,stone:1,wood:1,w_brick:1,w_dungeon:1,w_sand:1,w_castle:1,w_log:1,w_hedge:1,w_ice:1};
+// Wall looks ("skins"): any stone or wooden wall can wear one
+const SKINS={stone:{label:'Grey stone',tile:'stone',top:'#6c6f76'},brick:{label:'Red brick',tile:'w_brick',top:'#7a3b2c'},dungeon:{label:'Dungeon',tile:'w_dungeon',top:'#3a3a40'},
+  sandstone:{label:'Sandstone',tile:'w_sand',top:'#b99a64'},castle:{label:'Castle',tile:'w_castle',top:'#a9a59b'},wood:{label:'Planks',tile:'wood',top:'#7a5230'},
+  log:{label:'Log palisade',tile:'w_log',top:'#6a4527'},hedge:{label:'Hedge',tile:'w_hedge',top:'#2f5d22'},ice:{label:'Ice',tile:'w_ice',top:'#bfe6ff'}};
+const isWall=d=>!!d&&(d.tex==='stone'||d.tex==='wood');
+const skinOf=d=>SKINS[d&&d.skin]?d.skin:(d&&d.tex==='wood'?'wood':'stone');
+const wallHOf=d=>num(d&&d.h,0)>0?num(d.h):(d&&d.tex==='wood'?1.4:1.6);
 function texTile(k){
   if(texTiles[k]) return texTiles[k];
   const S=128, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), r=rng32(hashStr('tile'+k));
@@ -2121,6 +2128,23 @@ function texTile(k){
         const draw=(ox)=>{ g.fillStyle=shade; g.fillRect(x+ox+2,row*rh+2,ww-4,rh-4); g.fillStyle='rgba(255,255,255,.14)'; g.fillRect(x+ox+2,row*rh+2,ww-4,2.5); g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(x+ox+2,row*rh+rh-5,ww-4,3); };
         draw(0); if(x<0) draw(S); x+=w; } }
     speck(300,['rgba(0,0,0,.12)','rgba(255,255,255,.08)'],2);
+  } else if(k==='w_brick'||k==='w_dungeon'||k==='w_sand'||k==='w_castle'||k==='w_ice'){
+    const P={w_brick:['#3a1d16',['#9b4a35','#a8553d','#8e4230','#b05e44'],5,16,26],w_dungeon:['#141417',['#3f4046','#47484f','#37383d','#4d4e55'],3,40,30],
+      w_sand:['#6e5733',['#c9a96e','#d2b57c','#bf9f63','#d8bd86'],3,40,28],w_castle:['#55534d',['#b5b1a6','#bdb9ae','#aaa69b','#c4c0b5'],2,64,40],w_ice:['#6aa6cc',['rgba(205,236,255,.95)','rgba(180,222,250,.95)','rgba(220,244,255,.95)','rgba(170,214,245,.95)'],3,40,30]}[k];
+    g.fillStyle=P[0]; g.fillRect(0,0,S,S); const rows=P[2], rh=S/rows;
+    for(let row=0;row<rows;row++){ let x=-(row%2)*P[3]*.5; while(x<S){ const w=P[3]+r()*P[4], ww=Math.min(w,S-x), shade=P[1][r()*4|0];
+        const draw=ox=>{ g.fillStyle=shade; g.fillRect(x+ox+2,row*rh+2,ww-4,rh-4); g.fillStyle='rgba(255,255,255,.13)'; g.fillRect(x+ox+2,row*rh+2,ww-4,2); g.fillStyle='rgba(0,0,0,.2)'; g.fillRect(x+ox+2,row*rh+rh-4,ww-4,2.5); };
+        draw(0); if(x<0) draw(S); x+=w; } }
+    if(k==='w_ice'){ g.strokeStyle='rgba(255,255,255,.6)'; g.lineWidth=1.5; for(let i=0;i<5;i++){ g.beginPath(); const x=r()*S, y=r()*S; g.moveTo(x,y); g.lineTo(x+20*r(),y+20*r()); g.stroke(); } }
+    else speck(260,['rgba(0,0,0,.12)','rgba(255,255,255,.07)'],2);
+    if(k==='w_dungeon'){ g.fillStyle='rgba(60,90,40,.35)'; for(let i=0;i<6;i++){ g.beginPath(); g.arc(r()*S,r()*S,4+r()*6,0,7); g.fill(); } }
+  } else if(k==='w_log'){
+    g.fillStyle='#2e1d0f'; g.fillRect(0,0,S,S); const n=4, pw=S/n;
+    for(let i=0;i<n;i++){ const gr=g.createLinearGradient(i*pw,0,i*pw+pw,0); gr.addColorStop(0,'#4a2f18'); gr.addColorStop(.45,'#8a5b32'); gr.addColorStop(1,'#3d2613'); g.fillStyle=gr; g.fillRect(i*pw+1,0,pw-2,S);
+      g.strokeStyle='rgba(40,22,10,.5)'; g.lineWidth=1; for(let j=0;j<3;j++){ const x=i*pw+6+r()*(pw-12); g.beginPath(); g.moveTo(x,0); g.lineTo(x+(r()-.5)*4,S); g.stroke(); } }
+  } else if(k==='w_hedge'){
+    g.fillStyle='#1d3a14'; g.fillRect(0,0,S,S);
+    for(let i=0;i<220;i++){ g.fillStyle=['#2a521c','#356a24','#407c2c','#4d8f35','#24461a'][r()*5|0]; g.beginPath(); g.arc(r()*S,r()*S,3+r()*7,0,7); g.fill(); }
   } else if(k==='wood'){
     g.fillStyle='#4a2f17'; g.fillRect(0,0,S,S); const pw=S/4;
     for(let i=0;i<4;i++){ const shade=['#8b5a2b','#946231','#7f5126','#8f5d2e'][i]; g.fillStyle=shade; g.fillRect(i*pw+1.5,0,pw-3,S);
@@ -2207,7 +2231,7 @@ function paintDraw(g,d){
   // a filled shape: draw its border, cut out the inside, then fill — so only the outside edge shows
   const cutInside=()=>{ g.save(); g.globalCompositeOperation='destination-out'; g.fillStyle='#000'; g.fill(path); g.restore(); };
   if(d.tex==='ink'){ if(f){ g.strokeStyle=d.c; g.lineWidth=Math.max(.08,d.w*1.2); g.stroke(path); cutInside(); g.fillStyle=hexA(d.c,.35); g.fill(path); } else { g.strokeStyle=d.c; g.lineWidth=d.w; g.stroke(path); } return; }
-  const pat=texPattern(g,d.tex);
+  const pat=texPattern(g,isWall(d)?SKINS[skinOf(d)].tile:d.tex);
   if(f){
     if(d.tex==='water'){ g.strokeStyle='#163d5a'; g.lineWidth=.28; g.stroke(path); g.strokeStyle='rgba(215,240,255,.8)'; g.lineWidth=.2; g.stroke(path); }
     else if(wall){ g.strokeStyle=d.tex==='stone'?'#1e1f23':'#2b1a0c'; g.lineWidth=.2; g.stroke(path); }
@@ -2355,11 +2379,12 @@ function drawDown(e,c){
   if(drawTool==='text'){ const id=hitDraw(c); const d=id&&draws.get(id);
     if(d&&d.kind==='text'&&canEditDraw(d)){ selectDraw(id); if(d.lock){ fillEnv(); renderDraws(); return true; } drawAct={pid:e.pointerId,move:true,id,ids:[id],start:c,dx:0,dy:0}; fillEnv(); renderDraws(); return true; }
     textPrompt(c,e.rawX??e.clientX,e.rawY??e.clientY); return true; }
-  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid};
+  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood')?{skin:drawSkin[drawTex]||drawTex,h:drawWallH[drawTex]||(drawTex==='wood'?1.4:1.6)}:{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
   if(drawTool==='pen'||drawTool==='lasso') drawAct={pid:e.pointerId,k:1,lasso:drawTool==='lasso',d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base,...(drawTool==='lasso'?{w:.08,tex:drawTex==='ink'?'ink':drawTex}:{})}};
   else { const a=snapPt(c); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
   queueDrawPreview(); return true;
 }
+let drawSkin=(()=>{ try{ return JSON.parse(ls.get('drawSkin','{}'))||{}; }catch(_){ return {}; } })(), drawWallH=(()=>{ try{ return JSON.parse(ls.get('drawWallH','{}'))||{}; }catch(_){ return {}; } })();
 let textSize=num(ls.get('textSize',0.8),0.8), hideDrawNew=!!ls.get('hideDrawNew',false);
 function textPrompt(c,sx,sy){ // type straight onto the map
   document.querySelectorAll('.textprompt').forEach(n=>n.remove());
@@ -2419,6 +2444,14 @@ function fillDraw(){
     ts.addEventListener('change',()=>{ if(sel){ putDraw(drawSel,{...sel,w:Math.round(num(ts.value,.8)*10)/10}); renderDraws(); } });
     const ed=sel?el('textarea',{class:'in',rows:'2',style:'width:100%;margin-bottom:8px'}):''; if(ed){ ed.value=sel.txt||''; ed.addEventListener('change',()=>{ putDraw(drawSel,{...draws.get(drawSel),txt:ed.value.slice(0,300)}); renderDraws(); }); }
     textSec=el('div',{class:'sec'},[el('label',{text:sel?'Text':'Text size'}),ed||'',ts,tl,sel?'':el('p',{class:'hint',style:'margin:6px 0 0',text:'Tap the map where the label goes and type. Tap a label to move or change it.'})]); }
+  const wallNow=sel?isWall(sel):(drawTex==='stone'||drawTex==='wood'); let wallSec='';
+  if(wallNow&&!isText){ const curSkin=sel?skinOf(sel):(drawSkin[drawTex]||drawTex), curH=sel?wallHOf(sel):(drawWallH[drawTex]||(drawTex==='wood'?1.4:1.6));
+    const chips=el('div',{class:'chips'}); for(const k in SKINS) chips.append(el('button',{class:'chip'+(curSkin===k?' on':''),onclick:()=>{ if(sel){ putSel(d=>isWall(d)?{...d,skin:k}:d); } else { drawSkin[drawTex]=k; ls.set('drawSkin',JSON.stringify(drawSkin)); } fillEnv(); }},
+      [el('span',{class:'texsw',style:`background:url(${wallTex(SKINS[k].tile)}) center/28px`}),document.createTextNode(SKINS[k].label)]));
+    const hl=el('span',{class:'hint',style:'margin:4px 0 0',text:`${curH} square${curH===1?'':'s'} tall (${Math.round(curH*5)} ft) — shows in the 3D view`}), hs=el('input',{type:'range',min:'0.2',max:'10',step:'0.1'}); hs.value=curH;
+    hs.addEventListener('input',()=>{ const v=Math.round(num(hs.value,1.6)*10)/10; hl.textContent=`${v} square${v===1?'':'s'} tall (${Math.round(v*5)} ft) — shows in the 3D view`; if(!sel){ drawWallH[drawTex]=v; ls.set('drawWallH',JSON.stringify(drawWallH)); } });
+    hs.addEventListener('change',()=>{ if(sel){ const v=Math.round(num(hs.value,1.6)*10)/10; putSel(d=>isWall(d)?{...d,h:v}:d); fillEnv(); } });
+    wallSec=el('div',{},[el('div',{class:'sec'},[el('label',{text:'Wall look'}),chips]),el('div',{class:'sec'},[el('label',{text:'Wall height'}),hs,hl])]); }
   const hideSec=amDM()?el('div',{class:'sec'},[sel?el('button',{class:'big'+(sel.hid?' gold':''),style:'width:100%',text:sel.hid?'🙈 Hidden from players — tap to show them':'👁 Players can see this — tap to hide it',onclick:()=>{ const d=draws.get(drawSel); if(!d) return; const h=!d.hid; putSel(x=>({...x,hid:h})); renderDraws(); fillEnv(); }})
     :el('label',{class:'tog'},[el('span',{},[el('b',{text:'🙈 Hide new drawings & text from players'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Reveal them later, one at a time'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=hideDrawNew; c.addEventListener('change',()=>{ hideDrawNew=c.checked; ls.set('hideDrawNew',hideDrawNew); }); return c; })()])]):'';
   const inkNow=sel?sel.tex==='ink':drawTex==='ink', cols=el('div',{class:'swatches',style:'margin-top:6px'});
@@ -2436,6 +2469,7 @@ function fillDraw(){
     isText&&sel?'':el('div',{class:'sec'},[el('label',{text:sel?'Change texture':'Texture'}),texs]),
     sel?'':el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
     textSec,
+    wallSec,
     shapeTool&&!isText?el('div',{class:'sec'},[el('label',{text:'Shape'}),fills]):'',
     showW?el('div',{class:'sec'},[el('label',{text:texNow==='trees'?'Tree size':texNow==='boulders'?'Boulder size':'Thickness'}),sl,wl]):'',
     inkNow||isText?el('div',{class:'sec'},[el('label',{text:isText?'Text color':'Ink color'}),cols]):'',
@@ -5082,7 +5116,7 @@ function buildProps(){
   if(key===propsKey){ propsFog(); return; } propsKey=key; props3d.textContent=''; propItems=[];
   const c=game.cell, ox=game.offX, oy=game.offY; let walls=0, props=0; const frag=document.createDocumentFragment();
   for(const [,d] of list){
-    if(d.tex==='stone'||d.tex==='wood'){ const H=WALL_H[d.tex]*c, th=Math.max(.15,d.fill&&d.kind!=='line'?.25:d.w)*c, tex=wallTex(d.tex), top=d.tex==='stone'?'#6c6f76':'#7a5230';
+    if(d.tex==='stone'||d.tex==='wood'){ const sk=SKINS[skinOf(d)], H=wallHOf(d)*c, th=Math.max(.15,d.fill&&d.kind!=='line'?.25:d.w)*c, tex=wallTex(sk.tile), top=sk.top;
       for(const [x0,y0,x1,y1] of wallSegs(d)){ if(walls++>WALL_CAP) break; const L=Math.hypot(x1-x0,y1-y0)*c, ang=Math.atan2(y1-y0,x1-x0)*180/Math.PI, px=ox+x0*c, py=oy+y0*c;
         const f=el('div',{class:'wf'}); Object.assign(f.style,{width:(L+th*.5)+'px',height:H+'px',backgroundImage:`url(${tex})`,backgroundSize:`${c}px ${c}px`,transform:`translate(${px}px,${py}px) rotateZ(${ang}deg) translateX(${-th*.25}px) rotateX(90deg)`});
         const t=el('div',{class:'wt'}); Object.assign(t.style,{width:(L+th*.5)+'px',height:th+'px',background:top,transform:`translate(${px}px,${py}px) rotateZ(${ang}deg) translate(${-th*.25}px,${-th/2}px) translateZ(${H}px)`});

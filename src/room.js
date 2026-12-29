@@ -32,7 +32,9 @@ function cleanDraw(d, by) {
   return { kind: d.kind, tex: d.tex, pts: pts.map((v) => Math.round(v * 100) / 100), w: Number.isFinite(w) ? Math.max(0.05, Math.min(d.tex === "trees" || d.tex === "boulders" ? 50 : 6, w)) : 0.3,
     fill: d.fill === true, c: typeof d.c === "string" && /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : "#222222", at: Number.isFinite(Number(d.at)) ? Number(d.at) : Date.now(), by,
     ...(d.kind === "text" ? { txt: String(d.txt ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").slice(0, 300) } : {}),
-    ...(d.hid === true ? { hid: true } : {}), ...(d.lock === true ? { lock: true } : {}) };
+    ...(d.hid === true ? { hid: true } : {}), ...(d.lock === true ? { lock: true } : {}),
+    ...(typeof d.skin === "string" && /^[a-z]{2,12}$/.test(d.skin) ? { skin: d.skin } : {}),
+    ...(Number.isFinite(Number(d.h)) && Number(d.h) > 0 ? { h: Math.max(0.2, Math.min(20, Math.round(Number(d.h) * 10) / 10)) } : {}) };
 }
 const MAX_ROLLS = 40;
 const MAX_MSG = 32 * 1024;
