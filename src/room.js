@@ -29,7 +29,7 @@ function cleanDraw(d, by) {
   const pts = d.pts.slice(0, d.kind === "pen" ? 4000 : 4).map(Number);
   if (pts.length < 4 || pts.length % 2 || !pts.every((v) => Number.isFinite(v) && Math.abs(v) < 1e5)) return null;
   const w = Number(d.w);
-  return { kind: d.kind, tex: d.tex, pts: pts.map((v) => Math.round(v * 100) / 100), w: Number.isFinite(w) ? Math.max(0.05, Math.min(6, w)) : 0.3,
+  return { kind: d.kind, tex: d.tex, pts: pts.map((v) => Math.round(v * 100) / 100), w: Number.isFinite(w) ? Math.max(0.05, Math.min(d.tex === "trees" || d.tex === "boulders" ? 50 : 6, w)) : 0.3,
     fill: d.fill === true, c: typeof d.c === "string" && /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : "#222222", at: Number.isFinite(Number(d.at)) ? Number(d.at) : Date.now(), by,
     ...(d.kind === "text" ? { txt: String(d.txt ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").slice(0, 300) } : {}),
     ...(d.hid === true ? { hid: true } : {}), ...(d.lock === true ? { lock: true } : {}) };
