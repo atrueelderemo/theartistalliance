@@ -391,7 +391,8 @@ body.spacepan #vp,body.spacepan #vp *{cursor:grab!important} body.panning #vp,bo
 #camctl button{width:48px;height:48px;border-radius:50%;background:#1c191e;border:1px solid var(--line);color:var(--text);font:800 14px Inter,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.5);cursor:pointer;padding:0}
 #camctl button.on{border-color:var(--gold);color:var(--gold2)} #bNorth svg{width:26px;height:26px;transition:transform .15s} #bNorth{display:none!important} body.camturned #bNorth{display:flex!important}
 @media (min-width:721px){ body:has(#panel.open) #camctl{right:376px} } @media (max-width:720px){ body:has(#panel.open) #camctl{display:none} }
-#props3d{position:absolute;left:0;top:0;width:0;height:0;display:none;pointer-events:none} body.cam3d #props3d{display:block;transform-style:preserve-3d}
+#props3d{display:none!important} #c3d{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none} body.cam3d #c3d{display:block}
+body.cam3d .tok{opacity:0}
 #props3d .wf{position:absolute;left:0;top:0;transform-origin:0 0;backface-visibility:visible;box-shadow:inset 0 -6px 10px rgba(0,0,0,.35)}
 #props3d .wt{position:absolute;left:0;top:0;transform-origin:0 0}
 #props3d .sp{position:absolute;left:0;top:0;background:center bottom/100% 100% no-repeat;transform-origin:50% 100%}
@@ -597,7 +598,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     <div id="fx"></div>
   </div>
   <canvas id="cast"></canvas>
-</div></div>
+</div><canvas id="c3d"></canvas></div>
 <div id="camctl" class="ui"><button id="bTilt" title="Tilted 3D view (T)">3D</button><button id="bNorth" title="Reset rotation and tilt" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M12 2 16 12h-8z" fill="#e0574f"/><path d="M12 22 8 12h8z" fill="currentColor" opacity=".55"/></svg></button></div>
 <div id="dropAsk"><div class="box"></div></div>
 <div id="dropHint">Drop pictures to add them to the map</div>
@@ -2488,6 +2489,7 @@ function followView(cv,d){ if(!d) return; const k=view.s/d.s; cv.style.transform
 function drawnAt(cv){ cv.style.transform=''; return {tx:view.tx,ty:view.ty,s:view.s}; }
 let envDrawnView=null, castDrawnView=null;
 function applyView(){
+  if(cam.tilt&&!inDoRender) draw3dSoon();
   const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=`translate(${view.tx}px,${view.ty}px) scale3d(${view.s},${view.s},${view.s})`; // heights zoom with the map in 3D mapsLayer.style.transform=t; drawsLayer.style.transform=t;
   followView(envCv,envDrawnView); followView(castCv,castDrawnView); viewMovedAt=performance.now(); startEnvLoop();
   if(!viewRaf) viewRaf=requestAnimationFrame(()=>{ viewRaf=0; if(rulers.size) redrawRulers(); drawGrid(); drawFog(); });
@@ -2611,8 +2613,11 @@ function mountAt(id,x,y){ // the smallest token under this one's center that can
 }
 const rideWord=c=>/boat|ship|raft|canoe|wagon|cart|carriage|ship|vessel|skiff|barge/i.test(String(c&&c.name||''))?['boarded','got off']:['is riding','got off'];
 function initials(n){ n=String(n||'').trim(); if(!n) return '?'; const p=n.split(/\s+/); return (p.length>1?p[0][0]+p[1][0]:n.slice(0,2)).toUpperCase(); }
+let inDoRender=false;
 function doRender(){
-  raf=0;
+  raf=0; inDoRender=true; try{ doRender0(); } finally { inDoRender=false; } if(cam.tilt) draw3d();
+}
+function doRender0(){
   const c=game.cell;
   applyView(); renderDraws();
   vp.classList.toggle('arrange',mode==='map');
@@ -5075,7 +5080,6 @@ const WALL_H={stone:1.6,wood:1.4}, PROP_CAP=500, WALL_CAP=700;
 function propsSoon(){ if(propsRaf) return; propsRaf=requestAnimationFrame(()=>{ propsRaf=0; buildProps(); }); }
 function propsFogSoon(){ if(propsFogRaf) return; propsFogRaf=requestAnimationFrame(()=>{ propsFogRaf=0; propsFog(); }); }
 function fogHidesSq(x,y){ return !!game.fog&&!seeThrough()&&!fogGet(Math.floor(x*FOGR),Math.floor(y*FOGR)); }
-function propsFog(){ for(const it of propItems) it.el.classList.toggle('fogged',fogHidesSq(it.x,it.y)); }
 function wallSegs(d){ // the wall's outline as [x0,y0,x1,y1] pieces, in squares
   const q=d.pts, out=[]; if(!q||q.length<4) return out;
   if(d.kind==='rect'){ const [a,b,c,e]=q; out.push([a,b,c,b],[c,b,c,e],[c,e,a,e],[a,e,a,b]); }
@@ -5108,25 +5112,72 @@ function stampSpots(d){ // where standing boulders/trees go, in squares: [x,y,si
     for(let i=0;i<o.length-2;i+=2){ const ax=o[i],ay=o[i+1],bx=o[i+2],by=o[i+3], L=Math.hypot(bx-ax,by-ay); let t=carry; while(t<=L&&out.length<200){ const k=L?t/L:0; out.push([ax+(bx-ax)*k,ay+(by-ay)*k,rr*(0.85+rand()*.3)]); t+=sp; } carry=t-L; }
     if(!out.length) out.push([o[0],o[1],rr]); }
   return out; }
-function buildProps(){
-  if(!cam.tilt){ if(propItems.length){ props3d.textContent=''; propItems=[]; propsKey=''; } return; }
-  const list=[...draws.entries()].filter(([,d])=>(!d.hid||amDM())&&(d.tex==='stone'||d.tex==='wood'||d.tex==='boulders'||d.tex==='trees'));
-  const key=list.map(([id])=>id+':'+(drawSeq.get(id)||0)).join(',')+'|'+game.cell+','+game.offX+','+game.offY;
-  if(key===propsKey){ propsFog(); return; } propsKey=key; props3d.textContent=''; propItems=[];
-  const c=game.cell, ox=game.offX, oy=game.offY; let walls=0, props=0; const frag=document.createDocumentFragment();
-  for(const [,d] of list){
-    if(d.tex==='stone'||d.tex==='wood'){ const sk=SKINS[skinOf(d)], H=wallHOf(d)*c, th=Math.max(.15,d.fill&&d.kind!=='line'?.25:d.w)*c, tex=wallTex(sk.tile), top=sk.top;
-      for(const [x0,y0,x1,y1] of wallSegs(d)){ if(walls++>WALL_CAP) break; const L=Math.hypot(x1-x0,y1-y0)*c, ang=Math.atan2(y1-y0,x1-x0)*180/Math.PI, px=ox+x0*c, py=oy+y0*c;
-        const f=el('div',{class:'wf'}); Object.assign(f.style,{width:(L+th*.5)+'px',height:H+'px',backgroundImage:`url(${tex})`,backgroundSize:`${c}px ${c}px`,transform:`translate(${px}px,${py}px) rotateZ(${ang}deg) translateX(${-th*.25}px) rotateX(90deg)`});
-        const t=el('div',{class:'wt'}); Object.assign(t.style,{width:(L+th*.5)+'px',height:th+'px',background:top,transform:`translate(${px}px,${py}px) rotateZ(${ang}deg) translate(${-th*.25}px,${-th/2}px) translateZ(${H}px)`});
-        frag.append(f,t); const mx=(x0+x1)/2, my=(y0+y1)/2; propItems.push({el:f,x:mx,y:my},{el:t,x:mx,y:my}); } }
-    else for(const [x,y,r] of stampSpots(d)){ if(props++>PROP_CAP) break; const tree=d.tex==='trees', w=r*2*c*(tree?1.15:1), h=w*(tree?1.5:.75);
-      const sp=el('div',{class:'sp'}); Object.assign(sp.style,{width:w+'px',height:h+'px',backgroundImage:`url(${propSprite(d.tex,Math.floor((x*7+y*13)%4+4)%4)})`,
-        transform:`translate(${ox+x*c-w/2}px,${oy+y*c-h}px) translateY(${tree?h*.05:h*.12}px) rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9))`});
-      frag.append(sp); propItems.push({el:sp,x,y}); }
+function buildProps(){ props3dDirty=true; draw3dSoon(); }
+let props3dDirty=true, props3d_list=null, draw3dRaf=0; const c3d=$('#c3d');
+function draw3dSoon(){ if(draw3dRaf) return; draw3dRaf=requestAnimationFrame(()=>{ draw3dRaf=0; draw3d(); }); }
+function propsFog(){ draw3dSoon(); }
+const spriteCv={}; function spriteImg(kind,v){ const k=kind+v; if(spriteCv[k]) return spriteCv[k]; const im=new Image(); im.src=propSprite(kind,v); return spriteCv[k]=im; }
+const tokImgs=new Map(); function tokImg(id){ if(!okId(id)) return null; let im=tokImgs.get(id); if(!im){ im=new Image(); im.onload=draw3dSoon; im.src=imgUrl(id); tokImgs.set(id,im); } return im.complete&&im.naturalWidth?im:null; }
+function collectProps(){ // walls cut into ~1-square pieces (for correct overlap), and spots for boulders/trees — in squares
+  const out=[]; let n=0;
+  for(const [,d] of draws){ if(d.hid&&!amDM()) continue;
+    if(isWall(d)){ const sk=SKINS[skinOf(d)], h=wallHOf(d);
+      for(const [x0,y0,x1,y1] of wallSegs(d)){ const L=Math.hypot(x1-x0,y1-y0), k=Math.max(1,Math.ceil(L/1.5));
+        for(let i=0;i<k&&n<2500;i++,n++){ const a=i/k, b=(i+1)/k; out.push({w:1,x0:x0+(x1-x0)*a,y0:y0+(y1-y0)*a,x1:x0+(x1-x0)*b,y1:y0+(y1-y0)*b,h,sk,L0:L*a}); } } }
+    else if(d.tex==='boulders'||d.tex==='trees'){ for(const [x,y,r] of stampSpots(d)){ if(n++>2500) break; out.push({s:1,x,y,r,tree:d.tex==='trees',v:Math.floor((x*7+y*13)%4+4)%4}); } }
   }
-  props3d.append(frag); propsFog();
+  return out;
 }
+function draw3d(){
+  if(!cam.tilt||!cam.M){ if(c3d.width) { c3d.width=0; } return; }
+  const r=vp.getBoundingClientRect(), dpr=LOWFX?1:Math.min(2,window.devicePixelRatio||1), W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
+  if(c3d.width!==W||c3d.height!==H){ c3d.width=W; c3d.height=H; }
+  const g=c3d.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(dpr,0,0,dpr,0,0);
+  if(props3dDirty||!props3d_list){ props3d_list=collectProps(); props3dDirty=false; }
+  const M=cam.M, c=game.cell, s=view.s, ox=game.offX, oy=game.offY;
+  const P=(x,y,z)=>{ const X=view.tx+(ox+x*c)*s, Y=view.ty+(oy+y*c)*s, Z=z*c*s; const w=M.m14*X+M.m24*Y+M.m34*Z+M.m44; return {x:(M.m11*X+M.m21*Y+M.m31*Z+M.m41)/w, y:(M.m12*X+M.m22*Y+M.m32*Z+M.m42)/w, w}; };
+  const items=[], lx=-.55, ly=-.8; // light from the top-left
+  for(const it of props3d_list){
+    if(it.w){ const mx=(it.x0+it.x1)/2, my=(it.y0+it.y1)/2; if(fogHidesSq(mx,my)) continue; const b=P(mx,my,0); if(b.w<=0) continue; items.push({d:b.y,it}); }
+    else { if(fogHidesSq(it.x,it.y)) continue; const b=P(it.x,it.y,0); if(b.w<=0||b.x<-400||b.x>r.width+400||b.y<-400||b.y>r.height+900) continue; items.push({d:b.y,it,b}); }
+  }
+  // tokens: draw them where the (invisible) real token stands, so taps still land on them
+  for(const e of tokLayer.children){ if(!e.classList.contains('tok')||e.style.display==='none') continue; const t=tokens.get(e.dataset.id); if(!t) continue; const bb=e.getBoundingClientRect(); if(!bb.width) continue;
+    items.push({d:bb.bottom-r.top-bb.height*.08,tok:t,id:e.dataset.id,bb:{x:bb.left-r.left,y:bb.top-r.top,w:bb.width,h:bb.height}}); }
+  items.sort((a,b)=>a.d-b.d);
+  for(const o of items){ const it=o.it;
+    if(o.tok){ drawTok3d(g,o); continue; }
+    if(it.w){ const a0=P(it.x0,it.y0,0), a1=P(it.x1,it.y1,0), b1=P(it.x1,it.y1,it.h), b0=P(it.x0,it.y0,it.h);
+      let nx=-(it.y1-it.y0), ny=(it.x1-it.x0); const nl=Math.hypot(nx,ny)||1; nx/=nl; ny/=nl; const lit=.55+.45*Math.abs(nx*lx+ny*ly);
+      const L=Math.hypot(it.x1-it.x0,it.y1-it.y0), tex=texTile(it.sk.tile), tw=tex.width;
+      // texture: u along the wall (1 square = one tile), v up the wall
+      texTri(g,tex,[it.L0*tw,tw*it.h],[(it.L0+L)*tw,tw*it.h],[(it.L0+L)*tw,0],a0,a1,b1); texTri(g,tex,[it.L0*tw,tw*it.h],[(it.L0+L)*tw,0],[it.L0*tw,0],a0,b1,b0);
+      g.fillStyle=`rgba(0,0,0,${(1-lit).toFixed(3)})`; g.beginPath(); g.moveTo(a0.x,a0.y); g.lineTo(a1.x,a1.y); g.lineTo(b1.x,b1.y); g.lineTo(b0.x,b0.y); g.closePath(); g.fill();
+      const gr=g.createLinearGradient(0,Math.max(a0.y,a1.y),0,Math.min(b0.y,b1.y)); gr.addColorStop(0,'rgba(0,0,0,.35)'); gr.addColorStop(.35,'rgba(0,0,0,0)'); g.fillStyle=gr; g.fill();
+      g.strokeStyle=it.sk.top; g.lineWidth=Math.max(2,Math.abs(b1.y-a1.y)*.06); g.lineCap='round'; g.beginPath(); g.moveTo(b0.x,b0.y); g.lineTo(b1.x,b1.y); g.stroke(); }
+    else { const b=o.b, top=P(it.x,it.y,it.r*(it.tree?3.4:1.5)), hh=Math.hypot(top.x-b.x,top.y-b.y); if(hh<2) continue;
+      const im=spriteImg(it.tree?'trees':'boulders',it.v); if(!im.complete) { im.onload=draw3dSoon; continue; }
+      const ww=hh*(im.width/im.height)*(it.tree?1:1.1);
+      g.fillStyle='rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(b.x+ww*.12,b.y,ww*.42,ww*.14,0,0,7); g.fill();
+      g.drawImage(im,b.x-ww/2,b.y-hh,ww,hh); }
+  }
+}
+function texTri(g,img,s0,s1,s2,d0,d1,d2){ // draw a textured triangle: source points s* (image px) → screen points d*
+  g.save(); g.beginPath(); g.moveTo(d0.x,d0.y); g.lineTo(d1.x,d1.y); g.lineTo(d2.x,d2.y); g.closePath(); g.clip();
+  const [u0,v0]=s0,[u1,v1]=s1,[u2,v2]=s2, den=(u1-u0)*(v2-v0)-(u2-u0)*(v1-v0); if(Math.abs(den)<1e-6){ g.restore(); return; }
+  const a=((d1.x-d0.x)*(v2-v0)-(d2.x-d0.x)*(v1-v0))/den, b=((d2.x-d0.x)*(u1-u0)-(d1.x-d0.x)*(u2-u0))/den,
+        cc=((d1.y-d0.y)*(v2-v0)-(d2.y-d0.y)*(v1-v0))/den, d=((d2.y-d0.y)*(u1-u0)-(d1.y-d0.y)*(u2-u0))/den;
+  g.transform(a,cc,b,d,d0.x-a*u0-b*v0,d0.y-cc*u0-d*v0); g.fillStyle=g.createPattern(img,'repeat'); g.fillRect(Math.min(u0,u1,u2)-2,Math.min(v0,v1,v2)-2,Math.abs(Math.max(u0,u1,u2)-Math.min(u0,u1,u2))+4,Math.abs(Math.max(v0,v1,v2)-Math.min(v0,v1,v2))+4); g.restore(); }
+function drawTok3d(g,o){ const t=o.tok, {x,y,w,h}=o.bb, col=okColor(t.color)?t.color:'#e3ae55', sel=selected===o.id||multi.has(o.id);
+  const cx=x+w/2, fw=Math.min(w,h*1.05), fh=h, r=Math.min(fw,fh)/2*.92, cy=y+fh-r-fh*.06, round=(t.shape||'circle')!=='square';
+  g.fillStyle='rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(cx,y+fh,r*.9,r*.25,0,0,7); g.fill();
+  g.save(); g.beginPath(); if(round) g.arc(cx,cy,r,0,7); else g.rect(cx-r,cy-r,r*2,r*2); g.clip();
+  const im=tokImg(t.img); if(im){ const k=Math.max(r*2/im.width,r*2/im.height); g.drawImage(im,cx-im.width*k/2,cy-im.height*k/2,im.width*k,im.height*k); }
+  else { g.fillStyle=col; g.fill(); g.fillStyle='#fff'; g.font=`700 ${Math.max(9,r*.7)}px Cinzel,serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(String(t.name||'?').slice(0,2).toUpperCase(),cx,cy); }
+  g.restore(); g.lineWidth=Math.max(2,r*.1); g.strokeStyle=sel?'#f3c66b':col; g.beginPath(); if(round) g.arc(cx,cy,r,0,7); else g.rect(cx-r,cy-r,r*2,r*2); g.stroke();
+  if(num(t.maxHp)>0){ const p=clamp(num(t.hp)/num(t.maxHp),0,1); g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(cx-r,cy+r+3,r*2,4); g.fillStyle=p>.5?'#5fbf6a':p>.25?'#e3ae55':'#e0574f'; g.fillRect(cx-r,cy+r+3,r*2*p,4); }
+  if(t.name){ g.font=`600 ${Math.max(10,Math.min(14,r*.45))}px Inter,sans-serif`; g.textAlign='center'; g.textBaseline='top'; const tx=String(t.name).slice(0,18), tw=g.measureText(tx).width+10;
+    g.fillStyle='rgba(15,12,18,.8)'; g.fillRect(cx-tw/2,cy+r+9,tw,17); g.fillStyle='#f1e7d6'; g.fillText(tx,cx,cy+r+11); } }
 })();
 </script>
 </body>
