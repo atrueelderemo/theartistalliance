@@ -2491,7 +2491,7 @@ function drawnAt(cv){ cv.style.transform=''; return {tx:view.tx,ty:view.ty,s:vie
 let envDrawnView=null, castDrawnView=null;
 function applyView(){
   if(cam.tilt&&!inDoRender) draw3dSoon();
-  const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=`translate(${view.tx}px,${view.ty}px) scale3d(${view.s},${view.s},${view.s})`; // heights zoom with the map in 3D mapsLayer.style.transform=t; drawsLayer.style.transform=t;
+  const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=`translate(${view.tx}px,${view.ty}px) scale3d(${view.s},${view.s},${view.s})`; /* heights zoom with the map in 3D */ mapsLayer.style.transform=t; drawsLayer.style.transform=t;
   followView(envCv,envDrawnView); followView(castCv,castDrawnView); viewMovedAt=performance.now(); startEnvLoop();
   if(!viewRaf) viewRaf=requestAnimationFrame(()=>{ viewRaf=0; if(rulers.size) redrawRulers(); drawGrid(); drawFog(); });
   clearTimeout(viewSettle); viewSettle=setTimeout(()=>{ drawFog(); },200); // sharp fog once you stop
