@@ -2828,7 +2828,7 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('resize',()=>{ if(!fitted) fit(); });
 
 /* ---------------- measuring: drag anywhere for distance; everyone sees your ruler ---------------- */
-let measuring=false, myRuler=null, rulerSendT=0, mShape=ls.get('mshape','line'), mRule=ls.get('mrule','five');
+let measuring=false, myRuler=null, rulerSendT=0, mShape=ls.get('mshape','line'), mRule='five'; // every square is 5 ft, diagonals too (the D&D 5e default)
 const rulers=new Map(); // who -> {a,b,s,r,color,name,el,timer}
 const RULES={five:'5 ft diagonals',alt:'5-10-5',exact:'Exact'};
 function rulerFeet(a,b,rule){ const dx=Math.abs(b.x-a.x), dy=Math.abs(b.y-a.y);
@@ -2868,11 +2868,10 @@ function fillMeasureBar(){
   const bar=$('#measurebar'); bar.classList.toggle('on',measuring); bar.textContent=''; if(!measuring) return;
   const chip=(on,t,fn)=>el('button',{class:'chip'+(on?' on':''),text:t,onclick:fn});
   bar.append(el('b',{text:'📏 Drag to measure'}),
-    chip(mShape==='line','━ Line',()=>{ mShape='line'; ls.set('mshape',mShape); fillMeasureBar(); }),chip(mShape==='circle','◯ Range',()=>{ mShape='circle'; ls.set('mshape',mShape); fillMeasureBar(); }),
-    ...Object.keys(RULES).map(k=>chip(mRule===k,RULES[k],()=>{ mRule=k; ls.set('mrule',mRule); fillMeasureBar(); })),
-    el('button',{class:'chip gold',text:'🔒 Lock ruler',title:'Keep the ruler you just drew on the map',disabled:rulers.has('me')&&!rulers.get('me').dying?null:'disabled',onclick:pinRuler}),
+    chip(mShape==='line','━ Line',()=>{ mShape='line'; ls.set('mshape',mShape); fillMeasureBar(); }),chip(mShape==='circle','◯ Radius',()=>{ mShape='circle'; ls.set('mshape',mShape); fillMeasureBar(); }),
+    el('button',{class:'chip gold',text:'🔒 Lock',title:'Keep the ruler you just drew on the map',disabled:rulers.has('me')&&!rulers.get('me').dying?null:'disabled',onclick:pinRuler}),
     ...([...rulers.keys()].some(k=>k.startsWith('pin:'))?[el('button',{class:'chip',text:'🧹 Clear locked',onclick:()=>{ for(const k of [...rulers.keys()]) if(k.startsWith('pin:')) unpinRuler(k); fillMeasureBar(); }})]:[]),
-    el('button',{class:'chip',text:'✕ Done',onclick:()=>setMeasuring(false)}));
+    el('button',{class:'chip',text:'✕',title:'Stop measuring (M)',onclick:()=>setMeasuring(false)}));
 }
 $('#bMeasure').onclick=()=>setMeasuring(!measuring);
 document.addEventListener('keydown',e=>{ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName)||e.metaKey||e.ctrlKey||e.altKey) return;
