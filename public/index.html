@@ -198,6 +198,7 @@ body.dropping #dropHint{display:flex}
 /* ---------- UI ---------- */
 .ui{position:fixed;z-index:20}
 #bar{top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100vw - 24px)}
+#bar.tight{flex-wrap:nowrap} #bar.tight .btn .t{display:none} #bar.tight .btn{padding:0 11px}
 .btn{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);
   background:rgba(28,25,30,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-weight:600;white-space:nowrap}
 .btn svg{width:18px;height:18px;flex:none}
@@ -740,7 +741,7 @@ function onMsg(m){
       if(selected&&!tokens.has(selected)) select(null);
       if(selMap&&!maps.has(selMap)) selMap=null;
       migrateLegacyMap();
-      setTimeout(()=>{ try{ pullLooks(); cleanupAllCarried(); }catch(e){} },400);
+      setTimeout(()=>{ try{ pullSheets(); pullLooks(); cleanupAllCarried(); }catch(e){} },400);
       lastTurn=game.turn; lastCall=game.rollCall; applyRole(); upgradeFog(); render(); refreshPanels(); renderPeople(); updateStatus(); saveTableVisit(); setTimeout(checkGate,0);
       if(!everConnected){ everConnected=true; fitted=false; setTimeout(fit,30); }
       break;
@@ -3346,7 +3347,7 @@ async function loadAccount(){
   try{ const me=await api('/api/auth/me'); account={username:me.username}; adoptKey(me.playerKey);
     const lib=await api('/api/lib'); library=lib.items||[]; }
   catch(e){ /* signed out or offline */ }
-  updateAccountBtn(); refreshLibViews(); accountChecked=true; setTimeout(()=>{ try{ pullLooks(); cleanupAllCarried(); }catch(e){} },300);
+  updateAccountBtn(); refreshLibViews(); accountChecked=true; setTimeout(()=>{ try{ pullSheets(); pullLooks(); cleanupAllCarried(); }catch(e){} },300);
   if(account&&$('#lobby').style.display==='flex'&&!gateShown) showLobby();
   checkGate();
 }
@@ -3382,7 +3383,13 @@ async function signedIn(j){
   try{ const lib=await api('/api/lib'); library=lib.items||[]; }catch(e){}
   updateAccountBtn(); refreshLibViews(); return switching;
 }
-function updateAccountBtn(){ const b=$('#bAcct'); if(!b) return; b.querySelector('.t').textContent=account?account.username:'Sign in'; }
+function fitBar(){ // keep the toolbar on one row: drop the words when they don't fit
+  const b=$('#bar'); if(!b||matchMedia('(max-width:720px)').matches){ b&&b.classList.remove('tight'); return; }
+  b.classList.remove('tight'); const first=[...b.children].find(x=>x.offsetParent), last=[...b.children].reverse().find(x=>x.offsetParent);
+  if(first&&last&&last.getBoundingClientRect().top>first.getBoundingClientRect().top+4) b.classList.add('tight');
+}
+addEventListener('resize',()=>{ clearTimeout(fitBar.t); fitBar.t=setTimeout(fitBar,80); }); setTimeout(fitBar,0); setInterval(fitBar,3000);
+function updateAccountBtn(){ const b=$('#bAcct'); if(!b) return; b.querySelector('.t').textContent=account?account.username:'Sign in'; setTimeout(fitBar,0); }
 function refreshLibViews(){ if(gateShown==='char') showGate('char',true); if(mode==='cast'&&!castAim) fillCast(); if(mode==='lib') fillLibrary(); if(mode==='token') fillToken(); if(mode==='account') fillAccount(); }
 
 // ---- token panel pieces ----
@@ -4306,13 +4313,19 @@ function canEditSheet(t){ return !!t&&(isMine(t)||(amDM()&&!playerOwnedTok(t)));
 
 let sheetSyncT=0;
 function putSheet(id,data,o={}){
+  if(!o.keepAt&&data&&typeof data==='object') data={...data,at:Date.now()};
   sheets.set(id,data); send({t:'sheet',id,data});
   if(sheetId===id) renderSheet();
   if(!o.nosync){ clearTimeout(sheetSyncT); sheetSyncT=setTimeout(()=>syncSheetToLibrary(id),1500); }
 }
 function libCharFor(t){ if(!account||!t) return null; return library.find(i=>i.id===t.lib)||library.find(i=>i.kind==='character'&&String(i.data&&i.data.name||'').toLowerCase()===String(t.name||'').toLowerCase())||null; }
 async function syncSheetToLibrary(id){ // the sheet follows the character to other tables
-  const t=tokens.get(id), s=sheets.get(id); if(!t||!s||!isMine(t)) return; const it=libCharFor(t); if(!it) return;
+  const t=tokens.get(id), s=sheets.get(id); if(!t||!s||!isMine(t)||!account) return; let it=libCharFor(t);
+  if(!it&&t.kind==='pc'){ // not in the library yet: put the character there so the sheet can travel
+    const data={}; for(const k of SAVED) if(k!=='img') data[k]=k==='fx'?[]:(t[k]===undefined?null:t[k]); data.libImg=await libImgFor(t); data.sheet=s;
+    try{ const nid='l'+rid(); await libPut('character',nid,data); it=library.find(i=>i.id===nid); if(it) saveToken(id,{lib:nid}); toast(`📚 Saved ${String(t.name||'your character').replace(/</g,'&lt;').slice(0,24)} to your library, so the sheet follows you to other maps.`); }catch(e){ return; }
+    return; }
+  if(!it) return;
   if(t.lib!==it.id) saveToken(id,{lib:it.id});
   try{ await libPut(it.kind,it.id,{...it.data,sheet:s,hp:t.hp,maxHp:t.maxHp,ac:acOf(fixSheet(s,t))}); }catch(e){}
 }
@@ -4585,6 +4598,16 @@ async function pushLook(id,loud){
   try{ await libPut(it.kind,it.id,{...it.data,name:t.name,shape:t.shape??null,color:t.color??null,size:t.size??null,th:t.th??null,ol:t.ol??null,...(libImg?{libImg}:{}),lookAt}); }catch(e){ if(loud) toast(e.message); return false; }
   syncingLook=true; try{ saveToken(id,{lookAt,lib:it.id}); } finally{ syncingLook=false; }
   if(loud) toast(`🔄 ${String(t.name||'Your character').replace(/</g,'&lt;').slice(0,24)} will look like this on all your tables.`); return true;
+}
+function pullSheets(){ // open a map and your character's sheet (and HP) are the newest you've saved anywhere
+  if(!account||!library.length) return;
+  for(const [id,t] of [...tokens.entries()]){ if(!isMine(t)||t.kind!=='pc') continue; const it=libCharFor(t), ls=it&&it.data&&it.data.sheet; if(!ls||typeof ls!=='object') continue;
+    const cur=sheets.get(id); if(cur&&num(cur.at,0)&&num(cur.at,0)>=num(ls.at,0)) continue;
+    if(cur&&JSON.stringify({...cur,at:0})===JSON.stringify({...ls,at:0})) continue;
+    putSheet(id,fixSheet(ls,t),{nosync:true,keepAt:true}); const p={}; if(t.lib!==it.id) p.lib=it.id;
+    if(Number.isFinite(+it.data.maxHp)&&it.data.maxHp!==null) p.maxHp=+it.data.maxHp; if(!cur&&Number.isFinite(+it.data.hp)&&it.data.hp!==null) p.hp=+it.data.hp; // current HP belongs to each game; only a first sheet brings it
+    if(Object.keys(p).length){ syncingLook=true; try{ saveToken(id,p); } finally{ syncingLook=false; } }
+    toast(`📜 Loaded ${String(t.name||'your character').replace(/</g,'&lt;').slice(0,24)}’s latest sheet.`); }
 }
 let pulling=false;
 async function pullLooks(){ if(pulling||!account||!library.length) return; pulling=true;
