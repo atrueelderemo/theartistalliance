@@ -2320,7 +2320,8 @@ function drawPPS(bw,bh){ // pixels per square: sharp, but never more than ~4 mil
 function placeDrawEl(rec){ const cl=game.cell; Object.assign(rec.el.style,{left:(game.offX+rec.bx*cl)+'px',top:(game.offY+rec.by*cl)+'px',width:(rec.bw*cl)+'px',height:(rec.bh*cl)+'px'}); }
 let drawsRaf=0;
 function renderDraws(){ if(drawsRaf) return; drawsRaf=requestAnimationFrame(()=>{ drawsRaf=0; renderDrawsNow(); }); }
-function renderDrawsNow(){
+function renderDrawsNow(){ try{ renderDrawsNow0(); }catch(e){ console.error('drawings',e); } }
+function renderDrawsNow0(){
   propsSoon();
   const list=drawUnits();
   if(drawAct&&drawAct.d) list.push(['__pv',['__pv']]);
@@ -2619,7 +2620,7 @@ function doRender(){
 }
 function doRender0(){
   const c=game.cell;
-  applyView(); renderDraws();
+  try{ applyView(); }catch(e){ console.error('view',e); } try{ renderDraws(); }catch(e){ console.error('draws',e); }
   vp.classList.toggle('arrange',mode==='map');
   if(calib) drawCalib();
   vp.classList.toggle('envmode',mode==='env'); vp.classList.toggle('envpan',envTool==='pan');
