@@ -2914,7 +2914,7 @@ function openCharWin(id,tab){ const t=tokens.get(id); if(!t) return; if(tab){ sh
 function tapToken(id){ const t=tokens.get(id);
   if(t&&!amDM()&&isMine(t)&&t.kind==='pc'){
     if(inFight()&&!castLock()){ castFrom=id; showCast(); return; }
-    openCharWin(id,'token'); return; }
+  }
   select(id); }
 function centerCell(sz=1){ const r=vp.getBoundingClientRect(); const b=toBoard(r.left+r.width/2,r.top+r.height/2); return {x:Math.round((b.x-game.offX)/game.cell-sz/2), y:Math.round((b.y-game.offY)/game.cell-sz/2)}; }
 function addBlankToken(){
