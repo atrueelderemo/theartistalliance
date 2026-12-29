@@ -391,6 +391,12 @@ body.spacepan #vp,body.spacepan #vp *{cursor:grab!important} body.panning #vp,bo
 #camctl button{width:48px;height:48px;border-radius:50%;background:#1c191e;border:1px solid var(--line);color:var(--text);font:800 14px Inter,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.5);cursor:pointer;padding:0}
 #camctl button.on{border-color:var(--gold);color:var(--gold2)} #bNorth svg{width:26px;height:26px;transition:transform .15s} #bNorth{display:none!important} body.camturned #bNorth{display:flex!important}
 @media (min-width:721px){ body:has(#panel.open) #camctl{right:376px} } @media (max-width:720px){ body:has(#panel.open) #camctl{display:none} }
+#props3d{position:absolute;left:0;top:0;width:0;height:0;display:none;pointer-events:none} body.cam3d #props3d{display:block;transform-style:preserve-3d}
+#props3d .wf{position:absolute;left:0;top:0;transform-origin:0 0;backface-visibility:visible;box-shadow:inset 0 -6px 10px rgba(0,0,0,.35)}
+#props3d .wt{position:absolute;left:0;top:0;transform-origin:0 0}
+#props3d .sp{position:absolute;left:0;top:0;background:center bottom/100% 100% no-repeat;transform-origin:50% 100%}
+#props3d .fogged{display:none}
+body.cam3d #draws .drawing.stamp3d{opacity:.0}
 body.camturned .tok{transform:rotateZ(calc(var(--vrot) * -1))} body.cam3d .tok{transform-origin:50% 92%;transform:rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9));filter:drop-shadow(0 6px 4px rgba(0,0,0,.45))}
 body.cam3d .tok.dragging,body.cam3d .tok.rotating{filter:none} @media (min-width:721px){ body:has(#panel.open) #bMine{right:376px} } @media (max-width:720px){ body:has(#panel.open) #bMine{display:none!important} }
 #bAcct .cpic{width:22px;height:22px;border-radius:50%;background:#2a2430 center/cover;border:2px solid var(--pc,#e3ae55);flex:none;display:inline-flex;align-items:center;justify-content:center;font:700 11px Cinzel,serif;color:var(--pc,#e3ae55)}
@@ -586,6 +592,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   <canvas id="grid"></canvas>
   <canvas id="fog"></canvas>
   <div id="board">
+    <div id="props3d"></div>
     <div id="tokens"></div>
     <div id="fx"></div>
   </div>
@@ -682,10 +689,12 @@ function applyCam(){
   const stage=$('#stage'); document.body.classList.toggle('cam3d',!!cam.tilt); document.body.classList.toggle('camturned',camOn());
   document.documentElement.style.setProperty('--vrot',cam.rot+'deg'); document.documentElement.style.setProperty('--vtilt',cam.tilt+'deg');
   const bt=$('#bTilt'); if(bt) bt.classList.toggle('on',!!cam.tilt); const bn=$('#bNorth svg'); if(bn) bn.style.transform=`rotate(${cam.rot}deg)`;
+  if(typeof propsSoon==='function') propsSoon();
   if(!camOn()){ stage.style.transform=''; cam.M=cam.H=cam.Hi=null; return; }
   const r=vp.getBoundingClientRect(), W=r.width, Hh=r.height, inside=S=>{ const hi=inv3(homog(camMatrix(S))); return [[0,0],[W,0],[0,Hh],[W,Hh]].every(([x,y])=>{ const q=hApply(hi,x,y); return q.x>=-2&&q.y>=-2&&q.x<=W+2&&q.y<=Hh+2; }); };
   let lo=1, hi=6; if(!inside(hi)) lo=hi; else for(let i=0;i<22;i++){ const m=(lo+hi)/2; if(inside(m)) hi=m; else lo=m; } // smallest zoom that leaves no empty corners
   cam.M=camMatrix(hi); cam.H=homog(cam.M); cam.Hi=inv3(cam.H); stage.style.transform=cam.M.toString();
+  if(typeof propsSoon==='function') propsSoon();
 }
 function flatXY(x,y){ if(!cam.Hi) return {x,y}; const r=vp.getBoundingClientRect(), q=hApply(cam.Hi,x-r.left,y-r.top); return {x:q.x+r.left,y:q.y+r.top}; }
 function screenXY(x,y){ if(!cam.H) return {x,y}; const r=vp.getBoundingClientRect(), q=hApply(cam.H,x-r.left,y-r.top); return {x:q.x+r.left,y:q.y+r.top}; }
@@ -1445,6 +1454,7 @@ function fogPattern(g){
 }
 let fogOff=null;
 function drawFog(){
+  if(typeof propsFogSoon==='function') propsFogSoon();
   if(!game.fog){ fogCv.style.display='none'; return; }
   const r=vp.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
   const W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
@@ -2286,6 +2296,7 @@ function placeDrawEl(rec){ const cl=game.cell; Object.assign(rec.el.style,{left:
 let drawsRaf=0;
 function renderDraws(){ if(drawsRaf) return; drawsRaf=requestAnimationFrame(()=>{ drawsRaf=0; renderDrawsNow(); }); }
 function renderDrawsNow(){
+  propsSoon();
   const list=drawUnits();
   if(drawAct&&drawAct.d) list.push(['__pv',['__pv']]);
   const seen=new Set(), order=[];
@@ -2300,6 +2311,7 @@ function renderDrawsNow(){
       } else if(rec) dropDrawRec(rec);
       node.className='drawing'; rec={...b,c:null,el:node,key}; drawEls.set(id,rec); }
     rec.el.classList.toggle('hidd',id!=='__pv'&&mem.every(m=>draws.get(m)&&draws.get(m).hid));
+    rec.el.classList.toggle('stamp3d',id!=='__pv'&&mem.length===1&&!!draws.get(mem[0])&&(draws.get(mem[0]).tex==='boulders'||draws.get(mem[0]).tex==='trees'));
     placeDrawEl(rec); rec.el.classList.toggle('sel',id!=='__pv'&&!!drawSel&&mem.includes(drawSel));
     rec.el.style.transform=id!=='__pv'&&drawAct&&drawAct.move&&mem.some(m=>drawAct.ids.includes(m))?`translate(${drawAct.dx*game.cell}px,${drawAct.dy*game.cell}px)`:'';
     order.push(rec.el);
@@ -5021,6 +5033,64 @@ function askBuilder(ids){
   askDock.append(bar);
 }
 
+
+/* ---------------- 3D view: raised walls, standing boulders & trees ---------------- */
+const props3d=$('#props3d'); let propsRaf=0, propsFogRaf=0, propItems=[], propsKey='';
+const WALL_H={stone:1.6,wood:1.4}, PROP_CAP=500, WALL_CAP=700;
+function propsSoon(){ if(propsRaf) return; propsRaf=requestAnimationFrame(()=>{ propsRaf=0; buildProps(); }); }
+function propsFogSoon(){ if(propsFogRaf) return; propsFogRaf=requestAnimationFrame(()=>{ propsFogRaf=0; propsFog(); }); }
+function fogHidesSq(x,y){ return !!game.fog&&!seeThrough()&&!fogGet(Math.floor(x*FOGR),Math.floor(y*FOGR)); }
+function propsFog(){ for(const it of propItems) it.el.classList.toggle('fogged',fogHidesSq(it.x,it.y)); }
+function wallSegs(d){ // the wall's outline as [x0,y0,x1,y1] pieces, in squares
+  const q=d.pts, out=[]; if(!q||q.length<4) return out;
+  if(d.kind==='rect'){ const [a,b,c,e]=q; out.push([a,b,c,b],[c,b,c,e],[c,e,a,e],[a,e,a,b]); }
+  else if(d.kind==='ellipse'){ const cx=(q[0]+q[2])/2, cy=(q[1]+q[3])/2, rx=Math.abs(q[2]-q[0])/2, ry=Math.abs(q[3]-q[1])/2, n=Math.max(12,Math.min(40,Math.round((rx+ry)*3)));
+    for(let i=0;i<n;i++){ const a1=i/n*6.2832, a2=(i+1)/n*6.2832; out.push([cx+Math.cos(a1)*rx,cy+Math.sin(a1)*ry,cx+Math.cos(a2)*rx,cy+Math.sin(a2)*ry]); } }
+  else { for(let i=0;i+3<q.length;i+=2) out.push([q[i],q[i+1],q[i+2],q[i+3]]); if(d.kind==='pen'&&d.fill&&q.length>=6) out.push([q[q.length-2],q[q.length-1],q[0],q[1]]); }
+  // join tiny pen steps into longer pieces so there are fewer elements
+  const merged=[]; for(const sg of out){ const L=merged[merged.length-1]; if(L&&Math.hypot(L[2]-L[0],L[3]-L[1])<.6&&Math.abs(L[2]-sg[0])<1e-6&&Math.abs(L[3]-sg[1])<1e-6){ L[2]=sg[2]; L[3]=sg[3]; } else merged.push(sg.slice()); }
+  return merged.filter(sg=>Math.hypot(sg[2]-sg[0],sg[3]-sg[1])>.02);
+}
+const wallTexUrl={}; function wallTex(k){ return wallTexUrl[k]||(wallTexUrl[k]=texTile(k).toDataURL()); }
+const spriteUrls={};
+function propSprite(kind,v){ const key=kind+v; if(spriteUrls[key]) return spriteUrls[key];
+  const W=128, H=kind==='trees'?192:96, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), r=rng32(hashStr(key));
+  if(kind==='trees'){ g.fillStyle='#5a3b22'; g.fillRect(W/2-7,H*.55,14,H*.45); g.fillStyle='#3f2816'; g.fillRect(W/2+2,H*.55,5,H*.45);
+    for(const [col,yy,rr] of [['#1f4117',.42,.4],['#2f5d22',.36,.33],['#3f7a2c',.3,.24],['#5a9a3c',.24,.12]]){ g.fillStyle=col; for(let i=0;i<6;i++){ const a=i/6*6.28+r(); g.beginPath(); g.arc(W/2+Math.cos(a)*W*rr*.45,H*yy+Math.sin(a)*W*rr*.3,W*rr*(.45+r()*.15),0,7); g.fill(); } } }
+  else { const n=8, pts=[]; for(let i=0;i<=n;i++){ const a=Math.PI+i/n*Math.PI, k=.75+r()*.3; pts.push([W/2+Math.cos(a)*W*.46*k,H-4+Math.sin(a)*H*.9*k]); }
+    const tone=100+(r()*35|0); g.fillStyle='#34322f'; g.beginPath(); pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y)); g.closePath(); g.fill();
+    const gr=g.createLinearGradient(0,0,W,H); gr.addColorStop(0,`rgb(${tone+40},${tone+37},${tone+30})`); gr.addColorStop(1,`rgb(${tone-30},${tone-32},${tone-36})`); g.fillStyle=gr;
+    g.beginPath(); pts.forEach(([x,y],i)=>{ const sx=W/2+(x-W/2)*.93, sy=H-4+(y-H+4)*.93; i?g.lineTo(sx,sy):g.moveTo(sx,sy); }); g.closePath(); g.fill();
+    g.strokeStyle='rgba(25,24,22,.5)'; g.lineWidth=2; g.beginPath(); g.moveTo(W*(.35+r()*.2),H*.35); g.lineTo(W*(.45+r()*.2),H*.75); g.stroke(); }
+  return spriteUrls[key]=c.toDataURL(); }
+function stampSpots(d){ // where standing boulders/trees go, in squares: [x,y,size]
+  const rand=rng32(hashStr('3d'+d.at+d.tex)), tree=d.tex==='trees', out=[];
+  if(drawIsFill(d)){ const [x0,y0,x1,y1]=drawBox(d), sp=tree?1.25:.9, path=drawPath(d), h=hctx(); h.setTransform(1,0,0,1,0,0);
+    for(let y=y0+sp/2;y<=y1;y+=sp) for(let x=x0+sp/2;x<=x1;x+=sp){ const jx=x+(rand()-.5)*sp*.7, jy=y+(rand()-.5)*sp*.7; if(h.isPointInPath(path,jx,jy)) out.push([jx,jy,(tree?.8:.5)*(0.85+rand()*.35)]); if(out.length>200) return out; }
+    if(!out.length) out.push([(x0+x1)/2,(y0+y1)/2,tree?.8:.5]); }
+  else { const o=outlinePts(d), rr=Math.max(.15,d.w/2), sp=rr*1.1; let carry=0;
+    for(let i=0;i<o.length-2;i+=2){ const ax=o[i],ay=o[i+1],bx=o[i+2],by=o[i+3], L=Math.hypot(bx-ax,by-ay); let t=carry; while(t<=L&&out.length<200){ const k=L?t/L:0; out.push([ax+(bx-ax)*k,ay+(by-ay)*k,rr*(0.85+rand()*.3)]); t+=sp; } carry=t-L; }
+    if(!out.length) out.push([o[0],o[1],rr]); }
+  return out; }
+function buildProps(){
+  if(!cam.tilt){ if(propItems.length){ props3d.textContent=''; propItems=[]; propsKey=''; } return; }
+  const list=[...draws.entries()].filter(([,d])=>(!d.hid||amDM())&&(d.tex==='stone'||d.tex==='wood'||d.tex==='boulders'||d.tex==='trees'));
+  const key=list.map(([id])=>id+':'+(drawSeq.get(id)||0)).join(',')+'|'+game.cell+','+game.offX+','+game.offY;
+  if(key===propsKey){ propsFog(); return; } propsKey=key; props3d.textContent=''; propItems=[];
+  const c=game.cell, ox=game.offX, oy=game.offY; let walls=0, props=0; const frag=document.createDocumentFragment();
+  for(const [,d] of list){
+    if(d.tex==='stone'||d.tex==='wood'){ const H=WALL_H[d.tex]*c, th=Math.max(.15,d.fill&&d.kind!=='line'?.25:d.w)*c, tex=wallTex(d.tex), top=d.tex==='stone'?'#6c6f76':'#7a5230';
+      for(const [x0,y0,x1,y1] of wallSegs(d)){ if(walls++>WALL_CAP) break; const L=Math.hypot(x1-x0,y1-y0)*c, ang=Math.atan2(y1-y0,x1-x0)*180/Math.PI, px=ox+x0*c, py=oy+y0*c;
+        const f=el('div',{class:'wf'}); Object.assign(f.style,{width:(L+th*.5)+'px',height:H+'px',backgroundImage:`url(${tex})`,backgroundSize:`${c}px ${c}px`,transform:`translate(${px}px,${py}px) rotateZ(${ang}deg) translateX(${-th*.25}px) rotateX(90deg)`});
+        const t=el('div',{class:'wt'}); Object.assign(t.style,{width:(L+th*.5)+'px',height:th+'px',background:top,transform:`translate(${px}px,${py}px) rotateZ(${ang}deg) translate(${-th*.25}px,${-th/2}px) translateZ(${H}px)`});
+        frag.append(f,t); const mx=(x0+x1)/2, my=(y0+y1)/2; propItems.push({el:f,x:mx,y:my},{el:t,x:mx,y:my}); } }
+    else for(const [x,y,r] of stampSpots(d)){ if(props++>PROP_CAP) break; const tree=d.tex==='trees', w=r*2*c*(tree?1.15:1), h=w*(tree?1.5:.75);
+      const sp=el('div',{class:'sp'}); Object.assign(sp.style,{width:w+'px',height:h+'px',backgroundImage:`url(${propSprite(d.tex,Math.floor((x*7+y*13)%4+4)%4)})`,
+        transform:`translate(${ox+x*c-w/2}px,${oy+y*c-h}px) translateY(${tree?h*.05:h*.12}px) rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9))`});
+      frag.append(sp); propItems.push({el:sp,x,y}); }
+  }
+  props3d.append(frag); propsFog();
+}
 })();
 </script>
 </body>
