@@ -379,12 +379,13 @@ body.spacepan #vp,body.spacepan #vp *{cursor:grab!important} body.panning #vp,bo
 .keys{display:grid;grid-template-columns:1fr;gap:3px;margin:0 0 16px} .keys .k{margin-top:10px} .keys h4{grid-column:1/-1;margin:8px 0 0;font:700 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .keys .k{white-space:nowrap} .keys kbd{display:inline-block;min-width:22px;padding:3px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--panel2);font:600 12px Inter,sans-serif;color:var(--text);text-align:center}
 .keys span.d{font-size:14px;color:var(--mute);line-height:1.35}
+.ptabs{margin:-6px 0 14px} .pquick{grid-template-columns:1.6fr 1fr 1fr 1fr;margin-top:0} .pstats .slist.two{grid-template-columns:1fr}
 .tokhead{display:flex;align-items:center;gap:12px;margin:-2px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .tokpic{flex:none;width:52px;height:52px;border-radius:50%;background:#2a2430 center/cover;border:3px solid var(--pc);display:flex;align-items:center;justify-content:center;font:700 22px Cinzel,serif;color:var(--pc)}
 .tokhn{min-width:0}.tokname{font:700 20px Cinzel,Georgia,serif;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toksub{font-size:13px;color:var(--mute);margin-top:2px}
 #sheetwrap .sbody.tokbody{padding:14px 16px} .tokbody .tokhead{display:none}
 #bMine{position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;width:48px;height:48px;border-radius:50%;background:#1c191e;border:1px solid var(--gold);color:var(--gold2);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.5);cursor:pointer;padding:0}
-#bMine svg{width:22px;height:22px}
+#bMine svg{width:22px;height:22px} @media (min-width:721px){ body:has(#panel.open) #bMine{right:376px} } @media (max-width:720px){ body:has(#panel.open) #bMine{display:none!important} }
 #bAcct .cpic{width:22px;height:22px;border-radius:50%;background:#2a2430 center/cover;border:2px solid var(--pc,#e3ae55);flex:none;display:inline-flex;align-items:center;justify-content:center;font:700 11px Cinzel,serif;color:var(--pc,#e3ae55)}
 .drawing.hidd{opacity:.45;outline:2px dashed rgba(227,174,85,.7);outline-offset:2px}
 .textprompt{position:fixed;z-index:90;width:270px;background:#1c191e;border:1px solid var(--gold);border-radius:12px;padding:8px;box-shadow:0 12px 40px rgba(0,0,0,.6)} .textprompt textarea{width:100%;background:#0f0d11;border:1px solid var(--line);border-radius:8px;color:var(--text);font:15px Inter,sans-serif;padding:7px;resize:none}
@@ -766,7 +767,7 @@ function onMsg(m){
     case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ const was=tokens.get(m.id);
       if(was&&!amDM()&&tokVis(was)==='hidden'&&tokVis(m.data)!=='hidden'&&m.data.kind!=='object') revealed.push(String(m.data.name||'Something').slice(0,24)), queueReveal();
       tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); $('#bMine').style.display=[...tokens.values()].some(isMine)?'':'none'; render(); if(mode==='token') fillToken(); if(mode==='turns') fillTurns(); } break;
-    case 'sheet': if(okId(m.id)){ if(m.data&&typeof m.data==='object') sheets.set(m.id,m.data); else sheets.delete(m.id); if(sheetId===m.id&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#sheetwrap'))) renderSheet(); } break;
+    case 'sheet': if(okId(m.id)){ if(m.data&&typeof m.data==='object') sheets.set(m.id,m.data); else sheets.delete(m.id); if(sheetId===m.id&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#sheetwrap'))) renderSheet(); refreshTokStats(m.id); } break;
     case 'ask': if(okId(m.id)&&Array.isArray(m.toks)) onAsk(m); break;
     case 'askres': if(okId(m.id)) onAskRes(m); break;
     case 'tokdel': tokens.delete(m.id); sheets.delete(m.id); if(sheetId===m.id) closeSheet(); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
@@ -2017,6 +2018,7 @@ const TEX={
   ink:{label:'Ink',icon:'🖊️',fill:false,w:.12,c:'#3b2a1a'},
   bushes:{label:'Bushes',icon:'🌿',fill:true,w:1,c:'#3e7a2b'},
   trees:{label:'Trees',icon:'🌳',fill:true,w:2,c:'#2f5d22'},
+  boulders:{label:'Boulders',icon:'🪨',fill:false,w:1,c:'#7d7a74'},
   water:{label:'Water / river',icon:'🌊',fill:true,w:1.5,c:'#2b6a96'},
   grass:{label:'Grass',icon:'🌱',fill:true,w:1,c:'#4a7a32'},
   dirt:{label:'Dirt path',icon:'🟫',fill:true,w:1,c:'#7b5b3b'},
@@ -2024,7 +2026,7 @@ const TEX={
   stone:{label:'Stone wall',icon:'🧱',fill:false,w:.4,c:'#80848b'},
   wood:{label:'Wooden wall',icon:'🪵',fill:false,w:.3,c:'#8b5a2b'},
 };
-const STAMP_TEX={bushes:1,trees:1};
+const STAMP_TEX={bushes:1,trees:1,boulders:1};
 const draws=new Map(), drawSeq=new Map(); let drawSeqN=0;
 const drawsLayer=$('#draws'), drawEls=new Map();
 let paintMode=ls.get('paintMode','elements'), drawTool=ls.get('drawTool','pen'), drawTex=TEX[ls.get('drawTex','stone')]?ls.get('drawTex','stone'):'stone';
@@ -2085,6 +2087,18 @@ function bushStamp(g,x,y,r,rand){
   for(const [col,dist,rr,off] of [['#2a501e',.42,.56,0],['#3c782a',.34,.46,0],['#5e9e3e',.22,.2,-.14]]){ g.fillStyle=col;
     for(let i=0;i<n;i++){ const a=ph+i/n*6.283; g.beginPath(); g.arc(x+Math.cos(a)*r*dist+off*r,y+Math.sin(a)*r*dist+off*r,r*rr*(0.85+rand()*.3),0,7); g.fill(); } }
 }
+function boulderStamp(g,x,y,r,rand){ // a lumpy grey rock: shadow, body, darker underside, lit top, a crack
+  r*=0.75+rand()*.55; const n=7+(rand()*4|0), ph=rand()*6.28, pts=[];
+  for(let i=0;i<n;i++){ const a=ph+i/n*6.283, k=.78+rand()*.3; pts.push([x+Math.cos(a)*r*k,y+Math.sin(a)*r*k*.86]); }
+  const poly=(dx,dy,sc)=>{ g.beginPath(); pts.forEach(([px,py],i)=>{ const qx=x+(px-x)*sc+dx, qy=y+(py-y)*sc+dy; i?g.lineTo(qx,qy):g.moveTo(qx,qy); }); g.closePath(); };
+  g.fillStyle='rgba(0,0,0,.35)'; poly(r*.16,r*.2,1.04); g.fill();
+  const tone=96+(rand()*40|0), base=`rgb(${tone},${tone-3},${tone-8})`;
+  g.fillStyle='#3a3936'; poly(0,0,1.02); g.fill();
+  g.fillStyle=base; poly(-r*.03,-r*.05,.94); g.fill();
+  g.fillStyle='rgba(0,0,0,.22)'; poly(r*.1,r*.14,.72); g.fill();
+  g.fillStyle='rgba(255,255,255,.16)'; poly(-r*.2,-r*.24,.5); g.fill();
+  g.strokeStyle='rgba(30,28,26,.55)'; g.lineWidth=Math.max(.02,r*.06); g.beginPath(); const a=ph+rand()*3; g.moveTo(x+Math.cos(a)*r*.15,y+Math.sin(a)*r*.15); g.lineTo(x+Math.cos(a)*r*.55+(rand()-.5)*r*.3,y+Math.sin(a)*r*.5+(rand()-.5)*r*.3); g.stroke();
+}
 function treeStamp(g,x,y,r,rand){
   g.fillStyle='rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x+r*.18,y+r*.24,r*1.02,r*.96,0,0,7); g.fill();
   g.fillStyle='#1f4117'; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
@@ -2117,7 +2131,7 @@ function outlinePts(d){ // points along the drawn line, for stamping bushes/tree
   if(d.kind==='rect') return [x0,y0,x1,y0,x1,y1,x0,y1,x0,y0];
   const o=[], cx=(x0+x1)/2, cy=(y0+y1)/2, rx=(x1-x0)/2, ry=(y1-y0)/2; for(let i=0;i<=48;i++){ const a=i/48*6.2832; o.push(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry); } return o;
 }
-function drawPad(d){ if(d.kind==='text') return d.w*.3; const f=drawIsFill(d); let p=f?.12:d.w/2+.12; if(STAMP_TEX[d.tex]) p+=f?(d.tex==='trees'?1.3:.7):d.w*.35; return p; }
+function drawPad(d){ if(d.kind==='text') return d.w*.3; const f=drawIsFill(d); let p=f?.12:d.w/2+.12; if(STAMP_TEX[d.tex]) p+=f?(d.tex==='trees'?1.3:.7):d.w*(d.tex==='boulders'?.6:.35); return p; }
 let hitCtx=null; function hctx(){ return hitCtx||(hitCtx=document.createElement('canvas').getContext('2d')); }
 // ---- render one drawing into a bitmap ----
 function paintDraw(g,d){
@@ -2127,11 +2141,11 @@ function paintDraw(g,d){
   const path=drawPath(d), rand=rng32(hashStr(String(d.at)+d.tex+d.kind)), f=drawIsFill(d), wall=d.tex==='stone'||d.tex==='wood';
   g.lineJoin='round'; g.lineCap=wall?'square':'round';
   if(STAMP_TEX[d.tex]){
-    const stamp=d.tex==='trees'?treeStamp:bushStamp;
-    if(f){ const [x0,y0,x1,y1]=drawBox(d), sp=d.tex==='trees'?1.25:.6, h=hctx(); h.setTransform(1,0,0,1,0,0); let n=0; const pts=[];
+    const stamp=d.tex==='trees'?treeStamp:d.tex==='boulders'?boulderStamp:bushStamp;
+    if(f){ const [x0,y0,x1,y1]=drawBox(d), sp=d.tex==='trees'?1.25:d.tex==='boulders'?.9:.6, h=hctx(); h.setTransform(1,0,0,1,0,0); let n=0; const pts=[];
       for(let y=y0+sp/2;y<=y1;y+=sp) for(let x=x0+sp/2;x<=x1;x+=sp){ const jx=x+(rand()-.5)*sp*.7, jy=y+(rand()-.5)*sp*.7; if(h.isPointInPath(path,jx,jy)&&n++<1500) pts.push([jx,jy]); }
       if(!pts.length){ const cx=(x0+x1)/2, cy=(y0+y1)/2; pts.push([cx,cy]); }
-      pts.sort((a,b)=>a[1]-b[1]); for(const [x,y] of pts) stamp(g,x,y,(d.tex==='trees'?.8:.42)*(0.85+rand()*.35),rand);
+      pts.sort((a,b)=>a[1]-b[1]); for(const [x,y] of pts) stamp(g,x,y,(d.tex==='trees'?.8:d.tex==='boulders'?.5:.42)*(0.85+rand()*.35),rand);
     } else { const o=outlinePts(d), r=Math.max(.15,d.w/2), sp=r*1.1; let carry=0, n=0;
       for(let i=0;i<o.length-2;i+=2){ const ax=o[i],ay=o[i+1],bx=o[i+2],by=o[i+3], L=Math.hypot(bx-ax,by-ay); let t=carry;
         while(t<=L&&n++<2000){ const k=L?t/L:0; stamp(g,ax+(bx-ax)*k+(rand()-.5)*r*.3,ay+(by-ay)*k+(rand()-.5)*r*.3,r*(0.85+rand()*.3),rand); t+=sp; } carry=t-L; }
@@ -2884,7 +2898,7 @@ function miniPanel(on){ panel.classList.toggle('mini',on); $('#pmini').textConte
 $('#panel header').addEventListener('click',e=>{ if(e.target.closest('#pclose')||!phone()) return; miniPanel(!panel.classList.contains('mini')); });
 vp.addEventListener('pointerdown',()=>{ if(phone()&&panel.classList.contains('open')&&!panel.classList.contains('mini')) miniPanel(true); },true);
 function openPanel(m,title){ miniPanel(false); if(measuring) setMeasuring(false); // another tool: unlocked rulers fade if(m!=='env'&&envSel){ envSel=null; startEnvLoop(); }
-  mode=m; render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
+  mode=m; $('#bAcct').classList.remove('on'); render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
   for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bEnv','env'],['#bCast','cast'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bSet','account']]) $(b).classList.toggle('on',k===m||(b==='#bSet'&&m==='invite'));
 }
 function closePanel(){ if(drawSel||drawAct){ drawSel=null; drawAct=null; setTimeout(renderDraws,0); } setTimeout(()=>{ if(typeof fillMultiBar==='function') fillMultiBar(); },0); if(envSel){ envSel=null; startEnvLoop(); } castAim=null; if(castPreview){ castPreview=null; startCastLoop(); } mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bCast','#bBank','#bDice','#bTurns','#bAcct','#bSet']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
@@ -2928,6 +2942,7 @@ function select(id){
   if(!id) clearMulti();
   selected=id&&tokens.has(id)?id:null; render();
   if(selected) showToken(); else if(mode==='token') closePanel();
+  $('#bAcct').classList.toggle('on',!!selected&&mode==='token'&&selected===myCharId());
 }
 $('#bFit').onclick=fit;
 $('#eMap').onclick=()=>{emptyDismissed=true;showMap();render();};
@@ -2963,7 +2978,7 @@ function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').cla
     ...row(K('Esc'),'Deselect, or close the character window'),
     ...row(K('Enter'),'Place a text label (Shift + Enter for a new line)'),
   ])); }
-$('#bAcct').onclick=()=>{ const id=myCharId(); if(id){ if(sheetId===id){ closeSheet(); return; } openCharWin(id); return; } if(mode==='account') closePanel(); else showAccount(); };
+$('#bAcct').onclick=()=>{ const id=myCharId(); if(id){ if(mode==='token'&&selected===id){ closePanel(); return; } select(id); return; } if(mode==='account') closePanel(); else showAccount(); };
 function openCharWin(id,tab){ const t=tokens.get(id); if(!t) return; if(tab){ sheetTab=tab; ls.set('sheetTab',tab); } else if(sheetTab==='token'&&!canEdit(t)){ sheetTab='stats'; }
   if(selected!==id){ selected=id; render(); } if(mode==='token') closePanel(); openSheet(id); }
 function tapToken(id){ const t=tokens.get(id);
@@ -3084,6 +3099,9 @@ function showToken(forceId,host){
   if(host){ if(mode==='token') closePanel(); host.textContent=''; } else openPanel('token',String(t.name||'Token').slice(0,40));
   const P=host||pbody;
   const tokHead=el('div',{class:'tokhead'});
+  const hasStats=!host&&canSeeSheet(t)&&t.kind!=='object';
+  if(hasStats){ const tab=ls.get('tokTab','token'); P.append(tokHead,el('div',{class:'stabs ptabs'},[['token','Token'],['stats','Stats']].map(([k,l])=>el('button',{class:'stab'+(tab===k?' on':''),text:l,onclick:()=>{ if(tab===k) return; ls.set('tokTab',k); showToken(id); }}))));
+    if(tab==='stats'){ tokStats(P,id,t); tokUI={id,host:null,tokHead,statsOnly:true}; fillTokHead(tokUI,t); return; } }
   const fxList=el('div'), fxAdd=el('div',{class:'fxadd'});
   const ro=!canEdit(t);
   const ownerBox=el('div',{class:'ownerbox'});
@@ -3152,7 +3170,7 @@ function showToken(forceId,host){
   const rotRow=el('div',{class:'row',style:'flex-wrap:wrap;gap:6px'},[rb('↺ 90°',-90,'Turn left 90°'),rb('↺ 45°',-45,'Turn left 45°'),rotLab,rb('45° ↻',45,'Turn right 45°'),rb('90° ↻',90,'Turn right 90°'),
     el('button',{class:'chip',style:'flex:none',text:'Reset',onclick:()=>{ saveToken(id,{rot:0}); fillToken(); }})]);
   P.append(
-    tokHead,
+    hasStats?'':tokHead,
     swapBox,
     rideBox,
     field('Name',name),
@@ -3187,7 +3205,7 @@ function showToken(forceId,host){
 function setVal(inp,v){ if(document.activeElement!==inp) inp.value=v; }
 function fillToken(){
   if(!tokUI) return; if(tokUI.host?!tokUI.host.isConnected:mode!=='token') return; const t=tokens.get(tokUI.id); if(!t) return;
-  const u=tokUI; fillTokHead(u,t); if(!u.host&&mode==='token') ptitle.textContent=String(t.name||'Token').slice(0,40);
+  const u=tokUI; fillTokHead(u,t); if(!u.host&&mode==='token') ptitle.textContent=String(t.name||'Token').slice(0,40); if(u.statsOnly) return;
   setVal(u.name,t.name||'');
   for(const k in u.kindBtns) u.kindBtns[k].classList.toggle('on',(t.kind||'pc')===k);
   for(const c in u.swBtns) u.swBtns[c].classList.toggle('on',t.color===c);
@@ -3240,6 +3258,23 @@ async function upload(f,maxDim=600,quiet){
 }
 
 let fxDraft={k:'glow',c:'#ffd36a',r:10,n:3,name:''};
+function refreshTokStats(id){ if(mode==='token'&&tokUI&&tokUI.statsOnly&&tokUI.id===id&&selected===id){ const top=pbody.scrollTop; showToken(id); pbody.scrollTop=top; } }
+function tokStats(P,id,t){ // the sheet's stats inside the side panel — same for DM and players
+  const raw=sheets.get(id), s=raw?fixSheet(raw,t):null, can=canEditSheet(t);
+  const full=el('button',{class:'big gold',style:'width:100%;margin:0 0 12px',text:s?'📜 Open full sheet':(can?'📜 Make a character sheet':'📜 Character sheet'),onclick:()=>openSheet(id)});
+  if(!s){ P.append(el('p',{class:'hint',text:can?'No sheet yet. Make one to roll checks, saves and attacks with one tap.':'Its player hasn’t made a sheet yet.'}),full); return; }
+  const hp=num(t.hp), mx=num(t.maxHp), pct=mx>0?clamp(hp/mx,0,1):0;
+  const sub=[s.cls&&(s.cls+' '+(s.level||'')),s.sub,s.species].filter(Boolean).join(' · ');
+  P.append(sub?el('p',{class:'hint',style:'margin:0 0 10px',text:sub}):'',
+    el('div',{class:'squick pquick'},[
+      el('div',{class:'sq hp'},[el('div',{class:'hpbar'},[el('i',{style:`width:${pct*100}%;background:${pct>.5?'#5fbf6a':pct>.25?'#e3ae55':'#e0574f'}`})]),el('b',{},[String(hp),el('small',{text:' / '+mx})]),el('span',{text:s.temp?`+${s.temp} temp`:'Hit points'})]),
+      el('div',{class:'sq shield'},[el('b',{text:String(acOf(s))}),el('span',{text:'Armor'})]),
+      el('button',{class:'sq',onclick:()=>sheetRoll(id,'Initiative',initOf(s))},[el('b',{text:sgn(initOf(s))}),el('span',{text:'Init'})]),
+      el('div',{class:'sq'},[el('b',{text:String(s.speed||'30').replace(/\s*ft\.?/i,'')}),el('span',{text:'Speed'})])]),
+    el('div',{class:'smodes',style:'margin:10px 0 0'},[['normal','Normal'],['adv','Advantage'],['dis','Disadvantage']].map(([k,l])=>el('button',{class:'chip'+(sheetMode===k?' on':''),text:l,onclick:()=>{ sheetMode=k; showToken(id); }}))));
+  const body=el('div',{class:'pstats'}); sheetStats(body,id,t,s,false,()=>{});
+  P.append(body,full);
+}
 function fillTokHead(u,t){
   const h=u.tokHead; if(!h) return; h.textContent='';
   const pic=el('div',{class:'tokpic'}); if(okId(t.img)) pic.style.backgroundImage=`url("${imgUrl(t.img)}")`; else pic.textContent=String(t.name||'?').slice(0,1).toUpperCase(); pic.style.setProperty('--pc',okColor(t.color)?t.color:'#e3ae55');
@@ -4449,7 +4484,7 @@ let sheetSyncT=0;
 function putSheet(id,data,o={}){
   if(!o.keepAt&&data&&typeof data==='object') data={...data,at:Date.now()};
   sheets.set(id,data); send({t:'sheet',id,data});
-  if(sheetId===id) renderSheet();
+  if(sheetId===id) renderSheet(); refreshTokStats(id);
   if(!o.nosync){ clearTimeout(sheetSyncT); sheetSyncT=setTimeout(()=>syncSheetToLibrary(id),1500); }
 }
 function libCharFor(t){ if(!account||!t) return null; return library.find(i=>i.id===t.lib)||library.find(i=>i.kind==='character'&&String(i.data&&i.data.name||'').toLowerCase()===String(t.name||'').toLowerCase())||null; }
@@ -4482,9 +4517,9 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&sheetId&&!/INPUT|T
 function openSheet(id){
   const t=tokens.get(id); if(!t) return; if(!canSeeSheet(t)) return toast('Only its player and the DM can open that sheet.');
   if(!sheets.has(id)){ const it=isMine(t)?libCharFor(t):null; if(it&&it.data&&it.data.sheet){ putSheet(id,fixSheet(it.data.sheet,t),{nosync:true}); if(t.lib!==it.id) saveToken(id,{lib:it.id}); } }
-  sheetId=id; sheetEdit=false; sheetWrap.classList.add('open'); renderSheet(); $('#bAcct').classList.toggle('on',id===myCharId());
+  sheetId=id; sheetEdit=false; sheetWrap.classList.add('open'); renderSheet();
 }
-function closeSheet(){ sheetId=null; sheetWrap.classList.remove('open'); sheetWrap.textContent=''; $('#bAcct').classList.remove('on'); }
+function closeSheet(){ sheetId=null; sheetWrap.classList.remove('open'); sheetWrap.textContent=''; if(mode==='token'&&tokUI&&tokUI.statsOnly&&selected) showToken(); }
 function myCharId(){ const m=[...tokens.entries()].filter(([,t])=>isMine(t)&&t.kind==='pc'); return (m.find(([id])=>sheets.has(id))||m[0]||[])[0]||null; }
 function openMySheet(){ const id=myCharId(); if(!id) return toast(amDM()?'Pick a token and tap 📜 Sheet.':'Your character isn’t on this map yet.'); openSheet(id); }
 
@@ -4505,7 +4540,7 @@ function renderSheet(){
   const head=el('div',{class:'shead'},[el('div',{class:'srow'},[pic,el('div',{class:'stitle'},[el('div',{class:'sname',text:String(t.name||'Character')}),el('div',{class:'ssub',text:sub})]),
     el('button',{class:'sx',text:'✕',title:'Close',onclick:closeSheet})])]);
   box.append(head);
-  const tokTab=canEdit(t)&&(isMine(t)||amDM());
+  const tokTab=false; // the token's settings live in the side panel now
   if(tokTab&&(sheetTab==='token'||!s)){
     head.append(el('div',{class:'stabs'},[['token','Token'],['stats',s?'Sheet':'📜 Sheet']].map(([k,l])=>el('button',{class:'stab'+((k==='token')===(sheetTab==='token')?' on':''),text:l,onclick:()=>{ sheetTab=k; ls.set('sheetTab',k); renderSheet(); }}))));
     if(sheetTab==='token'){ const tb=el('div',{class:'sbody tokbody'}); box.append(tb); showToken(id,tb); tb.scrollTop=top; return; }
