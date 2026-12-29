@@ -1099,8 +1099,8 @@ function dmCodeBox(){
 }
 // The name button holds two tabs: inviting people to this table, and your account.
 function meTabs(active){ ls.set('meTab',active); if(!roomCode) return '';
-  const tabs=[['invite','📨 Invite'],['account','👤 Account'],['keys','⌨ Keys']];
-  return el('div',{class:'paintseg'},tabs.map(([k,l])=>el('button',{class:'chip'+(active===k?' on':''),text:l,onclick:()=>{ if(k===active) return; if(k==='keys'){ showKeys(); return; } k==='invite'?showInvite():showAccount(); }}))); }
+  const tabs=[['invite','📨 Invite'],['account','👤 Account'],['view','🖥 Display'],['keys','⌨ Keys']];
+  return el('div',{class:'paintseg'},tabs.map(([k,l])=>el('button',{class:'chip'+(active===k?' on':''),text:l,onclick:()=>{ if(k===active) return; if(k==='keys'){ showKeys(); return; } if(k==='view'){ showDisplay(); return; } k==='invite'?showInvite():showAccount(); }}))); }
 function showInvite(){
   select(null); openPanel('invite','Invite & table'); pbody.append(meTabs('invite'));
   const link=location.origin+'/#'+roomCode;
@@ -2104,6 +2104,7 @@ const wallHOf=d=>num(d&&d.h,0)>0?num(d.h):(d&&d.tex==='wood'?1.4:1.6);
 function texTile(k){
   if(texTiles[k]) return texTiles[k];
   const S=128, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), r=rng32(hashStr('tile'+k));
+  if(!g){ const f=document.createElement('canvas'); f.width=f.height=1; const fg=f.getContext('2d'); if(fg){ fg.fillStyle={water:'#2d6e9b',grass:'#4a7a32',dirt:'#7b5b3b',sand:'#d9c28e',wood:'#6a4527'}[k]||'#55575c'; fg.fillRect(0,0,1,1); } return f; } // out of canvas memory: plain colour, try the real one later
   const wrap=fn=>{ for(const dx of [-S,0,S]) for(const dy of [-S,0,S]){ g.save(); g.translate(dx,dy); fn(); g.restore(); } };
   const speck=(n,cols,sz)=>{ for(let i=0;i<n;i++){ g.fillStyle=cols[i%cols.length]; const s=sz*(0.5+r()); g.fillRect(r()*S,r()*S,s,s); } };
   if(k==='water'){
@@ -2315,7 +2316,8 @@ function drawUnits(plain){ // [unitId, [ids], [drawings]] in stacking order
   return out.reverse();
 }
 function drawPPS(bw,bh){ // pixels per square: sharp, but never more than ~4 million pixels or 4096 wide per drawing
-  return Math.max(4,Math.min(96,Math.floor(4096/Math.max(bw,bh,.1)),Math.floor(Math.sqrt(4e6/Math.max(bw*bh,.01)))));
+  const side=LOWFX?2048:4096, area=LOWFX?1.5e6:4e6;
+  return Math.max(2,Math.min(96,Math.floor(side/Math.max(bw,bh,.1)),Math.floor(Math.sqrt(area/Math.max(bw*bh,.01)))));
 }
 function placeDrawEl(rec){ const cl=game.cell; Object.assign(rec.el.style,{left:(game.offX+rec.bx*cl)+'px',top:(game.offY+rec.by*cl)+'px',width:(rec.bw*cl)+'px',height:(rec.bh*cl)+'px'}); }
 let drawsRaf=0;
@@ -2505,7 +2507,8 @@ function drawGrid(){
   const g=gridEl.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H);
   const cs=game.cell*view.s; if(!game.grid||cs<6){ gridEl.style.display='none'; return; }
   gridEl.style.display='block';
-  const a=game.gridAlpha, lw=(cs<18?1:Math.max(1,Math.min(2,cs/45)))*dpr;
+  const myG=num(localStorage.getItem('myGrid')??1,1); if(myG<=0){ gridEl.style.display='none'; return; }
+  const a=Math.min(1,game.gridAlpha*myG), lw=(localStorage.getItem('gridThick')==='1'?(cs<18?1:Math.max(1,Math.min(2,cs/45))):1)*dpr; // thin lines unless this device asks for thick ones
   const ox=(view.tx+game.offX*view.s)*dpr, oy=(view.ty+game.offY*view.s)*dpr, step=cs*dpr;
   const xs=[], ys=[];
   for(let x=ox-Math.ceil(ox/step)*step;x<=W;x+=step) xs.push(x);
@@ -2616,7 +2619,7 @@ const rideWord=c=>/boat|ship|raft|canoe|wagon|cart|carriage|ship|vessel|skiff|ba
 function initials(n){ n=String(n||'').trim(); if(!n) return '?'; const p=n.split(/\s+/); return (p.length>1?p[0][0]+p[1][0]:n.slice(0,2)).toUpperCase(); }
 let inDoRender=false;
 function doRender(){
-  raf=0; inDoRender=true; try{ doRender0(); } finally { inDoRender=false; } if(cam.tilt) draw3d();
+  raf=0; inDoRender=true; try{ doRender0(); } finally { inDoRender=false; } if(cam.tilt) draw3dSoon();
 }
 function doRender0(){
   const c=game.cell;
@@ -2999,7 +3002,7 @@ $('#panel header').addEventListener('click',e=>{ if(e.target.closest('#pclose')|
 vp.addEventListener('pointerdown',()=>{ if(phone()&&panel.classList.contains('open')&&!panel.classList.contains('mini')) miniPanel(true); },true);
 function openPanel(m,title){ miniPanel(false); if(measuring) setMeasuring(false); // another tool: unlocked rulers fade if(m!=='env'&&envSel){ envSel=null; startEnvLoop(); }
   mode=m; $('#bAcct').classList.remove('on'); render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
-  for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bEnv','env'],['#bCast','cast'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bSet','account']]) $(b).classList.toggle('on',k===m||(b==='#bSet'&&m==='invite'));
+  for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bEnv','env'],['#bCast','cast'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bSet','account']]) $(b).classList.toggle('on',k===m||(b==='#bSet'&&(m==='invite'||m==='keys'||m==='view')));
 }
 function closePanel(){ if(drawSel||drawAct){ drawSel=null; drawAct=null; setTimeout(renderDraws,0); } setTimeout(()=>{ if(typeof fillMultiBar==='function') fillMultiBar(); },0); if(envSel){ envSel=null; startEnvLoop(); } castAim=null; if(castPreview){ castPreview=null; startCastLoop(); } mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bCast','#bBank','#bDice','#bTurns','#bAcct','#bSet']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
 $('#pclose').onclick=closePanel;
@@ -3057,7 +3060,16 @@ $('#bFog').onclick=()=>mode==='fog'?closePanel():showFog();
 $('#bBank').onclick=()=>mode==='lib'?closePanel():showLibrary();
 $('#bEnv').onclick=()=>mode==='env'?closePanel():showEnv();
 $('#bCast').onclick=()=>mode==='cast'?closePanel():showCast();
-$('#bSet').onclick=()=>(mode==='account'||mode==='invite'||mode==='keys')?closePanel():(roomCode&&ls.get('meTab','invite')==='invite'?showInvite():roomCode&&ls.get('meTab')==='keys'?showKeys():showAccount());
+$('#bSet').onclick=()=>(mode==='account'||mode==='invite'||mode==='keys'||mode==='view')?closePanel():(roomCode&&ls.get('meTab','invite')==='invite'?showInvite():roomCode&&ls.get('meTab')==='keys'?showKeys():roomCode&&ls.get('meTab')==='view'?showDisplay():showAccount());
+function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').classList.add('on'); ls.set('meTab','view');
+  const g0=num(localStorage.getItem('myGrid')??1,1), lab=el('span',{class:'hint',style:'margin:4px 0 0'}), sl=el('input',{type:'range',min:'0',max:'2',step:'0.05'}); sl.value=g0;
+  const say=v=>lab.textContent=v<=0?'Grid lines off on this device':v<.6?`Faint (${Math.round(v*100)}% of the table’s grid)`:v<=1.05?`Normal (${Math.round(v*100)}% of the table’s grid)`:`Strong (${Math.round(v*100)}% of the table’s grid)`; say(g0);
+  sl.addEventListener('input',()=>{ const v=Math.round(num(sl.value,1)*100)/100; try{ localStorage.setItem('myGrid',String(v)); }catch(_){} say(v); drawGrid(); });
+  const thick=el('input',{type:'checkbox'}); thick.checked=localStorage.getItem('gridThick')==='1'; thick.addEventListener('change',()=>{ try{ localStorage.setItem('gridThick',thick.checked?'1':'0'); }catch(_){} drawGrid(); });
+  pbody.append(meTabs('view'),el('p',{class:'hint',style:'margin:0 0 12px',text:'These only change what this device shows. Everyone else keeps their own.'}),
+    el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
+    el('label',{class:'tog'},[el('span',{},[el('b',{text:'Thicker grid lines when zoomed in'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Off keeps them thin at every zoom'})]),thick]),
+    el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'3D view'}),el('button',{class:'big'+(cam.tilt?' gold':''),style:'width:100%',text:cam.tilt?'3D view is on — tap to go flat':'Turn on the 3D view',onclick:()=>{ setCam({tilt:cam.tilt?0:48}); showDisplay(); }})])); }
 function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').classList.add('on'); const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
   const OPT=mac?'⌥ Option':'Alt', CMD=mac?'⌘':'Ctrl', K=(...ks)=>el('span',{class:'k'},ks.flatMap((k,i)=>i?[' + ',el('kbd',{text:k})]:[el('kbd',{text:k})]));
   const row=(k,d)=>[k,el('span',{class:'d',text:d})], or=(a,b)=>el('span',{class:'k'},[a,' or ',b]);
@@ -5137,6 +5149,7 @@ function draw3d(){
   if(props3dDirty||!props3d_list){ props3d_list=collectProps(); props3dDirty=false; }
   const M=cam.M, c=game.cell, s=view.s, ox=game.offX, oy=game.offY;
   const P=(x,y,z)=>{ const X=view.tx+(ox+x*c)*s, Y=view.ty+(oy+y*c)*s, Z=z*c*s; const w=M.m14*X+M.m24*Y+M.m34*Z+M.m44; return {x:(M.m11*X+M.m21*Y+M.m31*Z+M.m41)/w, y:(M.m12*X+M.m22*Y+M.m32*Z+M.m42)/w, w}; };
+  const plain=LOWFX&&viewMoving(); if(plain){ clearTimeout(draw3d.t); draw3d.t=setTimeout(draw3dSoon,220); } // iPad: simple walls while the map moves, full detail when it stops
   const items=[], lx=-.55, ly=-.8; // light from the top-left
   for(const it of props3d_list){
     if(it.w){ const mx=(it.x0+it.x1)/2, my=(it.y0+it.y1)/2; if(fogHidesSq(mx,my)) continue; const b=P(mx,my,0); if(b.w<=0) continue; items.push({d:b.y,it}); }
@@ -5151,7 +5164,7 @@ function draw3d(){
     if(it.w){ const a0=P(it.x0,it.y0,0), a1=P(it.x1,it.y1,0), b1=P(it.x1,it.y1,it.h), b0=P(it.x0,it.y0,it.h);
       let nx=-(it.y1-it.y0), ny=(it.x1-it.x0); const nl=Math.hypot(nx,ny)||1; nx/=nl; ny/=nl; const lit=.55+.45*Math.abs(nx*lx+ny*ly);
       const L=Math.hypot(it.x1-it.x0,it.y1-it.y0), tex=texTile(it.sk.tile), tw=tex.width;
-      // texture: u along the wall (1 square = one tile), v up the wall
+      if(plain){ g.fillStyle=it.sk.top; g.beginPath(); g.moveTo(a0.x,a0.y); g.lineTo(a1.x,a1.y); g.lineTo(b1.x,b1.y); g.lineTo(b0.x,b0.y); g.closePath(); g.fill(); } else // texture: u along the wall (1 square = one tile), v up the wall
       texTri(g,tex,[it.L0*tw,tw*it.h],[(it.L0+L)*tw,tw*it.h],[(it.L0+L)*tw,0],a0,a1,b1); texTri(g,tex,[it.L0*tw,tw*it.h],[(it.L0+L)*tw,0],[it.L0*tw,0],a0,b1,b0);
       g.fillStyle=`rgba(0,0,0,${(1-lit).toFixed(3)})`; g.beginPath(); g.moveTo(a0.x,a0.y); g.lineTo(a1.x,a1.y); g.lineTo(b1.x,b1.y); g.lineTo(b0.x,b0.y); g.closePath(); g.fill();
       const gr=g.createLinearGradient(0,Math.max(a0.y,a1.y),0,Math.min(b0.y,b1.y)); gr.addColorStop(0,'rgba(0,0,0,.35)'); gr.addColorStop(.35,'rgba(0,0,0,0)'); g.fillStyle=gr; g.fill();
@@ -5163,12 +5176,13 @@ function draw3d(){
       g.drawImage(im,b.x-ww/2,b.y-hh,ww,hh); }
   }
 }
+const patCache=new Map(); function patFor(g,img){ let p=patCache.get(img); if(!p){ p=g.createPattern(img,'repeat'); patCache.set(img,p); } return p; }
 function texTri(g,img,s0,s1,s2,d0,d1,d2){ // draw a textured triangle: source points s* (image px) → screen points d*
   g.save(); g.beginPath(); g.moveTo(d0.x,d0.y); g.lineTo(d1.x,d1.y); g.lineTo(d2.x,d2.y); g.closePath(); g.clip();
   const [u0,v0]=s0,[u1,v1]=s1,[u2,v2]=s2, den=(u1-u0)*(v2-v0)-(u2-u0)*(v1-v0); if(Math.abs(den)<1e-6){ g.restore(); return; }
   const a=((d1.x-d0.x)*(v2-v0)-(d2.x-d0.x)*(v1-v0))/den, b=((d2.x-d0.x)*(u1-u0)-(d1.x-d0.x)*(u2-u0))/den,
         cc=((d1.y-d0.y)*(v2-v0)-(d2.y-d0.y)*(v1-v0))/den, d=((d2.y-d0.y)*(u1-u0)-(d1.y-d0.y)*(u2-u0))/den;
-  g.transform(a,cc,b,d,d0.x-a*u0-b*v0,d0.y-cc*u0-d*v0); g.fillStyle=g.createPattern(img,'repeat'); g.fillRect(Math.min(u0,u1,u2)-2,Math.min(v0,v1,v2)-2,Math.abs(Math.max(u0,u1,u2)-Math.min(u0,u1,u2))+4,Math.abs(Math.max(v0,v1,v2)-Math.min(v0,v1,v2))+4); g.restore(); }
+  g.transform(a,cc,b,d,d0.x-a*u0-b*v0,d0.y-cc*u0-d*v0); g.fillStyle=patFor(g,img); g.fillRect(Math.min(u0,u1,u2)-2,Math.min(v0,v1,v2)-2,Math.abs(Math.max(u0,u1,u2)-Math.min(u0,u1,u2))+4,Math.abs(Math.max(v0,v1,v2)-Math.min(v0,v1,v2))+4); g.restore(); }
 function drawTok3d(g,o){ const t=o.tok, {x,y,w,h}=o.bb, col=okColor(t.color)?t.color:'#e3ae55', sel=selected===o.id||multi.has(o.id);
   const cx=x+w/2, fw=Math.min(w,h*1.05), fh=h, r=Math.min(fw,fh)/2*.92, cy=y+fh-r-fh*.06, round=(t.shape||'circle')!=='square';
   g.fillStyle='rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(cx,y+fh,r*.9,r*.25,0,0,7); g.fill();
