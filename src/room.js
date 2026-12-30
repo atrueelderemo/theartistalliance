@@ -21,17 +21,18 @@ const CAST_SHAPES = new Set(["ray", "line", "cone", "burst", "self"]);
 const CAST_DMG = new Set(["fire", "cold", "lightning", "thunder", "poison", "acid", "radiant", "necrotic", "force", "psychic"]);
 const MAX_ENV_CHUNKS = 4000;
 // Drawings (pen, line, box, circle with a texture): stored as shapes so they can be moved, changed and deleted.
-const DRAW_TEX = new Set(["ink", "bushes", "trees", "boulders", "water", "grass", "dirt", "sand", "stone", "wood", "stairs"]);
-const DRAW_KINDS = new Set(["pen", "line", "rect", "ellipse", "text"]);
+const DRAW_TEX = new Set(["ink", "bushes", "trees", "boulders", "water", "grass", "dirt", "sand", "stone", "wood", "stairs", "obj"]);
+const DRAW_KINDS = new Set(["pen", "line", "rect", "ellipse", "text", "obj"]);
 const MAX_DRAWS = 3000;
 function cleanDraw(d, by) {
   if (!isObj(d) || !DRAW_KINDS.has(d.kind) || !DRAW_TEX.has(d.tex) || !Array.isArray(d.pts)) return null;
   const pts = d.pts.slice(0, d.kind === "pen" ? 4000 : 4).map(Number);
   if (pts.length < 4 || pts.length % 2 || !pts.every((v) => Number.isFinite(v) && Math.abs(v) < 1e5)) return null;
   const w = Number(d.w);
-  return { kind: d.kind, tex: d.tex, pts: pts.map((v) => Math.round(v * 100) / 100), w: Number.isFinite(w) ? Math.max(0.05, Math.min(d.tex === "trees" || d.tex === "boulders" ? 50 : 6, w)) : 0.3,
+  return { kind: d.kind, tex: d.tex, pts: pts.map((v) => Math.round(v * 100) / 100), w: Number.isFinite(w) ? Math.max(0.05, Math.min(d.tex === "trees" || d.tex === "boulders" ? 50 : d.kind === "obj" ? 8 : 6, w)) : 0.3,
     fill: d.fill === true, c: typeof d.c === "string" && /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : "#222222", at: Number.isFinite(Number(d.at)) ? Number(d.at) : Date.now(), by,
     ...(d.kind === "text" ? { txt: String(d.txt ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").slice(0, 300) } : {}),
+    ...(d.kind === "obj" && typeof d.obj === "string" && /^[a-z]{2,12}$/.test(d.obj) ? { obj: d.obj, ...(d.open === true ? { open: true } : {}) } : {}),
     ...(d.hid === true ? { hid: true } : {}), ...(d.lock === true ? { lock: true } : {}),
     ...(typeof d.skin === "string" && /^[a-z]{2,12}$/.test(d.skin) ? { skin: d.skin } : {}),
     ...(Number.isFinite(Number(d.h)) && Number(d.h) > 0 ? { h: Math.max(0.2, Math.min(20, Math.round(Number(d.h) * 10) / 10)) } : {}) };
