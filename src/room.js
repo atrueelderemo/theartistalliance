@@ -383,7 +383,14 @@ export async function handleMessage(store, sockets, ws, raw) {
     case "draw": { // add or change a drawing; players may only change their own
       if (!okId(m.id)) return;
       const key = "draw:" + m.id, cur = await store.get(key), dm = isDM(await getMeta(store), me);
-      if (cur && cur.by !== me.pid && !dm) { send(ws, { t: "draw", id: m.id, d: cur }); return deny(ws, "That drawing is someone else's."); }
+      if (cur && cur.by !== me.pid && !dm) {
+        // anyone may open or close a door or chest that isn't locked; nothing else about it changes
+        if (cur.kind === "obj" && (cur.obj === "door" || cur.obj === "chest") && !cur.lock && isObj(m.d) && typeof m.d.open === "boolean") {
+          const d = { ...cur }; if (m.d.open) d.open = true; else delete d.open;
+          await store.put(key, d); broadcast(sockets, { t: "draw", id: m.id, d }); return;
+        }
+        send(ws, { t: "draw", id: m.id, d: cur }); return deny(ws, cur.lock && (cur.obj === "door" || cur.obj === "chest") ? "It's locked." : "That drawing is someone else's.");
+      }
       if (!cur && (await store.list("draw:")).size >= MAX_DRAWS) return deny(ws, "This table has as many drawings as it can hold.");
       const d = cleanDraw(m.d, cur ? cur.by : me.pid); if (!d) return;
       if (!dm) { if (cur && cur.hid) d.hid = true; else delete d.hid; } // only the DM hides things from players
