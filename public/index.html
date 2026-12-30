@@ -2083,7 +2083,7 @@ const TEX={
 const STAMP_TEX={bushes:1,trees:1,boulders:1};
 const draws=new Map(), drawSeq=new Map(); let drawSeqN=0;
 const drawsLayer=$('#draws'), drawEls=new Map();
-function setPaintMode(k){ if(paintMode==='draw'&&drawTex!=='obj') ls.set('drawTexD',drawTex); paintMode=k; ls.set('paintMode',k); if(k==='objects'){ drawTex='obj'; if(['select','erase','pan'].includes(drawTool)) {} } else if(k==='draw'&&drawTex==='obj'){ drawTex=TEX[ls.get('drawTexD','stone')]?ls.get('drawTexD','stone'):'stone'; } }
+function setPaintMode(k){ if(paintMode==='draw'&&!(drawTex==='obj'||drawTex==='stairs')) ls.set('drawTexD',drawTex); paintMode=k; ls.set('paintMode',k); if(k==='objects'){ if(!(drawTex==='obj'||drawTex==='stairs')) drawTex='obj'; } else if(k==='draw'&&(drawTex==='obj'||drawTex==='stairs')){ const t=ls.get('drawTexD','stone'); drawTex=TEX[t]&&!['obj','stairs'].includes(t)?t:'stone'; } }
 let paintMode=ls.get('paintMode','elements'), drawTool=ls.get('drawTool','pen'), drawTex=TEX[ls.get('drawTex','stone')]?ls.get('drawTex','stone'):'stone';
 let drawFill=TEX[drawTex].fill, drawW=TEX[drawTex].w, drawColor=ls.get('drawColor','#3b2a1a');
 let drawAct=null, drawSel=null, drawSelSet=new Set();
@@ -2482,7 +2482,7 @@ function eraseDrawAt(c){ const id=hitDraw(c); if(!id) return; const d=draws.get(
 function fillDraw(){
   const sel=drawSel&&draws.get(drawSel);
   const texs=el('div',{class:'chips'});
-  for(const k in TEX){ if(k==='obj') continue; const on=(sel?sel.tex:drawTex)===k; const b=el('button',{class:'chip'+(on?' on':''),onclick:()=>{
+  for(const k in TEX){ if(k==='obj'||k==='stairs') continue; const on=(sel?sel.tex:drawTex)===k; const b=el('button',{class:'chip'+(on?' on':''),onclick:()=>{
       if(sel){ putSel(d=>({...d,tex:k,fill:d.kind==='line'?false:d.fill})); selectDraw(drawSel); fillEnv(); return; }
       drawTex=k; ls.set('drawTex',k); drawFill=TEX[k].fill; drawW=TEX[k].w; if(drawTool==='select'||drawTool==='erase'){ drawTool='pen'; ls.set('drawTool','pen'); } fillEnv(); }},[el('span',{class:'texsw',style:`background:${TEX[k].c}`}),document.createTextNode(TEX[k].label)]); texs.append(b); }
   const tools=el('div',{class:'chips'});
@@ -2514,7 +2514,7 @@ function fillDraw(){
     wallSec=el('div',{},[stairNow?el('p',{class:'hint',style:'margin:0 0 10px',text:'Draw stairs from the bottom step to the top (Line or Box). The arrow points up.'}):'',el('div',{class:'sec'},[el('label',{text:stairNow?'Stair look':'Wall look'}),chips]),el('div',{class:'sec'},[el('label',{text:stairNow?'How high they climb':'Wall height'}),hs,hl])]); }
   const hideSec=amDM()?el('div',{class:'sec'},[sel?el('button',{class:'big'+(sel.hid?' gold':''),style:'width:100%',text:sel.hid?'🙈 Hidden from players — tap to show them':'👁 Players can see this — tap to hide it',onclick:()=>{ const d=draws.get(drawSel); if(!d) return; const h=!d.hid; putSel(x=>({...x,hid:h})); renderDraws(); fillEnv(); }})
     :el('label',{class:'tog'},[el('span',{},[el('b',{text:'🙈 Hide new drawings & text from players'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Reveal them later, one at a time'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=hideDrawNew; c.addEventListener('change',()=>{ hideDrawNew=c.checked; ls.set('hideDrawNew',hideDrawNew); }); return c; })()])]):'';
-  const objNow=sel?sel.kind==='obj':drawTex==='obj';
+  const objNow=sel?sel.kind==='obj':drawTex==='obj', objTab=paintMode==='objects';
   const inkNow=sel?sel.tex==='ink':drawTex==='ink', cols=el('div',{class:'swatches',style:'margin-top:6px'});
   for(const col of ['#3b2a1a','#111111','#ffffff',...COLORS]) cols.append(el('button',{class:'sw'+(((sel?sel.c:drawColor)===col)?' on':''),style:`background:${col}`,title:col,onclick:()=>{ if(sel){ putSel(d=>({...d,c:col})); } else { drawColor=col; ls.set('drawColor',col); } fillEnv(); }}));
   const hint={select:sel?'Drag it to move it (snaps to whole squares with snapping on). Change it below.':'Tap a drawing to select it.',pen:'Draw a line freehand, like a marker — a river, a hedge, a winding wall. Set how thick below.',lasso:'Draw around an area; when you let go it fills with the texture — a pond, a forest, a field.',line:'Drag a straight line — great for walls. With snapping on it snaps to grid corners.',rect:'Drag a box. Filled for floors, ponds, fields; Outline for a room’s walls or a fence.',ellipse:'Drag a circle or oval — a pond, a grove, a round tower.',erase:'Tap or drag over drawings to delete them.',pan:'Drag to move around the map.'}[drawTool];
@@ -2527,12 +2527,12 @@ function fillDraw(){
       el('p',{class:'hint',style:'margin:6px 0 0',text:sel.lock?'It can’t be dragged or erased until you unlock it.':'Drag it to move it. Lock it so it can’t be moved or erased by accident.'}),
       el('div',{class:'row',style:'margin-top:10px'},[el('button',{class:'big',text:'🗑 Delete it',disabled:sel.lock?'disabled':null,onclick:()=>{ delSel(); renderDraws(); fillEnv(); }}),el('button',{class:'big',text:'Done',onclick:()=>{ drawSel=null; renderDraws(); fillEnv(); }})])]):'',
     hideSec,
-    objNow||(isText&&sel)?'':el('div',{class:'sec'},[el('label',{text:sel?'Change texture':'Texture'}),texs]),
-    objNow?objPanel(sel||null):'',
-    sel||objNow?'':el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
+    objTab||objNow||(isText&&sel)||(sel&&sel.tex==='stairs')?'':el('div',{class:'sec'},[el('label',{text:sel?'Change texture':'Texture'}),texs]),
+    objNow||(objTab&&!sel)?objPanel(objNow?sel||null:null):'',
+    sel||objNow||objTab?'':el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
     textSec,
     objNow?'':wallSec,
-    shapeTool&&!isText&&!objNow?el('div',{class:'sec'},[el('label',{text:'Shape'}),fills]):'',
+    shapeTool&&!isText&&!objNow&&!stairNow?el('div',{class:'sec'},[el('label',{text:'Shape'}),fills]):'',
     showW&&!objNow?el('div',{class:'sec'},[el('label',{text:texNow==='trees'?'Tree size':texNow==='boulders'?'Boulder size':'Thickness'}),sl,wl]):'',
     inkNow||isText?el('div',{class:'sec'},[el('label',{text:isText?'Text color':'Ink color'}),cols]):'',
     amDM()&&draws.size?clearAll:'');
@@ -2921,7 +2921,7 @@ function pointerEnd(e){
         if(od.lock&&!amDM()&&od.by!==myPid){ toast(`🔒 ${String(what).replace(/[<>&]/g,'').slice(0,30)} is locked.`); }
         else { putDraw(oid,{...od,open:!od.open}); renderDraws(); toast(`${od.obj==='door'?'🚪':'🧰'} ${od.open?'Closed':'Opened'} ${String(what).replace(/[<>&]/g,'').slice(0,30)}`); }
         gesture=null; return; } }
-    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&draws.size){ const hid=hitDraw(toCells(e.clientX,e.clientY)); if(hid&&canEditDraw(draws.get(hid))){ setPaintMode(draws.get(hid).kind==='obj'?'objects':'draw'); drawTool='select'; selectDraw(hid); select(null); showEnv(); gesture=null; return; } }
+    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&draws.size){ const hid=hitDraw(toCells(e.clientX,e.clientY)); if(hid&&canEditDraw(draws.get(hid))){ setPaintMode(draws.get(hid).kind==='obj'||draws.get(hid).tex==='stairs'?'objects':'draw'); drawTool='select'; selectDraw(hid); select(null); showEnv(); gesture=null; return; } }
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))){ if(mode==='map'){ if(selMap&&!(e.target.closest&&e.target.closest('.mapitem'))){ selMap=null; fillMap(); render(); } } else select(null); }
     gesture=null;
   } else if(gesture.type==='pinch'){
@@ -4202,7 +4202,7 @@ function envSelDelete(){ if(!envSel) return; const S=envSel.cells; envBegin(); f
 function fillEnv(){
   if(mode!=='env') return; pbody.textContent='';
   pbody.append(el('div',{class:'paintseg'},[['elements','✨ Elements'],['objects','🏛 Objects'],['draw','🖌 Draw']].map(([k,l])=>el('button',{class:'chip'+(paintMode===k?' on':''),text:l,onclick:()=>{ setPaintMode(k); setEnvSel(null); drawSel=null; renderDraws(); render(); fillEnv(); }}))));
-  if(paintMode==='draw'||paintMode==='objects'){ if(paintMode==='objects'&&drawTex!=='obj') drawTex='obj'; if(paintMode==='draw'&&drawTex==='obj') drawTex=TEX[ls.get('drawTexD','stone')]?ls.get('drawTexD','stone'):'stone'; fillDraw(); return; }
+  if(paintMode==='draw'||paintMode==='objects'){ if(paintMode==='objects'&&!(drawTex==='obj'||drawTex==='stairs')) drawTex='obj'; if(paintMode==='draw'&&(drawTex==='obj'||drawTex==='stairs')) drawTex=TEX[ls.get('drawTexD','stone')]&&!['obj','stairs'].includes(ls.get('drawTexD','stone'))?ls.get('drawTexD','stone'):'stone'; fillDraw(); return; }
   envErase=envTool==='erase';
   const kinds=el('div',{class:'chips'});
   for(const k in ENV_KINDS) kinds.append(el('button',{class:'chip'+(envType===k?' on':''),text:ENV_KINDS[k].icon+' '+ENV_KINDS[k].label,onclick:()=>{ envType=k; if(envTool==='erase'&&!envEraseAll){} fillEnv(); }}));
@@ -5427,11 +5427,17 @@ function objPanel(sel){ // the Objects part of the Draw panel
   const placing=!['select','erase','pan'].includes(drawTool);
   wrap.append(el('div',{class:'sec'},[el('label',{text:'Tool'}),el('div',{class:'chips'},[['select','👆 Select / move'],['erase','🧽 Erase'],['pan','✋ Move map']].map(([k,l])=>el('button',{class:'chip'+(drawTool===k?' on':''),text:l,onclick:()=>{ drawTool=drawTool===k?'pen':k; ls.set('drawTool',drawTool); renderDraws(); fillEnv(); }}))),el('p',{class:'hint',style:'margin:6px 0 0',text:placing?'Placing: tap the map to put the highlighted object down.':'Pick an object below to place it.'})]));
   const pick=()=>{ drawTool='pen'; ls.set('drawTool','pen'); drawSel=null; renderDraws(); };
-  if(!sel&&libObjs().length){ const row=el('div',{class:'chips'}); for(const it of libObjs()) row.append(el('button',{class:'chip'+(placing&&objTpl&&objTpl.id===it.id?' on':''),text:`${(OBJS[it.data.obj]||{icon:'🏛'}).icon} ${String(it.data.name||'').slice(0,24)}`,onclick:()=>{ objTpl={id:it.id,...it.data}; drawObj=it.data.obj; pick(); fillEnv(); }}));
+  if(sel&&sel.tex==='stairs') return wrap;
+  if(!sel&&libObjs().length){ const row=el('div',{class:'chips'}); for(const it of libObjs()) row.append(el('button',{class:'chip'+(placing&&objTpl&&objTpl.id===it.id?' on':''),text:`${(OBJS[it.data.obj]||{icon:'🏛'}).icon} ${String(it.data.name||'').slice(0,24)}`,onclick:()=>{ objTpl={id:it.id,...it.data}; drawObj=it.data.obj; drawTex='obj'; pick(); fillEnv(); }}));
     wrap.append(el('div',{class:'sec'},[el('label',{text:'Your saved objects'}),row])); }
-  if(!sel){ for(const grp of OBJ_GROUPS){ const row=el('div',{class:'chips'}); for(const [k,o] of Object.entries(OBJS)) if(o.group===grp) row.append(el('button',{class:'chip'+(placing&&!objTpl&&drawObj===k?' on':''),text:`${o.icon} ${o.label}`,onclick:()=>{ objTpl=null; drawObj=k; ls.set('drawObj',k); pick(); fillEnv(); }}));
+  if(!sel){ const st=drawTex==='stairs'&&placing;
+    wrap.append(el('div',{class:'sec'},[el('label',{text:'Building'}),el('div',{class:'chips'},[el('button',{class:'chip'+(st?' on':''),text:'🪜 Stairs',onclick:()=>{ objTpl=null; drawTex='stairs'; drawW=drawW>=.5?drawW:1; if(!['line','rect'].includes(drawTool)){ drawTool='line'; ls.set('drawTool','line'); } drawSel=null; renderDraws(); fillEnv(); }})]),
+      st?el('div',{class:'chips',style:'margin-top:6px'},[['line','╱ Draw as a line'],['rect','▭ Draw as a box']].map(([k,l])=>el('button',{class:'chip'+(drawTool===k?' on':''),text:l,onclick:()=>{ drawTool=k; ls.set('drawTool',k); fillEnv(); }}))):'']));
+  }
+  if(!sel){ for(const grp of OBJ_GROUPS){ const row=el('div',{class:'chips'}); for(const [k,o] of Object.entries(OBJS)) if(o.group===grp) row.append(el('button',{class:'chip'+(placing&&drawTex==='obj'&&!objTpl&&drawObj===k?' on':''),text:`${o.icon} ${o.label}`,onclick:()=>{ objTpl=null; drawObj=k; ls.set('drawObj',k); drawTex='obj'; pick(); fillEnv(); }}));
       wrap.append(el('div',{class:'sec'},[el('label',{text:grp}),row])); }
     wrap.append(el('p',{class:'hint',style:'margin:0 0 10px',text:'Tap the map to place it. Drag while placing to point it a way (doorways: drag along the wall). Shows flat from above, and stands up in the 3D view.'})); }
+  if(!sel&&drawTex==='stairs') return wrap; // stairs have their own look/height/width below
   const cur=sel||{obj:drawObj,w:objScale};
   const sz=el('input',{type:'range',min:'0.3',max:'6',step:'0.1'}); sz.value=num(cur.w,1); const sl=el('span',{class:'hint',style:'margin:4px 0 0',text:`Size ×${num(cur.w,1)}`});
   sz.addEventListener('input',()=>{ const v=Math.round(num(sz.value,1)*10)/10; sl.textContent=`Size ×${v}`; if(!sel){ objScale=v; ls.set('objScale',v); } });
