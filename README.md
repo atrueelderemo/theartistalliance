@@ -28,3 +28,7 @@ After that, every push to `main` redeploys automatically.
 Open the site, enter your name, and tap **Start a new table**. Use **Invite** to copy the table link and send it to your party.
 
 **DM and players.** Whoever starts a table is its DM. The DM controls the maps, fog and turn order and can move every token; players control only their own tokens (a token a player adds is theirs, and the DM can assign any token to a player). The DM can hand the DM role to another player once (Invite → Players & DM); that hand-off is permanent and can't be changed again. These rules are enforced by the server. Each browser gets its own player key (kept in that browser), so opening the table on a new device or browser joins as a new player — so the DM gets a secret **DM code** (Invite panel) to unlock DM on other devices or after losing it. Tables created before roles existed start with no DM and show a **Claim DM** button.
+
+## Third-party code
+
+- [three.js](https://threejs.org) r170 (MIT license, see `public/vendor/three.LICENSE`) powers the 3D view.
