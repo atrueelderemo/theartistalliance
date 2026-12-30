@@ -3135,6 +3135,7 @@ function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').cl
   pbody.append(meTabs('view'),el('p',{class:'hint',style:'margin:0 0 12px',text:'These only change what this device shows. Everyone else keeps their own.'}),
     el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
     el('label',{class:'tog'},[el('span',{},[el('b',{text:'Thicker grid lines when zoomed in'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Off keeps them thin at every zoom'})]),thick]),
+    el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'Water reflections'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Walls, trees, boats and tokens mirrored in water (3D view)'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=waterReflections(); c.addEventListener('change',()=>{ try{ localStorage.setItem('reflections',c.checked?'1':'0'); }catch(_){} draw3dSoon(); }); return c; })()]),
     el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'Flat view'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'The old top-down map instead of 3D'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=!cam.tilt; c.addEventListener('change',()=>{ setCam({tilt:c.checked?0:48}); }); return c; })()])); }
 function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').classList.add('on'); const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
   const OPT=mac?'⌥ Option':'Alt', CMD=mac?'⌘':'Ctrl', K=(...ks)=>el('span',{class:'k'},ks.flatMap((k,i)=>i?[' + ',el('kbd',{text:k})]:[el('kbd',{text:k})]));
@@ -5281,9 +5282,36 @@ function draw3d(){
     if(on){ const gx=num(t.x)+tokW(t)/2, gy=num(t.y)+tokH(t)/2, own=P(gx,gy,0).y; if(on.kind==='obj'){ const F=objFrame(on); dd=Math.max(own,P(F.ax,F.ay,0).y)+.5; } else dd=own+.5; }
     items.push({d:dd,tok:t,id:e.dataset.id,bb:{x:bb.left-r.left,y:bb.top-r.top,w:bb.width,h:bb.height}}); }
   items.sort((a,b)=>a.d-b.d);
+  if(waterReflections()&&!plain) drawReflections(g,items,M,W,H,dpr);
+  drawItems(g,items,P,plain,false);
+}
+function waterReflections(){ try{ return localStorage.getItem('reflections')!=='0'; }catch(_){ return true; } }
+var reflCv=null, maskCv=null;
+function drawReflections(g,items,M,W,H,dpr){
+  const waters=[...draws.values()].filter(d=>d.tex==='water'&&(!d.hid||amDM())); if(!waters.length) return;
+  const c=game.cell, s=view.s, ox=game.offX, oy=game.offY;
+  const Pz=(x,y,z)=>{ const X=view.tx+(ox+x*c)*s, Y=view.ty+(oy+y*c)*s, Z=z*c*s; const w=M.m14*X+M.m24*Y+M.m34*Z+M.m44; return {x:(M.m11*X+M.m21*Y+M.m31*Z+M.m41)/w, y:(M.m12*X+M.m22*Y+M.m32*Z+M.m42)/w, w}; };
+  const Pm=(x,y,z)=>Pz(x,y,-z); // the world flipped under the water's surface
+  maskCv=maskCv||document.createElement('canvas'); reflCv=reflCv||document.createElement('canvas');
+  for(const cv of [maskCv,reflCv]) if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; }
+  const mg=maskCv.getContext('2d'), rg=reflCv.getContext('2d'); if(!mg||!rg) return;
+  mg.setTransform(1,0,0,1,0,0); mg.clearRect(0,0,W,H); mg.setTransform(dpr,0,0,dpr,0,0); mg.fillStyle=mg.strokeStyle='#fff'; mg.lineCap=mg.lineJoin='round';
+  for(const d of waters){ const o=outlinePts(d);
+    if(drawIsFill(d)){ mg.beginPath(); for(let i=0;i<o.length;i+=2){ const q=Pz(o[i],o[i+1],0); i?mg.lineTo(q.x,q.y):mg.moveTo(q.x,q.y); } mg.closePath(); mg.fill(); }
+    else for(let i=0;i+3<o.length;i+=2){ const a=Pz(o[i],o[i+1],0), b=Pz(o[i+2],o[i+3],0), mx=(o[i]+o[i+2])/2, my=(o[i+1]+o[i+3])/2, e1=Pz(mx-.5,my,0), e2=Pz(mx+.5,my,0), e3=Pz(mx,my-.5,0), e4=Pz(mx,my+.5,0);
+      const pps=(Math.hypot(e2.x-e1.x,e2.y-e1.y)+Math.hypot(e4.x-e3.x,e4.y-e3.y))/2; mg.lineWidth=Math.max(1,d.w*pps); mg.beginPath(); mg.moveTo(a.x,a.y); mg.lineTo(b.x,b.y); mg.stroke(); } }
+  rg.setTransform(1,0,0,1,0,0); rg.clearRect(0,0,W,H); rg.setTransform(dpr,0,0,dpr,0,0);
+  drawItems(rg,items,Pm,false,true);
+  rg.setTransform(1,0,0,1,0,0); rg.globalCompositeOperation='destination-in'; rg.drawImage(maskCv,0,0); rg.globalCompositeOperation='source-over';
+  g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha=.42; const t=performance.now(), band=Math.max(3,Math.round(4*dpr));
+  for(let y=0;y<H;y+=band){ const off=Math.sin(y*.045/dpr+t*.0016)*1.6*dpr+Math.sin(y*.13/dpr-t*.0023)*.8*dpr; g.drawImage(reflCv,0,y,W,band,off,y,W,band); } // gentle ripple
+  g.restore();
+  if(!LOWFX){ clearTimeout(drawReflections.t); drawReflections.t=setTimeout(draw3dSoon,70); } // keep the ripple moving (not on iPad, to save battery)
+}
+function drawItems(g,items,P,plain,mirror){ const lx=-.55, ly=-.8;
   for(const o of items){ const it=o.it;
-    if(o.tok){ drawTok3d(g,o); continue; }
-    if(it.ob){ drawObj3d(g,it,P,plain); drawObjTag(g,it,P); continue; }
+    if(o.tok){ if(mirror){ const b=o.bb, yb=b.y+b.h; g.save(); g.translate(0,yb); g.scale(1,-1); g.translate(0,-yb); drawTok3d(g,o,true); g.restore(); } else drawTok3d(g,o); continue; }
+    if(it.ob){ drawObj3d(g,it,P,plain,mirror); if(!mirror) drawObjTag(g,it,P); continue; }
     if(it.st){ const G=it.g, t0=it.i/G.N*G.L, t1=(it.i+1)/G.N*G.L, z0=it.i/G.N*it.H, z1=(it.i+1)/G.N*it.H, hw=G.W/2;
       const Q=(t,o,z)=>P(G.A[0]+G.ux*t+G.nx*o, G.A[1]+G.uy*t+G.ny*o, z), tex=texTile(it.sk.tile), tw=tex.width;
       const r0=Q(t0,-hw,0), r1=Q(t0,hw,0), r2=Q(t0,hw,z1), r3=Q(t0,-hw,z1), p2=Q(t1,hw,z1), p3=Q(t1,-hw,z1);
@@ -5305,6 +5333,7 @@ function draw3d(){
     else { const b=o.b, top=P(it.x,it.y,it.r*(it.tree?3.4:1.5)), hh=Math.hypot(top.x-b.x,top.y-b.y); if(hh<2) continue;
       const im=spriteImg(it.tree?'trees':'boulders',it.v); if(!im.complete) { im.onload=draw3dSoon; continue; }
       const ww=hh*(im.width/im.height)*(it.tree?1:1.1);
+      if(mirror){ g.save(); g.translate(b.x,b.y); g.scale(1,-1); g.drawImage(im,-ww/2,-hh,ww,hh); g.restore(); continue; }
       g.fillStyle='rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(b.x+ww*.12,b.y,ww*.42,ww*.14,0,0,7); g.fill();
       g.drawImage(im,b.x-ww/2,b.y-hh,ww,hh); }
   }
@@ -5316,13 +5345,14 @@ function texTri(g,img,s0,s1,s2,d0,d1,d2){ // draw a textured triangle: source po
   const a=((d1.x-d0.x)*(v2-v0)-(d2.x-d0.x)*(v1-v0))/den, b=((d2.x-d0.x)*(u1-u0)-(d1.x-d0.x)*(u2-u0))/den,
         cc=((d1.y-d0.y)*(v2-v0)-(d2.y-d0.y)*(v1-v0))/den, d=((d2.y-d0.y)*(u1-u0)-(d1.y-d0.y)*(u2-u0))/den;
   g.transform(a,cc,b,d,d0.x-a*u0-b*v0,d0.y-cc*u0-d*v0); g.fillStyle=patFor(g,img); g.fillRect(Math.min(u0,u1,u2)-2,Math.min(v0,v1,v2)-2,Math.abs(Math.max(u0,u1,u2)-Math.min(u0,u1,u2))+4,Math.abs(Math.max(v0,v1,v2)-Math.min(v0,v1,v2))+4); g.restore(); }
-function drawTok3d(g,o){ const t=o.tok, {x,y,w,h}=o.bb, col=okColor(t.color)?t.color:'#e3ae55', sel=selected===o.id||multi.has(o.id);
+function drawTok3d(g,o,refl){ const t=o.tok, {x,y,w,h}=o.bb, col=okColor(t.color)?t.color:'#e3ae55', sel=selected===o.id||multi.has(o.id);
   const cx=x+w/2, fw=Math.min(w,h*1.05), fh=h, r=Math.min(fw,fh)/2*.92, cy=y+fh-r-fh*.06, round=(t.shape||'circle')!=='square';
   g.fillStyle='rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(cx,y+fh,r*.9,r*.25,0,0,7); g.fill();
   g.save(); g.beginPath(); if(round) g.arc(cx,cy,r,0,7); else g.rect(cx-r,cy-r,r*2,r*2); g.clip();
   const im=tokImg(t.img); if(im){ const k=Math.max(r*2/im.width,r*2/im.height); g.drawImage(im,cx-im.width*k/2,cy-im.height*k/2,im.width*k,im.height*k); }
   else { g.fillStyle=col; g.fill(); g.fillStyle='#fff'; g.font=`700 ${Math.max(9,r*.7)}px Cinzel,serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(String(t.name||'?').slice(0,2).toUpperCase(),cx,cy); }
   g.restore(); g.lineWidth=Math.max(2,r*.1); g.strokeStyle=sel?'#f3c66b':col; g.beginPath(); if(round) g.arc(cx,cy,r,0,7); else g.rect(cx-r,cy-r,r*2,r*2); g.stroke();
+  if(refl) return;
   if(num(t.maxHp)>0){ const p=clamp(num(t.hp)/num(t.maxHp),0,1); g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(cx-r,cy+r+3,r*2,4); g.fillStyle=p>.5?'#5fbf6a':p>.25?'#e3ae55':'#e0574f'; g.fillRect(cx-r,cy+r+3,r*2*p,4); }
   if(t.name){ g.font=`600 ${Math.max(10,Math.min(14,r*.45))}px Inter,sans-serif`; g.textAlign='center'; g.textBaseline='top'; const tx=String(t.name).slice(0,18), tw=g.measureText(tx).width+10;
     g.fillStyle='rgba(15,12,18,.8)'; g.fillRect(cx-tw/2,cy+r+9,tw,17); g.fillStyle='#f1e7d6'; g.fillText(tx,cx,cy+r+11); } }
@@ -5387,11 +5417,11 @@ function objFaces(d){ // 3D faces in squares: {pts:[[x,y,z]...], c, n:'top'|'sid
     out.push({pts:top,c:pr.top||pr.c,top:1,hole:pr.hole?{c:objW(F,pr.x,pr.y),r:pr.r*.72*s,z:z1}:null}); }
   return out;
 }
-function drawObj3d(g,it,P,plain){
+function drawObj3d(g,it,P,plain,mirror){
   const faces=objFaces(it.d).map(f=>{ if(f.flame) return f; const sp=f.pts.map(([x,y,z])=>P(x,y,z)); let w=0; for(const q of sp) w+=q.w; return {...f,sp,w:w/sp.length}; });
   faces.sort((a,b)=>(b.w||0)-(a.w||0));
   for(const f of faces){
-    if(f.flame){ const b=P(f.x,f.y,f.z), t=P(f.x,f.y,f.z+f.h), hh=Math.hypot(t.x-b.x,t.y-b.y), fl=1+Math.sin(performance.now()/90)*.08, ww=hh*.7;
+    if(f.flame){ if(mirror) continue; const b=P(f.x,f.y,f.z), t=P(f.x,f.y,f.z+f.h), hh=Math.hypot(t.x-b.x,t.y-b.y), fl=1+Math.sin(performance.now()/90)*.08, ww=hh*.7;
       const gr=g.createRadialGradient(b.x,b.y-hh*.35,0,b.x,b.y-hh*.35,hh*fl); gr.addColorStop(0,'rgba(255,245,190,.95)'); gr.addColorStop(.45,'rgba(255,150,40,.85)'); gr.addColorStop(1,'rgba(220,60,20,0)');
       g.fillStyle=gr; g.beginPath(); g.moveTo(b.x-ww/2,b.y); g.quadraticCurveTo(b.x-ww*.45,b.y-hh*.6,b.x,b.y-hh*fl); g.quadraticCurveTo(b.x+ww*.45,b.y-hh*.6,b.x+ww/2,b.y); g.closePath(); g.fill(); continue; }
     const p=f.pts, ux=p[1][0]-p[0][0], uy=p[1][1]-p[0][1], uz=p[1][2]-p[0][2], vx=p[2][0]-p[0][0], vy=p[2][1]-p[0][1], vz=p[2][2]-p[0][2];
@@ -5399,7 +5429,7 @@ function drawObj3d(g,it,P,plain){
     const lit=f.top?1.05:.55+.45*Math.abs(nx*-.55+ny*-.7+nz*.45);
     g.fillStyle=shadeC(f.c,lit); g.beginPath(); f.sp.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.closePath(); g.fill();
     if(!plain){ g.strokeStyle='rgba(0,0,0,.28)'; g.lineWidth=1; g.stroke(); }
-    if(f.label&&it.d.name){ let [B0,B1,,T0]=f.sp; let T1=f.sp[2]; let ax=B1.x-B0.x, ay=B1.y-B0.y, ux=T0.x-B0.x, uy=T0.y-B0.y; // flip if it would read backwards
+    if(f.label&&it.d.name&&!mirror){ let [B0,B1,,T0]=f.sp; let T1=f.sp[2]; let ax=B1.x-B0.x, ay=B1.y-B0.y, ux=T0.x-B0.x, uy=T0.y-B0.y; // flip if it would read backwards
         if(ax*uy-ay*ux>0){ [B0,B1]=[B1,B0]; [T0,T1]=[T1,T0]; ax=-ax; ay=-ay; ux=T0.x-B0.x; uy=T0.y-B0.y; }
         const La=Math.hypot(ax,ay), Lu=Math.hypot(ux,uy); if(La>20&&Lu>6){ const txt=String(it.d.name).slice(0,40); g.save(); g.transform(ax/La,ay/La,-ux/Lu,-uy/Lu,T0.x,T0.y);
           let fs=Lu*.5; g.font=`700 ${fs}px Cinzel,Georgia,serif`; const tw=g.measureText(txt).width; if(tw>La*.8){ fs*=La*.8/tw; g.font=`700 ${fs}px Cinzel,Georgia,serif`; }
