@@ -3502,6 +3502,20 @@ function fillRide(u,t){
         const q=curPos(cid,c), cz=num(c.size,1); const inside=p.x+z/2>=q.x&&p.x+z/2<=q.x+cz&&p.y+tokH(t)/2>=q.y&&p.y+tokH(t)/2<=q.y+tokH(c);
         saveToken(id,inside?{on:cid}:{on:cid,x:Math.round((q.x+(cz-z)/2)*1000)/1000,y:Math.round((q.y+(cz-z)/2)*1000)/1000}); fillToken(); toast(`🐎 ${String(t.name||'Token').slice(0,24)} ${rideWord(c)[0]} ${String(c.name||'it').slice(0,24)}`); }})); box.append(ch); }
   }
+  if(!on){ // boats and other objects you can stand on
+    const p=curPos(id,t), z=num(t.size,1), zh=tokH(t), cx=p.x+z/2, cy=p.y+zh/2, here=deckAt(cx,cy), hd=here.by&&draws.get(here.by);
+    const objName=d=>String(d.name||(OBJS[d.obj]||{}).label||'it').slice(0,22), icon=d=>(OBJS[d.obj]||{icon:'🪜'}).icon;
+    const free=(x,y)=>![...tokens.entries()].some(([oid,o])=>oid!==id&&!hiddenFromMe(o)&&Math.abs(num(o.x)+num(o.size,1)/2-x)<.5&&Math.abs(num(o.y)+tokH(o)/2-y)<.5);
+    const moveTo=(x,y)=>{ saveToken(id,{x:Math.round((x-z/2)*1000)/1000,y:Math.round((y-zh/2)*1000)/1000}); fillToken(); };
+    if(hd&&hd.kind==='obj'){ box.append(el('div',{class:'row',style:'margin-top:6px'},[el('div',{style:'font-weight:700',text:`${icon(hd)} On ${objName(hd)}`}),can?el('button',{class:'big',style:'flex:none;padding:0 14px',text:'Get off',onclick:()=>{
+        const [x0,y0,x1,y1]=objBox(hd); let best=null; for(let y=Math.floor(y0)-1;y<=Math.ceil(y1)+1;y++) for(let x=Math.floor(x0)-1;x<=Math.ceil(x1)+1;x++){ const sx=x+.5, sy=y+.5; if(deckAt(sx,sy).z>0||!free(sx,sy)) continue; const dd=Math.hypot(sx-cx,sy-cy); if(!best||dd<best[2]) best=[sx,sy,dd]; }
+        if(best){ moveTo(best[0],best[1]); toast(`${String(t.name||'Token').slice(0,24)} got off ${objName(hd)}`); } }}):''])); }
+    else if(can){ const near=[...draws.entries()].filter(([,d])=>d.kind==='obj'&&(!d.hid||amDM())).map(([oid,d])=>{ const [x0,y0,x1,y1]=objBox(d); return [oid,d,Math.max(0,x0-cx,cx-x1,y0-cy,cy-y1)]; })
+        .filter(([oid,d,dd])=>dd<=1.6&&objPrims(d).some(pr=>pr.t==='p'||(pr.t==='b'&&Math.min(pr.w,pr.d)>=.45&&pr.z+pr.h>=.3))).sort((a,b)=>a[2]-b[2]).slice(0,4);
+      if(near.length){ const ch=el('div',{class:'chips',style:'margin-top:6px'}); for(const [oid,d] of near) ch.append(el('button',{class:'chip',text:`${icon(d)} Get on ${objName(d)}`,onclick:()=>{
+          const [x0,y0,x1,y1]=objBox(d); let best=null; for(let y=y0+.25;y<=y1;y+=.5) for(let x=x0+.25;x<=x1;x+=.5){ const dk=deckAt(x,y); if(dk.by!==oid||!free(x,y)) continue; const dd=Math.hypot(x-cx,y-cy)-dk.z*.01; if(!best||dd<best[2]) best=[x,y,dd]; }
+          if(!best){ toast(`No room on ${objName(d)}`); return; } moveTo(best[0],best[1]); toast(`${icon(d)} ${String(t.name||'Token').slice(0,24)} got on ${objName(d)}`); }})); box.append(ch); } }
+  }
   if(can){ const m=el('input',{type:'checkbox'}); m.checked=t.mount===true; m.addEventListener('change',()=>{ saveToken(id,{mount:m.checked}); fillToken(); });
     box.append(el('label',{class:'tog',style:'margin-top:6px'},[el('span',{text:'Can carry riders its own size (e.g. a pony)'}),m])); }
   box.append(el('p',{class:'hint',style:'margin:4px 0 0',text:'Drag a character onto something bigger — a horse, a boat, a dinosaur — and it climbs on. Move the mount and everyone on it comes along. Drag them off to get off.'}));
