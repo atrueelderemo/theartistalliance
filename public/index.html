@@ -398,7 +398,7 @@ body.cam3d .tok{opacity:0}
 #props3d .sp{position:absolute;left:0;top:0;background:center bottom/100% 100% no-repeat;transform-origin:50% 100%}
 #props3d .fogged{display:none}
 body.cam3d #draws .drawing.stamp3d{opacity:.0}
-body.camturned .tok{transform:rotateZ(calc(var(--vrot) * -1))} body.cam3d .tok{transform-origin:50% 92%;transform:rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9))}
+body.camturned .tok{transform:rotateZ(calc(var(--vrot) * -1))} body.cam3d .tok{transform-origin:50% 92%;transform:translateZ(var(--lift,0px)) rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9))}
 body.cam3d .tok.dragging,body.cam3d .tok.rotating{filter:none} @media (min-width:721px){ body:has(#panel.open) #bMine{right:376px} } @media (max-width:720px){ body:has(#panel.open) #bMine{display:none!important} }
 #bAcct .cpic{width:22px;height:22px;border-radius:50%;background:#2a2430 center/cover;border:2px solid var(--pc,#e3ae55);flex:none;display:inline-flex;align-items:center;justify-content:center;font:700 11px Cinzel,serif;color:var(--pc,#e3ae55)}
 .drawing.hidd{opacity:.45;outline:2px dashed rgba(227,174,85,.7);outline-offset:2px}
@@ -2082,6 +2082,7 @@ const TEX={
 const STAMP_TEX={bushes:1,trees:1,boulders:1};
 const draws=new Map(), drawSeq=new Map(); let drawSeqN=0;
 const drawsLayer=$('#draws'), drawEls=new Map();
+function setPaintMode(k){ if(paintMode==='draw'&&drawTex!=='obj') ls.set('drawTexD',drawTex); paintMode=k; ls.set('paintMode',k); if(k==='objects'){ drawTex='obj'; if(['select','erase','pan'].includes(drawTool)) {} } else if(k==='draw'&&drawTex==='obj'){ drawTex=TEX[ls.get('drawTexD','stone')]?ls.get('drawTexD','stone'):'stone'; } }
 let paintMode=ls.get('paintMode','elements'), drawTool=ls.get('drawTool','pen'), drawTex=TEX[ls.get('drawTex','stone')]?ls.get('drawTex','stone'):'stone';
 let drawFill=TEX[drawTex].fill, drawW=TEX[drawTex].w, drawColor=ls.get('drawColor','#3b2a1a');
 let drawAct=null, drawSel=null, drawSelSet=new Set();
@@ -2443,7 +2444,11 @@ function drawMove(e,c){
 }
 function drawUp(cancel){
   const a=drawAct; drawAct=null; if(!a){ return; }
-  if(a.move){ if(!cancel&&(a.dx||a.dy)){ grouped(()=>{ for(const i of a.ids){ const d=draws.get(i); if(d&&canEditDraw(d)) putDraw(i,{...d,pts:d.pts.map((v,k)=>Math.round((v+(k%2?a.dy:a.dx))*100)/100)}); } }); } else renderDraws(); return; }
+  if(a.move){ if(!cancel&&(a.dx||a.dy)){ grouped(()=>{ const carry=new Set(a.ids.filter(i=>{ const d=draws.get(i); return d&&(d.kind==='obj'||d.tex==='stairs'); }));
+      if(carry.size){ const moving=[]; for(const [tid,t] of tokens){ if(!canEdit(t)) continue; const dk=deckAt(num(t.x)+tokW(t)/2,num(t.y)+tokH(t)/2); if(dk.by&&carry.has(dk.by)) moving.push(tid); }
+        const ridingOne=new Set(); for(const tid of moving) for(const r of riders(tid)) ridingOne.add(r); // riders come along with their mount
+        for(const tid of moving){ if(ridingOne.has(tid)) continue; const t=tokens.get(tid); saveToken(tid,{x:Math.round((num(t.x)+a.dx)*100)/100,y:Math.round((num(t.y)+a.dy)*100)/100}); } }
+      for(const i of a.ids){ const d=draws.get(i); if(d&&canEditDraw(d)) putDraw(i,{...d,pts:d.pts.map((v,k)=>Math.round((v+(k%2?a.dy:a.dx))*100)/100)}); } }); } else renderDraws(); return; }
   if(a.erase||cancel){ renderDraws(); return; }
   const d=a.d, q=d.pts;
   if(d.kind==='pen'){ if(q.length<4) q.push(q[0]+.01,q[1]); d.pts=simplify(q,.03).slice(0,4000);
@@ -2451,7 +2456,7 @@ function drawUp(cancel){
   else if(d.kind!=='obj'&&Math.abs(q[2]-q[0])<.05&&Math.abs(q[3]-q[1])<.05){ renderDraws(); return; } // just a tap
   const nid='d'+rid(); grouped(()=>{ putDraw(nid,d); for(const id of coveredBy(d,nid)) delDraw(id); });
 }
-window.__drawCount=()=>draws.size; // for tests
+window.__drawCount=()=>draws.size; window.__draws=()=>[...draws.values()].map(d=>[d.kind,d.obj||d.tex,d.pts.slice(0,4)]); // for tests
 function coversOthers(d){ return d.kind!=='obj'&&d.tex!=='ink'&&d.tex!=='stairs'&&d.kind!=='text'&&!STAMP_TEX[d.tex]; }
 function coveredBy(nd,nid){ // older drawings the new paint hides completely (maps never count)
   if(!coversOthers(nd)) return [];
@@ -2476,7 +2481,7 @@ function eraseDrawAt(c){ const id=hitDraw(c); if(!id) return; const d=draws.get(
 function fillDraw(){
   const sel=drawSel&&draws.get(drawSel);
   const texs=el('div',{class:'chips'});
-  for(const k in TEX){ const on=(sel?sel.tex:drawTex)===k; const b=el('button',{class:'chip'+(on?' on':''),onclick:()=>{
+  for(const k in TEX){ if(k==='obj') continue; const on=(sel?sel.tex:drawTex)===k; const b=el('button',{class:'chip'+(on?' on':''),onclick:()=>{
       if(sel){ putSel(d=>({...d,tex:k,fill:d.kind==='line'?false:d.fill})); selectDraw(drawSel); fillEnv(); return; }
       drawTex=k; ls.set('drawTex',k); drawFill=TEX[k].fill; drawW=TEX[k].w; if(drawTool==='select'||drawTool==='erase'){ drawTool='pen'; ls.set('drawTool','pen'); } fillEnv(); }},[el('span',{class:'texsw',style:`background:${TEX[k].c}`}),document.createTextNode(TEX[k].label)]); texs.append(b); }
   const tools=el('div',{class:'chips'});
@@ -2703,6 +2708,7 @@ function doRender0(){
     const fit=rect?null:tokFit(t), fw=fit?fit.w*sz:sz, fh=fit?fit.h*sz:szh;
     e.style.width=fw+'px'; e.style.height=fh+'px';
     e.style.left=(game.offX+p.x*c+(fit?fit.x*sz:0))+'px'; e.style.top=(game.offY+p.y*c+(fit?fit.y*sz:0))+'px';
+    { const dk=cam.tilt&&draws.size?deckAt(p.x+size/2,p.y+tokH(t)/2):{z:0,by:null}; e.style.setProperty('--lift',(dk.z*c)+'px'); e.dataset.on=dk.by||''; }
     e.style.setProperty('--c',okColor(t.color)?t.color:'#7f8c8d'); e.style.setProperty('--u',Math.min(sz,szh)+'px');
     const face=e.children[0], hp=e.children[1], badge=e.children[2], lbl=e.children[3], dist=e.children[4];
     drawFx(e.children[5],t,sz,c);
@@ -2777,7 +2783,7 @@ vp.addEventListener('pointerdown',e=>{
     if(castAim.c) aimAt(e.clientX,e.clientY); else { const te=pickTok(e); castAim.tok=te?te.dataset.id:null; }
     return;
   }
-  if(ptrs.size===1&&mode==='env'&&paintMode==='draw'&&drawTool!=='pan'){
+  if(ptrs.size===1&&mode==='env'&&(paintMode==='draw'||paintMode==='objects')&&drawTool!=='pan'){
     gesture=null; clearTimeout(lpTimer); const c=toCells(e.clientX,e.clientY);
     if(drawDown(e,c)) return;
     gesture={type:'pan',pid:e.pointerId,sx:e.clientX,sy:e.clientY,tx:view.tx,ty:view.ty,moved:true}; return;
@@ -2908,7 +2914,7 @@ function pointerEnd(e){
   if(!gesture) return;
   if(gesture.type==='pan'&&gesture.pid===e.pointerId){
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&envAny()&&selectEnvAt(toCells(e.clientX,e.clientY))){ paintMode='elements'; envTool='select'; select(null); showEnv(); gesture=null; return; }
-    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&draws.size){ const hid=hitDraw(toCells(e.clientX,e.clientY)); if(hid&&canEditDraw(draws.get(hid))){ paintMode='draw'; drawTool='select'; selectDraw(hid); select(null); showEnv(); gesture=null; return; } }
+    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&draws.size){ const hid=hitDraw(toCells(e.clientX,e.clientY)); if(hid&&canEditDraw(draws.get(hid))){ setPaintMode(draws.get(hid).kind==='obj'?'objects':'draw'); drawTool='select'; selectDraw(hid); select(null); showEnv(); gesture=null; return; } }
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))){ if(mode==='map'){ if(selMap&&!(e.target.closest&&e.target.closest('.mapitem'))){ selMap=null; fillMap(); render(); } } else select(null); }
     gesture=null;
   } else if(gesture.type==='pinch'){
@@ -4139,8 +4145,8 @@ function envSelChange(to){ envChangeOpen=false; if(!envSel||to===envSel.type) re
 function envSelDelete(){ if(!envSel) return; const S=envSel.cells; envBegin(); for(let i=0;i<S.length;i+=2) envSet(envSel.type,S[i],S[i+1],0); envEnd(); envChanged(); queueEnvSend(); setEnvSel(null); fillEnv(); }
 function fillEnv(){
   if(mode!=='env') return; pbody.textContent='';
-  pbody.append(el('div',{class:'paintseg'},[['elements','✨ Elements'],['draw','🖌 Draw']].map(([k,l])=>el('button',{class:'chip'+(paintMode===k?' on':''),text:l,onclick:()=>{ paintMode=k; ls.set('paintMode',k); setEnvSel(null); drawSel=null; renderDraws(); render(); fillEnv(); }}))));
-  if(paintMode==='draw'){ fillDraw(); return; }
+  pbody.append(el('div',{class:'paintseg'},[['elements','✨ Elements'],['objects','🏛 Objects'],['draw','🖌 Draw']].map(([k,l])=>el('button',{class:'chip'+(paintMode===k?' on':''),text:l,onclick:()=>{ setPaintMode(k); setEnvSel(null); drawSel=null; renderDraws(); render(); fillEnv(); }}))));
+  if(paintMode==='draw'||paintMode==='objects'){ if(paintMode==='objects'&&drawTex!=='obj') drawTex='obj'; if(paintMode==='draw'&&drawTex==='obj') drawTex=TEX[ls.get('drawTexD','stone')]?ls.get('drawTexD','stone'):'stone'; fillDraw(); return; }
   envErase=envTool==='erase';
   const kinds=el('div',{class:'chips'});
   for(const k in ENV_KINDS) kinds.append(el('button',{class:'chip'+(envType===k?' on':''),text:ENV_KINDS[k].icon+' '+ENV_KINDS[k].label,onclick:()=>{ envType=k; if(envTool==='erase'&&!envEraseAll){} fillEnv(); }}));
@@ -5215,11 +5221,13 @@ function draw3d(){
   }
   // tokens: draw them where the (invisible) real token stands, so taps still land on them
   for(const e of tokLayer.children){ if(!e.classList.contains('tok')||e.style.display==='none') continue; const t=tokens.get(e.dataset.id); if(!t) continue; const bb=e.getBoundingClientRect(); if(!bb.width) continue;
-    items.push({d:bb.bottom-r.top-bb.height*.08,tok:t,id:e.dataset.id,bb:{x:bb.left-r.left,y:bb.top-r.top,w:bb.width,h:bb.height}}); }
+    let dd=bb.bottom-r.top-bb.height*.08; const on=e.dataset.on&&draws.get(e.dataset.on);
+    if(on){ const gx=num(t.x)+tokW(t)/2, gy=num(t.y)+tokH(t)/2, own=P(gx,gy,0).y; if(on.kind==='obj'){ const F=objFrame(on); dd=Math.max(own,P(F.ax,F.ay,0).y)+.5; } else dd=own+.5; }
+    items.push({d:dd,tok:t,id:e.dataset.id,bb:{x:bb.left-r.left,y:bb.top-r.top,w:bb.width,h:bb.height}}); }
   items.sort((a,b)=>a.d-b.d);
   for(const o of items){ const it=o.it;
     if(o.tok){ drawTok3d(g,o); continue; }
-    if(it.ob){ drawObj3d(g,it,P,plain); continue; }
+    if(it.ob){ drawObj3d(g,it,P,plain); drawObjTag(g,it,P); continue; }
     if(it.st){ const G=it.g, t0=it.i/G.N*G.L, t1=(it.i+1)/G.N*G.L, z0=it.i/G.N*it.H, z1=(it.i+1)/G.N*it.H, hw=G.W/2;
       const Q=(t,o,z)=>P(G.A[0]+G.ux*t+G.nx*o, G.A[1]+G.uy*t+G.ny*o, z), tex=texTile(it.sk.tile), tw=tex.width;
       const r0=Q(t0,-hw,0), r1=Q(t0,hw,0), r2=Q(t0,hw,z1), r3=Q(t0,-hw,z1), p2=Q(t1,hw,z1), p3=Q(t1,-hw,z1);
@@ -5273,9 +5281,9 @@ const OBJS={
     p.push(d.open?{t:'b',x:-.37,y:.38,z:0,w:.07,d:.76,h:1.46,c:WOOD}:{t:'b',x:0,y:0,z:0,w:.82,d:.07,h:1.46,c:WOOD}); return p; }},
   arch:{label:'Archway',icon:'⛩',group:'Doors',skin:1,make:d=>{ const f=STONE_C(d); return [{t:'b',x:-.55,y:0,z:0,w:.26,d:.45,h:1.6,c:f},{t:'b',x:.55,y:0,z:0,w:.26,d:.45,h:1.6,c:f},{t:'b',x:-.36,y:0,z:1.5,w:.3,d:.45,h:.35,c:f},{t:'b',x:.36,y:0,z:1.5,w:.3,d:.45,h:.35,c:f},{t:'b',x:0,y:0,z:1.72,w:1.4,d:.45,h:.25,c:f}]; }},
   rowboat:{label:'Rowboat',icon:'🛶',group:'Boats',make:()=>{ const hull=[[0,1.35],[.35,1.0],[.55,.3],[.55,-.6],[.42,-1.2],[-.42,-1.2],[-.55,-.6],[-.55,.3],[-.35,1.0]];
-    return [{t:'p',pts:hull,z:0,h:.45,k:.55,c:WOOD,top:'#5b3b20'},{t:'b',x:0,y:.45,z:.18,w:1.0,d:.18,h:.12,c:'#8d6440'},{t:'b',x:0,y:-.45,z:.18,w:1.0,d:.18,h:.12,c:'#8d6440'},{t:'b',x:-.75,y:0,z:.35,w:.06,d:1.4,h:.05,c:'#9a7650'},{t:'b',x:.75,y:0,z:.35,w:.06,d:1.4,h:.05,c:'#9a7650'}]; }},
+    return [{t:'p',pts:hull,z:0,h:.45,k:.55,c:WOOD,top:'#5b3b20',label:[2,6],deck:.3},{t:'b',x:0,y:.45,z:.18,w:1.0,d:.18,h:.12,c:'#8d6440'},{t:'b',x:0,y:-.45,z:.18,w:1.0,d:.18,h:.12,c:'#8d6440'},{t:'b',x:-.75,y:0,z:.35,w:.06,d:1.4,h:.05,c:'#9a7650'},{t:'b',x:.75,y:0,z:.35,w:.06,d:1.4,h:.05,c:'#9a7650'}]; }},
   ship:{label:'Ship',icon:'⛵',group:'Boats',make:()=>{ const hull=[[0,4.3],[.9,3.2],[1.4,1.6],[1.45,-1.5],[1.25,-3.4],[-1.25,-3.4],[-1.45,-1.5],[-1.4,1.6],[-.9,3.2]];
-    return [{t:'p',pts:hull,z:0,h:1.2,k:.6,c:'#6b4526',top:'#9a7247'},{t:'b',x:0,y:-2.5,z:1.2,w:2.2,d:1.4,h:.8,c:'#7a5230'},{t:'c',x:0,y:.6,z:1.2,r:.13,h:5.2,c:DARKWOOD},{t:'b',x:0,y:.6,z:2.4,w:2.6,d:.06,h:2.6,c:CLOTH},{t:'b',x:0,y:.6,z:5.0,w:3.0,d:.12,h:.12,c:DARKWOOD},{t:'c',x:0,y:2.9,z:1.2,r:.09,h:3,c:DARKWOOD},{t:'b',x:0,y:2.9,z:2.2,w:1.5,d:.05,h:1.5,c:CLOTH}]; }},
+    return [{t:'p',pts:hull,z:0,h:1.2,k:.6,c:'#6b4526',top:'#9a7247',label:[2,6]},{t:'b',x:0,y:-2.5,z:1.2,w:2.2,d:1.4,h:.8,c:'#7a5230'},{t:'c',x:0,y:.6,z:1.2,r:.13,h:5.2,c:DARKWOOD},{t:'b',x:0,y:.6,z:2.4,w:2.6,d:.06,h:2.6,c:CLOTH},{t:'b',x:0,y:.6,z:5.0,w:3.0,d:.12,h:.12,c:DARKWOOD},{t:'c',x:0,y:2.9,z:1.2,r:.09,h:3,c:DARKWOOD},{t:'b',x:0,y:2.9,z:2.2,w:1.5,d:.05,h:1.5,c:CLOTH}]; }},
   table:{label:'Table',icon:'🪵',group:'Furniture',make:()=>[{t:'b',x:0,y:0,z:.66,w:1.5,d:.85,h:.08,c:'#8d6440'},...[[-.65,-.32],[.65,-.32],[-.65,.32],[.65,.32]].map(([x,y])=>({t:'b',x,y,z:0,w:.08,d:.08,h:.66,c:DARKWOOD}))]},
   chair:{label:'Chair',icon:'🪑',group:'Furniture',make:()=>[{t:'b',x:0,y:0,z:.4,w:.46,d:.46,h:.06,c:'#8d6440'},{t:'b',x:0,y:-.2,z:.46,w:.46,d:.06,h:.5,c:'#8d6440'},...[[-.19,-.19],[.19,-.19],[-.19,.19],[.19,.19]].map(([x,y])=>({t:'b',x,y,z:0,w:.06,d:.06,h:.4,c:DARKWOOD}))]},
   bed:{label:'Bed',icon:'🛏',group:'Furniture',make:()=>[{t:'b',x:0,y:0,z:0,w:1,d:2,h:.3,c:DARKWOOD},{t:'b',x:0,y:0,z:.3,w:.94,d:1.94,h:.16,c:'#e8e2d4'},{t:'b',x:0,y:.2,z:.46,w:.96,d:1.3,h:.06,c:'#7b2f2f'},{t:'b',x:0,y:-.72,z:.46,w:.6,d:.3,h:.1,c:'#f4f0e6'},{t:'b',x:0,y:-1.0,z:0,w:1,d:.08,h:.75,c:DARKWOOD}]},
@@ -5306,6 +5314,10 @@ function paintObjFlat(g,d){ // seen from straight above: tops of the shapes, hig
     if(pr.t==='f'){ const [x,y]=objW(F,pr.x,pr.y), gr=g.createRadialGradient(x,y,0,x,y,pr.r*F.s*1.4); gr.addColorStop(0,'#fff3b0'); gr.addColorStop(.5,'#ff9a2e'); gr.addColorStop(1,'rgba(220,60,20,0)'); g.fillStyle=gr; g.fill(); continue; }
     g.fillStyle=shadeC(pr.top||pr.c,.78+Math.min(.3,top*.1)); g.fill(); g.strokeStyle='rgba(15,12,10,.55)'; g.lineWidth=.03*F.s; g.stroke();
     if(pr.hole){ const [x,y]=objW(F,pr.x,pr.y); g.fillStyle='#0e1418'; g.beginPath(); g.arc(x,y,pr.r*.72*F.s,0,7); g.fill(); } }
+  if(d.name){ const boat=(OBJS[d.obj]||{}).group==='Boats', txt=String(d.name).slice(0,40); g.save(); g.translate(F.ax,F.ay);
+    if(boat){ let an=Math.atan2(F.fy,F.fx); if(Math.cos(an)<-.01||(Math.abs(Math.cos(an))<.01&&Math.sin(an)>0)) an+=Math.PI; g.rotate(an); } else g.translate(0,objBox(d)[3]-F.ay+.25);
+    g.scale(.01,.01); const fs=(boat?(d.obj==='ship'?55:24):30)*F.s; g.font=`700 ${fs}px Cinzel,Georgia,serif`; g.textAlign='center'; g.textBaseline='middle';
+    g.lineWidth=fs*.14; g.strokeStyle='rgba(20,14,8,.75)'; g.strokeText(txt,0,0); g.fillStyle='#f5e8c8'; g.fillText(txt,0,0); g.restore(); }
 }
 function objFaces(d){ // 3D faces in squares: {pts:[[x,y,z]...], c, n:'top'|'side', glow}
   const F=objFrame(d), out=[], s=F.s;
@@ -5314,7 +5326,7 @@ function objFaces(d){ // 3D faces in squares: {pts:[[x,y,z]...], c, n:'top'|'sid
     const k=pr.t==='p'?pr.k:1, z0=pr.z*s, z1=(pr.z+pr.h)*s, cu=pr.t==='p'?0:pr.x, cv=pr.t==='p'?0:pr.y;
     const top=poly.map(([u,v])=>{ const [x,y]=objW(F,u,v); return [x,y,z1]; }), bot=poly.map(([u,v])=>{ const [x,y]=objW(F,cu+(u-cu)*k,cv+(v-cv)*k); return [x,y,z0]; });
     if(pr.roof){ const ridge=[objW(F,-.85,0),objW(F,.85,0)]; out.push({pts:[bot[0],bot[1],[ridge[1][0],ridge[1][1],z1],[ridge[0][0],ridge[0][1],z1]],c:pr.c}); out.push({pts:[bot[2],bot[3],[ridge[0][0],ridge[0][1],z1],[ridge[1][0],ridge[1][1],z1]],c:pr.c}); continue; }
-    for(let i=0;i<poly.length;i++){ const j=(i+1)%poly.length; out.push({pts:[bot[i],bot[j],top[j],top[i]],c:pr.c}); }
+    for(let i=0;i<poly.length;i++){ const j=(i+1)%poly.length; out.push({pts:[bot[i],bot[j],top[j],top[i]],c:pr.c,label:pr.label&&pr.label.includes(i)}); }
     out.push({pts:top,c:pr.top||pr.c,top:1,hole:pr.hole?{c:objW(F,pr.x,pr.y),r:pr.r*.72*s,z:z1}:null}); }
   return out;
 }
@@ -5330,9 +5342,28 @@ function drawObj3d(g,it,P,plain){
     const lit=f.top?1.05:.55+.45*Math.abs(nx*-.55+ny*-.7+nz*.45);
     g.fillStyle=shadeC(f.c,lit); g.beginPath(); f.sp.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.closePath(); g.fill();
     if(!plain){ g.strokeStyle='rgba(0,0,0,.28)'; g.lineWidth=1; g.stroke(); }
+    if(f.label&&it.d.name){ let [B0,B1,,T0]=f.sp; let T1=f.sp[2]; let ax=B1.x-B0.x, ay=B1.y-B0.y, ux=T0.x-B0.x, uy=T0.y-B0.y; // flip if it would read backwards
+        if(ax*uy-ay*ux>0){ [B0,B1]=[B1,B0]; [T0,T1]=[T1,T0]; ax=-ax; ay=-ay; ux=T0.x-B0.x; uy=T0.y-B0.y; }
+        const La=Math.hypot(ax,ay), Lu=Math.hypot(ux,uy); if(La>20&&Lu>6){ const txt=String(it.d.name).slice(0,40); g.save(); g.transform(ax/La,ay/La,-ux/Lu,-uy/Lu,T0.x,T0.y);
+          let fs=Lu*.5; g.font=`700 ${fs}px Cinzel,Georgia,serif`; const tw=g.measureText(txt).width; if(tw>La*.8){ fs*=La*.8/tw; g.font=`700 ${fs}px Cinzel,Georgia,serif`; }
+          g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='rgba(245,232,200,.92)'; g.strokeStyle='rgba(30,18,8,.6)'; g.lineWidth=Math.max(1,fs*.08); g.strokeText(txt,La/2,Lu*.5); g.fillText(txt,La/2,Lu*.5); g.restore(); } }
     if(f.hole){ const c=P(f.hole.c[0],f.hole.c[1],f.hole.z), e=P(f.hole.c[0]+f.hole.r,f.hole.c[1],f.hole.z), e2=P(f.hole.c[0],f.hole.c[1]+f.hole.r,f.hole.z);
       g.fillStyle='#0b0f12'; g.beginPath(); g.ellipse(c.x,c.y,Math.max(1,Math.hypot(e.x-c.x,e.y-c.y)),Math.max(1,Math.hypot(e2.x-c.x,e2.y-c.y)),0,0,7); g.fill(); }
   }
+}
+function drawObjTag(g,it,P){ const d=it.d; if(!d.name||(OBJS[d.obj]||{}).group==='Boats') return; const F=objFrame(d), b=P(F.ax,F.ay,0), txt=String(d.name).slice(0,40);
+  g.font='600 13px Inter,sans-serif'; g.textAlign='center'; g.textBaseline='top'; const tw=g.measureText(txt).width+10; g.fillStyle='rgba(15,12,18,.8)'; g.fillRect(b.x-tw/2,b.y+6,tw,18); g.fillStyle='#f1e7d6'; g.fillText(txt,b.x,b.y+9); }
+// what something stands on: deck height (squares) at a spot, and which drawing holds it up
+function deckAt(x,y){ let best=0, by=null;
+  for(const [id,d] of draws){ if(d.hid&&!amDM()) continue;
+    if(d.kind==='obj'){ const F=objFrame(d); const dx=x-F.ax, dy=y-F.ay, u=(dx*F.rx+dy*F.ry)/F.s, v=(dx*F.fx+dy*F.fy)/F.s; if(Math.hypot(u,v)>6) continue;
+      for(const pr of objPrims(d)){ if(pr.t==='f') continue; let inside=false;
+        if(pr.t==='c'){ if(pr.r<.28) continue; inside=Math.hypot(u-pr.x,v-pr.y)<=pr.r; }
+        else { const poly=primPolys(pr); if(pr.t==='b'&&Math.min(pr.w,pr.d)<.2) continue; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,yi]=poly[i],[xj,yj]=poly[j]; if((yi>v)!==(yj>v)&&u<(xj-xi)*(v-yi)/(yj-yi)+xi) inside=!inside; } }
+        if(!inside) continue; const z=(pr.deck!=null?pr.deck:pr.z+(pr.roof?pr.h:pr.h))*F.s; if(z>best){ best=z; by=id; } } }
+    else if(d.tex==='stairs'){ const G=stairGeom(d), px=x-G.A[0], py=y-G.A[1], t=px*G.ux+py*G.uy, o=px*G.nx+py*G.ny; if(t<0||t>G.L||Math.abs(o)>G.W/2) continue;
+      const z=(Math.min(G.N-1,Math.floor(t/G.L*G.N))+1)/G.N*wallHOf(d); if(z>best){ best=z; by=id; } } }
+  return {z:best,by};
 }
 function objPanel(sel){ // the Objects part of the Draw panel
   const wrap=el('div',{});
@@ -5346,7 +5377,10 @@ function objPanel(sel){ // the Objects part of the Draw panel
   sz.addEventListener('input',()=>{ const v=Math.round(num(sz.value,1)*10)/10; sl.textContent=`Size ×${v}`; if(!sel){ objScale=v; ls.set('objScale',v); } });
   sz.addEventListener('change',()=>{ if(sel){ putSel(d=>d.kind==='obj'?{...d,w:Math.round(num(sz.value,1)*10)/10}:d); fillEnv(); } });
   wrap.append(el('div',{class:'sec'},[el('label',{text:'Size'}),sz,sl]));
-  if(sel){ const turn=deg=>putSel(d=>{ if(d.kind!=='obj') return d; const F=objFrame(d), a=Math.atan2(F.fy,F.fx)+deg*Math.PI/180; return {...d,pts:[d.pts[0],d.pts[1],Math.round((d.pts[0]+Math.cos(a))*100)/100,Math.round((d.pts[1]+Math.sin(a))*100)/100]}; });
+  if(sel){ const nm=el('input',{class:'in',maxlength:'40',placeholder:(OBJS[sel.obj]||{}).group==='Boats'?'Name it — painted on the hull':'Name it (optional)',style:'width:100%'}); nm.value=sel.name||'';
+    nm.addEventListener('change',()=>{ const v=nm.value.trim().slice(0,40); putSel(d=>d.kind==='obj'?(v?{...d,name:v}:(()=>{ const c={...d}; delete c.name; return c; })()):d); });
+    wrap.append(el('div',{class:'sec'},[el('label',{text:'Name'}),nm]));
+    const turn=deg=>putSel(d=>{ if(d.kind!=='obj') return d; const F=objFrame(d), a=Math.atan2(F.fy,F.fx)+deg*Math.PI/180; return {...d,pts:[d.pts[0],d.pts[1],Math.round((d.pts[0]+Math.cos(a))*100)/100,Math.round((d.pts[1]+Math.sin(a))*100)/100]}; });
     wrap.append(el('div',{class:'row',style:'margin-bottom:10px'},[el('button',{class:'chip',text:'⟲ Turn left',onclick:()=>{ turn(-45); fillEnv(); }}),el('button',{class:'chip',text:'⟳ Turn right',onclick:()=>{ turn(45); fillEnv(); }})]));
     if(sel.obj==='door') wrap.append(el('button',{class:'big'+(sel.open?' gold':''),style:'width:100%;margin-bottom:10px',text:sel.open?'🚪 Open — tap to close':'🚪 Closed — tap to open',onclick:()=>{ putSel(d=>d.obj==='door'?{...d,open:!d.open}:d); fillEnv(); }})); }
   if((OBJS[cur.obj]||{}).skin){ const curSkin=sel?skinOf(sel):(drawSkin.obj||'stone'), chips=el('div',{class:'chips'});
