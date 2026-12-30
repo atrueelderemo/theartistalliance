@@ -2464,7 +2464,7 @@ function drawMove(e,c){
 function drawUp(cancel){
   const a=drawAct; drawAct=null; if(!a){ return; }
   if(a.move){ if(!cancel&&(a.dx||a.dy)){ grouped(()=>{ const carry=new Set(a.ids.filter(i=>{ const d=draws.get(i); return d&&(d.kind==='obj'||d.tex==='stairs'); }));
-      if(carry.size){ const moving=[]; for(const [tid,t] of tokens){ if(!canEdit(t)) continue; const dk=deckAt(num(t.x)+tokW(t)/2,num(t.y)+tokH(t)/2); if(dk.by&&carry.has(dk.by)) moving.push(tid); }
+      if(carry.size){ const moving=[]; for(const [tid,t] of tokens){ if(!canEdit(t)) continue; const dk=standAt(num(t.x),num(t.y),tokW(t),tokH(t)); if(dk.by&&carry.has(dk.by)) moving.push(tid); }
         const ridingOne=new Set(); for(const tid of moving) for(const r of riders(tid)) ridingOne.add(r); // riders come along with their mount
         for(const tid of moving){ if(ridingOne.has(tid)) continue; const t=tokens.get(tid); saveToken(tid,{x:Math.round((num(t.x)+a.dx)*100)/100,y:Math.round((num(t.y)+a.dy)*100)/100}); } }
       for(const i of a.ids){ const d=draws.get(i); if(d&&canEditDraw(d)) putDraw(i,{...d,pts:d.pts.map((v,k)=>Math.round((v+(k%2?a.dy:a.dx))*100)/100)}); } }); } else renderDraws(); return; }
@@ -2729,7 +2729,7 @@ function doRender0(){
     const fit=rect?null:tokFit(t), fw=fit?fit.w*sz:sz, fh=fit?fit.h*sz:szh;
     e.style.width=fw+'px'; e.style.height=fh+'px';
     e.style.left=(game.offX+p.x*c+(fit?fit.x*sz:0))+'px'; e.style.top=(game.offY+p.y*c+(fit?fit.y*sz:0))+'px';
-    { const dk=cam.tilt&&draws.size?deckAt(p.x+size/2,p.y+tokH(t)/2):{z:0,by:null}; e.style.setProperty('--lift',(dk.z*c)+'px'); e.dataset.on=dk.by||''; }
+    { const dk=cam.tilt&&draws.size?standAt(p.x,p.y,size,tokH(t)):{z:0,by:null}; e.style.setProperty('--lift',(dk.z*c)+'px'); e.dataset.on=dk.by||''; }
     e.style.setProperty('--c',okColor(t.color)?t.color:'#7f8c8d'); e.style.setProperty('--u',Math.min(sz,szh)+'px');
     const face=e.children[0], hp=e.children[1], badge=e.children[2], lbl=e.children[3], dist=e.children[4];
     drawFx(e.children[5],t,sz,c);
@@ -5473,6 +5473,8 @@ function drawObj3d(g,it,P,plain,mirror){
 function drawObjTag(g,it,P){ const d=it.d; if(!d.name||(OBJS[d.obj]||{}).group==='Boats') return; const F=objFrame(d), b=P(F.ax,F.ay,0), txt=String(d.name).slice(0,40);
   g.font='600 13px Inter,sans-serif'; g.textAlign='center'; g.textBaseline='top'; const tw=g.measureText(txt).width+10; g.fillStyle='rgba(15,12,18,.8)'; g.fillRect(b.x-tw/2,b.y+6,tw,18); g.fillStyle='#f1e7d6'; g.fillText(txt,b.x,b.y+9); }
 // what something stands on: deck height (squares) at a spot, and which drawing holds it up
+function standAt(x,y,w,h){ // where a piece stands: the highest deck under its middle, its feet or either side, so a piece on the edge steps up instead of sinking into the hull
+  let b=deckAt(x+w/2,y+h/2); for(const [fx,fy] of [[.5,.9],[.2,.6],[.8,.6],[.5,.15]]){ const d=deckAt(x+w*fx,y+h*fy); if(d.z>b.z) b=d; } return b; }
 function deckAt(x,y){ let best=0, by=null;
   for(const [id,d] of draws){ if(d.hid&&!amDM()) continue;
     if(d.kind==='obj'){ const F=objFrame(d); const dx=x-F.ax, dy=y-F.ay, u=(dx*F.rx+dy*F.ry)/F.s, v=(dx*F.fx+dy*F.fy)/F.s; if(Math.hypot(u,v)>6) continue; const sunk=boatSink(d);
@@ -6059,7 +6061,7 @@ function waterAt(x,y){ const G=scatterGrid; if(G){ const ix=Math.floor((x-G.x0)*
 function boatWet(d,dx,dy){ const F=objFrame(d), hull=objPrims(d).find(p=>p.label); if(!hull) return false; let len=0; for(const q of hull.pts) len=Math.max(len,Math.abs(q[1])); let n=0; for(const k of [-.6,-.3,0,.3,.6]) if(waterAt(F.ax+(dx||0)+F.fx*k*len*F.s,F.ay+(dy||0)+F.fy*k*len*F.s)) n++; return n>=3; }
 function boatSink(d){ const o=OBJS[d.obj]; if(!o||o.group!=='Boats'||!boatWet(d)) return 0; const hull=objPrims(d).find(p=>p.label); return hull.h*.25*objFrame(d).s; }
 function g3Animate(){ const T=G3.T, a=drawAct&&drawAct.move?drawAct:null, now=performance.now()/1000; let busy=false; G3.tokOff=null;
-  if(a&&!a.ride){ a.ride=new Set(); const ids=new Set(a.ids); for(const [tid,t] of tokens){ const dk=deckAt(num(t.x)+tokW(t)/2,num(t.y)+tokH(t)/2); if(dk.by&&ids.has(dk.by)) a.ride.add(tid); } for(const tid of [...a.ride]) for(const r of riders(tid)) a.ride.add(r); }
+  if(a&&!a.ride){ a.ride=new Set(); const ids=new Set(a.ids); for(const [tid,t] of tokens){ const dk=standAt(num(t.x),num(t.y),tokW(t),tokH(t)); if(dk.by&&ids.has(dk.by)) a.ride.add(tid); } for(const tid of [...a.ride]) for(const r of riders(tid)) a.ride.add(r); }
   if(a) G3.tokOff={ids:a.ride,dx:a.rx??a.dx,dy:a.ry??a.dy};
   for(const o of G3.objs||[]){ let dx=0, dy=0; if(a&&a.ids.includes(o.id)){ dx=a.rx??a.dx; dy=a.ry??a.dy; }
     const x=o.F.ax+dx, y=o.F.ay+dy; let dz=0, roll=0;
