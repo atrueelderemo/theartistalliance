@@ -12,7 +12,7 @@
 const USER_RE = /^[a-z0-9_.-]{3,20}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const HEX_KEY = /^[0-9a-f]{32,64}$/;
-const KINDS = new Set(["character", "token", "spell"]);
+const KINDS = new Set(["character", "token", "spell", "object"]);
 const MAX_ITEMS = 300, MAX_ITEM = 40000; // a character with its full sheet
 const MAX_IMGS = 200, MAX_IMG = 3 * 1024 * 1024, CHUNK = 1024 * 1024;
 const ITER = 100000; // PBKDF2 rounds (the most Cloudflare Workers allow)
@@ -61,7 +61,7 @@ async function checkPassword(store, username, u, password) {
 function cleanItem(kind, d) { // keep library items tidy and small
   if (!isObj(d)) return null;
   const out = JSON.parse(JSON.stringify(d));
-  out.name = clean(out.name, 40) || (kind === "spell" ? "Spell" : "Token");
+  out.name = clean(out.name, 40) || (kind === "spell" ? "Spell" : kind === "object" ? "Object" : "Token");
   if (typeof out.notes === "string") out.notes = clean(out.notes, 2000);
   if (typeof out.desc === "string") out.desc = clean(out.desc, 2000);
   return JSON.stringify(out).length <= MAX_ITEM ? out : null;

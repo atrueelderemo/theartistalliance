@@ -2412,7 +2412,7 @@ function drawDown(e,c){
     if(d&&d.kind==='text'&&canEditDraw(d)){ selectDraw(id); if(d.lock){ fillEnv(); renderDraws(); return true; } drawAct={pid:e.pointerId,move:true,id,ids:[id],start:c,dx:0,dy:0}; fillEnv(); renderDraws(); return true; }
     textPrompt(c,e.rawX??e.clientX,e.rawY??e.clientY); return true; }
   if(drawTex==='obj'){ const a={x:snap&&!altHeld?Math.round(c.x*2)/2:Math.round(c.x*100)/100,y:snap&&!altHeld?Math.round(c.y*2)/2:Math.round(c.y*100)/100};
-    drawAct={pid:e.pointerId,k:1,d:{kind:'obj',tex:'obj',obj:drawObj,pts:[a.x,a.y,a.x,a.y],w:objScale,fill:true,c:'#8a7f72',at:Date.now(),by:myPid,...(OBJS[drawObj]&&OBJS[drawObj].skin?{skin:drawSkin.obj||'stone'}:{}),...(amDM()&&hideDrawNew?{hid:true}:{})}}; queueDrawPreview(); return true; }
+    drawAct={pid:e.pointerId,k:1,d:{kind:'obj',tex:'obj',obj:drawObj,pts:[a.x,a.y,a.x,a.y],w:objScale,fill:true,c:'#8a7f72',at:Date.now(),by:myPid,...(OBJS[drawObj]&&OBJS[drawObj].skin?{skin:drawSkin.obj||'stone'}:{}),...(objTpl?objTemplate(objTpl):{}),...(amDM()&&hideDrawNew?{hid:true}:{})}}; queueDrawPreview(); return true; }
   const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood'||drawTex==='stairs')?{skin:drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex),h:drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6)}:{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
   if(drawTool==='pen'||drawTool==='lasso') drawAct={pid:e.pointerId,k:1,lasso:drawTool==='lasso',d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base,...(drawTool==='lasso'?{w:.08,tex:drawTex==='ink'?'ink':drawTex}:{})}};
   else { const a=snapPt(c,drawTool,base.w); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
@@ -3773,9 +3773,10 @@ function fillLibrary(){
       el('button',{class:'big gold',style:'width:100%;margin-bottom:16px',text:'Sign in or create an account',onclick:()=>showAccount()}));
   } else {
     const tabs=el('div',{class:'chips',style:'margin-bottom:14px'});
-    for(const [k,l] of [['looks','Characters & tokens'],['spells','Spells']]) tabs.append(el('button',{class:'chip'+(libTab===k?' on':''),text:l,onclick:()=>{ libTab=k; spellDraft=null; fillLibrary(); }}));
+    for(const [k,l] of [['looks','Characters & tokens'],['objects','Objects'],['spells','Spells']]) tabs.append(el('button',{class:'chip'+(libTab===k?' on':''),text:l,onclick:()=>{ libTab=k; spellDraft=null; fillLibrary(); }}));
     pbody.append(tabs);
     if(libTab==='spells') return fillSpellsTab();
+    if(libTab==='objects') return fillLibObjects();
     const looks=libLooks();
     if(!looks.length) pbody.append(el('p',{class:'hint',text:'Nothing saved yet. Open any token and tap ★ Save to my library.'}));
     for(const look of looks) pbody.append(lookRow(look,()=>libDel(look.id)));
@@ -3786,6 +3787,23 @@ function fillLibrary(){
       pbody.append(lookRow(look,()=>{ const b=bank.slice(); b.splice(i,1); saveBank(b); },account?el('button',{text:'→ Library',title:'Move into your library',onclick:()=>moveBankToLibrary(item,i)}):null)); });
   }
 }
+const libObjs=()=>account?library.filter(i=>i.kind==='object'&&i.data&&OBJS[i.data.obj]):[];
+const objSummary=o=>[(OBJS[o.obj]||{}).label,`×${num(o.w,1)}`,(OBJS[o.obj]||{}).skin&&SKINS[o.skin]?SKINS[o.skin].label:'',o.obj==='door'?(o.open?'open':'closed'):''].filter(Boolean).join(' · ');
+function fillLibObjects(){
+  const items=libObjs();
+  if(!items.length) pbody.append(el('p',{class:'hint',text:'Nothing saved yet. Place an object (Paint › Objects), select it, and tap ★ Save to my library. Then you can drop it on any table.'}));
+  for(const it of items){ let armed=false; const o=it.data;
+    const del=el('button',{text:'✕','aria-label':'Remove',onclick:()=>{ if(!armed){ armed=true; del.textContent='Remove?'; setTimeout(()=>{armed=false;del.textContent='✕';},2500); return; } libDel(it.id); }});
+    pbody.append(el('div',{class:'bankrow'},[el('div',{class:'pic',style:'display:flex;align-items:center;justify-content:center;font-size:22px',text:(OBJS[o.obj]||{icon:'🏛'}).icon}),
+      el('div',{class:'nm'},[el('b',{text:String(o.name||(OBJS[o.obj]||{}).label||'Object').slice(0,40)}),el('small',{text:objSummary(o)})]),
+      el('button',{class:'go',text:'+ Add',onclick:()=>placeLibObj(o)}),del])); }
+}
+function objTemplate(d){ const t={obj:d.obj,w:num(d.w,1)}; if(d.skin) t.skin=d.skin; if(d.name) t.name=String(d.name).slice(0,40); if(d.open) t.open=true; return t; }
+function placeLibObj(o){ if(!roomCode){ toast('Join a table first.'); return; } const c=centerCell(1), x=Math.round(c.x*2)/2+.5, y=Math.round(c.y*2)/2+.5, id='d'+rid();
+  putDraw(id,{kind:'obj',tex:'obj',...objTemplate(o),pts:[x,y,x,y],fill:true,c:'#8a7f72',at:Date.now(),by:myPid,...(amDM()&&hideDrawNew?{hid:true}:{})});
+  toast(`Added ${String(o.name||(OBJS[o.obj]||{}).label||'the object').replace(/[<>&]/g,'').slice(0,30)} to the middle of the map.`); renderDraws(); }
+async function saveObjToLibrary(d){ if(!account){ toast('Sign in to keep a library.'); showAccount(); return; }
+  try{ const t=objTemplate(d); await libPut('object','l'+rid(),{...t,name:t.name||(OBJS[t.obj]||{}).label}); toast(`Saved “${String(t.name||(OBJS[t.obj]||{}).label).replace(/[<>&]/g,'').slice(0,30)}” to your library.`); fillEnv(); }catch(e){ toast('Couldn’t save that. Try again.'); } }
 function lookRow(look,onDelete,extra){
   let armed=false;
   const del=el('button',{text:'✕','aria-label':'Remove',onclick:()=>{ if(!armed){ armed=true; del.textContent='Remove?'; setTimeout(()=>{armed=false;del.textContent='✕';},2500); return; } onDelete(); }});
@@ -5274,7 +5292,7 @@ function drawTok3d(g,o){ const t=o.tok, {x,y,w,h}=o.bb, col=okColor(t.color)?t.c
 /* ---------------- Objects: doorways, boats, furniture, dungeon bits ----------------
    Each object is a few simple shapes in its own little space: u = across, v = the way it faces, z = up (all in squares).
    b = box {x,y,z, w,d,h}, c = upright cylinder {x,y,z, r,h}, p = prism (outline at the top, narrower at the bottom) {pts,z,h,k}. */
-var drawObj=ls.get('drawObj','door'), objScale=num(ls.get('objScale',1),1);
+var drawObj=ls.get('drawObj','door'), objScale=num(ls.get('objScale',1),1), objTpl=null;
 const WOOD='#7a5230', DARKWOOD='#4e331c', IRON='#3b3d42', CLOTH='#d9d2bf', GOLD='#d4a534', STONE_C=d=>(SKINS[skinOf(d)]||SKINS.stone).top;
 const OBJS={
   door:{label:'Doorway',icon:'🚪',group:'Doors',skin:1,make:d=>{ const f=STONE_C(d), p=[{t:'b',x:-.47,y:0,z:0,w:.12,d:.32,h:1.7,c:f},{t:'b',x:.47,y:0,z:0,w:.12,d:.32,h:1.7,c:f},{t:'b',x:0,y:0,z:1.5,w:1.06,d:.32,h:.22,c:f}];
@@ -5369,7 +5387,9 @@ function objPanel(sel){ // the Objects part of the Draw panel
   const wrap=el('div',{});
   const placing=!['select','erase','pan'].includes(drawTool);
   wrap.append(el('div',{class:'sec'},[el('label',{text:'Tool'}),el('div',{class:'chips'},[['place','➕ Place'],['select','👆 Select / move'],['erase','🧽 Erase'],['pan','✋ Move map']].map(([k,l])=>el('button',{class:'chip'+((k==='place'?placing:drawTool===k)?' on':''),text:l,onclick:()=>{ drawTool=k==='place'?'pen':k; ls.set('drawTool',drawTool); if(k==='place') drawSel=null; renderDraws(); fillEnv(); }})))]));
-  if(!sel&&placing){ for(const grp of OBJ_GROUPS){ const row=el('div',{class:'chips'}); for(const [k,o] of Object.entries(OBJS)) if(o.group===grp) row.append(el('button',{class:'chip'+(drawObj===k?' on':''),text:`${o.icon} ${o.label}`,onclick:()=>{ drawObj=k; ls.set('drawObj',k); fillEnv(); }}));
+  if(!sel&&placing&&libObjs().length){ const row=el('div',{class:'chips'}); for(const it of libObjs()) row.append(el('button',{class:'chip'+(objTpl&&objTpl.id===it.id?' on':''),text:`${(OBJS[it.data.obj]||{icon:'🏛'}).icon} ${String(it.data.name||'').slice(0,24)}`,onclick:()=>{ objTpl={id:it.id,...it.data}; drawObj=it.data.obj; fillEnv(); }}));
+    wrap.append(el('div',{class:'sec'},[el('label',{text:'Your saved objects'}),row])); }
+  if(!sel&&placing){ for(const grp of OBJ_GROUPS){ const row=el('div',{class:'chips'}); for(const [k,o] of Object.entries(OBJS)) if(o.group===grp) row.append(el('button',{class:'chip'+(!objTpl&&drawObj===k?' on':''),text:`${o.icon} ${o.label}`,onclick:()=>{ objTpl=null; drawObj=k; ls.set('drawObj',k); fillEnv(); }}));
       wrap.append(el('div',{class:'sec'},[el('label',{text:grp}),row])); }
     wrap.append(el('p',{class:'hint',style:'margin:0 0 10px',text:'Tap the map to place it. Drag while placing to point it a way (doorways: drag along the wall). Shows flat from above, and stands up in the 3D view.'})); }
   const cur=sel||{obj:drawObj,w:objScale};
@@ -5379,7 +5399,7 @@ function objPanel(sel){ // the Objects part of the Draw panel
   wrap.append(el('div',{class:'sec'},[el('label',{text:'Size'}),sz,sl]));
   if(sel){ const nm=el('input',{class:'in',maxlength:'40',placeholder:(OBJS[sel.obj]||{}).group==='Boats'?'Name it — painted on the hull':'Name it (optional)',style:'width:100%'}); nm.value=sel.name||'';
     nm.addEventListener('change',()=>{ const v=nm.value.trim().slice(0,40); putSel(d=>d.kind==='obj'?(v?{...d,name:v}:(()=>{ const c={...d}; delete c.name; return c; })()):d); });
-    wrap.append(el('div',{class:'sec'},[el('label',{text:'Name'}),nm]));
+    wrap.append(el('div',{class:'sec'},[el('label',{text:'Name'}),nm]),el('button',{class:'big',style:'width:100%;margin-bottom:12px',text:'★ Save to my library',onclick:()=>saveObjToLibrary(draws.get(drawSel)||sel)}));
     const turn=deg=>putSel(d=>{ if(d.kind!=='obj') return d; const F=objFrame(d), a=Math.atan2(F.fy,F.fx)+deg*Math.PI/180; return {...d,pts:[d.pts[0],d.pts[1],Math.round((d.pts[0]+Math.cos(a))*100)/100,Math.round((d.pts[1]+Math.sin(a))*100)/100]}; });
     wrap.append(el('div',{class:'row',style:'margin-bottom:10px'},[el('button',{class:'chip',text:'⟲ Turn left',onclick:()=>{ turn(-45); fillEnv(); }}),el('button',{class:'chip',text:'⟳ Turn right',onclick:()=>{ turn(45); fillEnv(); }})]));
     if(sel.obj==='door') wrap.append(el('button',{class:'big'+(sel.open?' gold':''),style:'width:100%;margin-bottom:10px',text:sel.open?'🚪 Open — tap to close':'🚪 Closed — tap to open',onclick:()=>{ putSel(d=>d.obj==='door'?{...d,open:!d.open}:d); fillEnv(); }})); }
