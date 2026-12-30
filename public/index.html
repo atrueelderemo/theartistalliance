@@ -3350,7 +3350,6 @@ function showToken(forceId,host){
     el('button',{class:'chip',style:'flex:none',text:'Reset',onclick:()=>{ saveToken(id,{rot:0}); fillToken(); }})]);
   P.append(
     hasStats?'':tokHead,
-    swapBox,
     rideBox,
     field('Name',name),
     el('div',{class:'sec'},[el('label',{text:'Character image'}),el('div',{class:'row'},[picPrev,picBtn,picRm,file])]),
