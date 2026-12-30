@@ -2095,6 +2095,7 @@ const TEX={
   grass:{label:'Grass',icon:'🌱',fill:true,w:1,c:'#4a7a32'},
   dirt:{label:'Dirt path',icon:'🟫',fill:true,w:1,c:'#7b5b3b'},
   sand:{label:'Sand',icon:'🏖️',fill:true,w:1,c:'#d9c28e'},
+  terrain:{label:'⛰ Terrain (hill / pit)',icon:'⛰',fill:true,w:2,c:'#6f8f4e'},
   stone:{label:'Stone wall',icon:'🧱',fill:false,w:.4,c:'#80848b'},
   wood:{label:'Wooden wall',icon:'🪵',fill:false,w:.3,c:'#8b5a2b'},
 };
@@ -2254,6 +2255,7 @@ function paintStairs(g,d){ const s=stairGeom(d), sk=SKINS[skinOf(d)]||SKINS.ston
 function paintDraw(g,d){
   if(d.tex==='stairs'){ paintStairs(g,d); return; }
   if(d.kind==='obj'){ paintObjFlat(g,d); return; }
+  if(d.tex==='terrain'){ paintTerrain(g,d); return; }
   if(d.kind==='text'){ g.font=TEXT_FONT(d.w); g.textBaseline='top'; g.lineJoin='round'; const lines=textLines(d);
     g.strokeStyle='rgba(10,8,12,.8)'; g.lineWidth=d.w*.16; g.fillStyle=d.c||'#ffffff';
     lines.forEach((l,i)=>{ const y=d.pts[1]+i*d.w*1.25+d.w*.1; g.strokeText(l,d.pts[0],y); g.fillText(l,d.pts[0],y); }); return; }
@@ -2345,7 +2347,7 @@ function drawGroupOf(id){ const u=drawUnits(true).find(([,mem])=>mem.includes(id
 function drawUnits(plain){ // [unitId, [ids], [drawings]] in stacking order
   const list=[...draws.entries()].filter(([,d])=>!d.hid||amDM()).sort((a,b)=>drawLayer(a[1])-drawLayer(b[1])||num(a[1].at)-num(b[1].at));
   const ss=plain?new Set():selSet();
-  const solo=id=>STAMP_TEX[draws.get(id).tex]||draws.get(id).tex==='stairs'||draws.get(id).kind==='obj'||draws.get(id).kind==='text'||(ss.size===1&&ss.has(id));
+  const solo=id=>STAMP_TEX[draws.get(id).tex]||draws.get(id).tex==='terrain'||draws.get(id).tex==='stairs'||draws.get(id).kind==='obj'||draws.get(id).kind==='text'||(ss.size===1&&ss.has(id));
   const keyOf0=d=>(d.hid?'h:':'')+(d.tex==='ink'?'ink'+d.c:d.tex);
   const par=new Map(), find=x=>{ while(par.get(x)!==x){ par.set(x,par.get(par.get(x))); x=par.get(x); } return x; };
   const boxes=new Map(); for(const [id,d] of list) if(!solo(id)){ par.set(id,id); const [x0,y0,x1,y1]=drawBox(d), pd=drawPad(d); boxes.set(id,[x0-pd,y0-pd,x1+pd,y1+pd]); }
@@ -2432,7 +2434,7 @@ function drawDown(e,c){
     textPrompt(c,e.rawX??e.clientX,e.rawY??e.clientY); return true; }
   if(drawTex==='obj'){ const a={x:snap&&!altHeld?Math.round(c.x*2)/2:Math.round(c.x*100)/100,y:snap&&!altHeld?Math.round(c.y*2)/2:Math.round(c.y*100)/100};
     drawAct={pid:e.pointerId,k:1,d:{kind:'obj',tex:'obj',obj:drawObj,pts:[a.x,a.y,a.x,a.y],w:objScale,fill:true,c:'#8a7f72',at:Date.now(),by:myPid,...(OBJS[drawObj]&&OBJS[drawObj].skin?{skin:drawSkin.obj||'stone'}:{}),...(objTpl?objTemplate(objTpl):{}),...(amDM()&&hideDrawNew?{hid:true}:{})}}; queueDrawPreview(); return true; }
-  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood'||drawTex==='stairs')?{skin:drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex),h:drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6)}:{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
+  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood'||drawTex==='stairs')?{skin:drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex),h:drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6)}:{}),...(drawTex==='terrain'?{skin:ls.get('terrSkin','grass'),el:num(ls.get('terrEl',2),2),sl:num(ls.get('terrSl',1.5),1.5)}:{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
   if(drawTool==='pen'||drawTool==='lasso') drawAct={pid:e.pointerId,k:1,lasso:drawTool==='lasso',d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base,...(drawTool==='lasso'?{w:.08,tex:drawTex==='ink'?'ink':drawTex}:{})}};
   else { const a=snapPt(c,drawTool,base.w); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
   queueDrawPreview(); return true;
@@ -2476,7 +2478,7 @@ function drawUp(cancel){
   const nid='d'+rid(); grouped(()=>{ putDraw(nid,d); for(const id of coveredBy(d,nid)) delDraw(id); });
 }
 window.__drawCount=()=>draws.size; window.__g3=()=>G3; window.__scatter=()=>{ const c={}; for(const i of (scatter||[])) c[i.k]=(c[i.k]||0)+1; return c; }; window.__draws=()=>[...draws.values()].map(d=>[d.kind,d.obj||d.tex,d.pts.slice(0,4),d.open?'open':'',d.lock?'lock':'']); // for tests
-function coversOthers(d){ return d.kind!=='obj'&&d.tex!=='ink'&&d.tex!=='stairs'&&d.kind!=='text'&&!STAMP_TEX[d.tex]; }
+function coversOthers(d){ return d.tex!=='terrain'&&d.kind!=='obj'&&d.tex!=='ink'&&d.tex!=='stairs'&&d.kind!=='text'&&!STAMP_TEX[d.tex]; }
 function coveredBy(nd,nid){ // older drawings the new paint hides completely (maps never count)
   if(!coversOthers(nd)) return [];
   const B=drawBox(nd), pb=drawPad(nd), out=[];
@@ -2530,6 +2532,7 @@ function fillDraw(){
     hs.addEventListener('input',()=>{ const v=Math.round(num(hs.value,1.6)*10)/10; hl.textContent=`${v} square${v===1?'':'s'} tall (${Math.round(v*5)} ft) — shows in the 3D view`; if(!sel){ drawWallH[drawTex]=v; ls.set('drawWallH',JSON.stringify(drawWallH)); } });
     hs.addEventListener('change',()=>{ if(sel){ const v=Math.round(num(hs.value,1.6)*10)/10; putSel(d=>isBuilt(d)?{...d,h:v}:d); fillEnv(); } });
     wallSec=el('div',{},[stairNow?el('p',{class:'hint',style:'margin:0 0 10px',text:'Draw stairs from the bottom step to the top (Line or Box). The arrow points up.'}):'',el('div',{class:'sec'},[el('label',{text:stairNow?'Stair look':'Wall look'}),chips]),el('div',{class:'sec'},[el('label',{text:stairNow?'How high they climb':'Wall height'}),hs,hl])]); }
+  if((sel?sel.tex:drawTex)==='terrain'&&!isText) wallSec=terrainSection(sel&&sel.tex==='terrain'?sel:null);
   const hideSec=amDM()?el('div',{class:'sec'},[sel?el('button',{class:'big'+(sel.hid?' gold':''),style:'width:100%',text:sel.hid?'🙈 Hidden from players — tap to show them':'👁 Players can see this — tap to hide it',onclick:()=>{ const d=draws.get(drawSel); if(!d) return; const h=!d.hid; putSel(x=>({...x,hid:h})); renderDraws(); fillEnv(); }})
     :el('label',{class:'tog'},[el('span',{},[el('b',{text:'🙈 Hide new drawings & text from players'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Reveal them later, one at a time'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=hideDrawNew; c.addEventListener('change',()=>{ hideDrawNew=c.checked; ls.set('hideDrawNew',hideDrawNew); }); return c; })()])]):'';
   const objNow=sel?sel.kind==='obj':drawTex==='obj', objTab=paintMode==='objects';
@@ -5475,15 +5478,15 @@ function drawObjTag(g,it,P){ const d=it.d; if(!d.name||(OBJS[d.obj]||{}).group==
 // what something stands on: deck height (squares) at a spot, and which drawing holds it up
 function standAt(x,y,w,h){ // where a piece stands: the highest deck under its middle, its feet or either side, so a piece on the edge steps up instead of sinking into the hull
   let b=deckAt(x+w/2,y+h/2); for(const [fx,fy] of [[.5,.9],[.2,.6],[.8,.6],[.5,.15]]){ const d=deckAt(x+w*fx,y+h*fy); if(d.z>b.z) b=d; } return b; }
-function deckAt(x,y){ let best=0, by=null;
+function deckAt(x,y){ const tz=terrainZ(x,y); let best=tz, by=null;
   for(const [id,d] of draws){ if(d.hid&&!amDM()) continue;
-    if(d.kind==='obj'){ const F=objFrame(d); const dx=x-F.ax, dy=y-F.ay, u=(dx*F.rx+dy*F.ry)/F.s, v=(dx*F.fx+dy*F.fy)/F.s; if(Math.hypot(u,v)>6) continue; const sunk=boatSink(d);
+    if(d.kind==='obj'){ const F=objFrame(d); const dx=x-F.ax, dy=y-F.ay, u=(dx*F.rx+dy*F.ry)/F.s, v=(dx*F.fx+dy*F.fy)/F.s; if(Math.hypot(u,v)>6) continue; const sunk=boatSink(d)-terrainZ(F.ax,F.ay);
       for(const pr of objPrims(d)){ if(pr.t==='f') continue; let inside=false;
         if(pr.t==='c'){ if(pr.r<.28) continue; inside=Math.hypot(u-pr.x,v-pr.y)<=pr.r; }
         else { const poly=primPolys(pr); if(pr.t==='b'&&Math.min(pr.w,pr.d)<.2) continue; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,yi]=poly[i],[xj,yj]=poly[j]; if((yi>v)!==(yj>v)&&u<(xj-xi)*(v-yi)/(yj-yi)+xi) inside=!inside; } }
         if(!inside) continue; const z=(pr.deck!=null?pr.deck:pr.z+(pr.roof?pr.h:pr.h))*F.s-sunk; if(z>best){ best=z; by=id; } } }
     else if(d.tex==='stairs'){ const G=stairGeom(d), px=x-G.A[0], py=y-G.A[1], t=px*G.ux+py*G.uy, o=px*G.nx+py*G.ny; if(t<0||t>G.L||Math.abs(o)>G.W/2) continue;
-      const z=(Math.min(G.N-1,Math.floor(t/G.L*G.N))+1)/G.N*wallHOf(d); if(z>best){ best=z; by=id; } } }
+      const z=(Math.min(G.N-1,Math.floor(t/G.L*G.N))+1)/G.N*wallHOf(d)+terrBase(d); if(z>best){ best=z; by=id; } } }
   return {z:best,by};
 }
 function objPanel(sel){ // the Objects part of the Draw panel
@@ -5562,7 +5565,7 @@ function buildScatter(){
   for(const d of [...draws.values()].filter(d=>GROUND_TEX[d.tex]&&(!d.hid||amDM())).sort((a,b)=>num(a.at)-num(b.at))){ const pth=drawPath(d); g.fillStyle=g.strokeStyle=GC[d.tex]; g.lineCap=g.lineJoin='round'; if(drawIsFill(d)) g.fill(pth); else { g.lineWidth=d.w; g.stroke(pth); } }
   let px; try{ px=g.getImageData(0,0,cv.width,cv.height).data; }catch(_){ scatter=[]; return; } // a picture from elsewhere can't be read
   const W=cv.width, H=cv.height, cls=new Uint8Array(W*H); for(let i=0;i<W*H;i++) cls[i]=px[i*4+3]<128?0:groundClass(px[i*4],px[i*4+1],px[i*4+2]);
-  scatterGrid={x0,y0,R,W,H,cls};
+  scatterGrid={x0,y0,R,W,H,cls,cv};
   const at=(x,y)=>{ const ix=Math.floor((x-x0)*R), iy=Math.floor((y-y0)*R); return ix<0||iy<0||ix>=W||iy>=H?0:cls[iy*W+ix]; };
   const step=lvl===2?(LOWFX?.36:.26):(LOWFX?.48:.38), out=[], cap=g3Lite?1200:LOWFX?(lvl===2?3600:2200):(lvl===2?14000:7000);
   for(let y=y0+step/2;y<y1&&out.length<cap;y+=step) for(let x=x0+step/2;x<x1&&out.length<cap;x+=step){
@@ -5649,12 +5652,12 @@ function g3Setup(T){
   const canvas=el('canvas',{id:'g3'}); vp.append(canvas);
   canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); if(G3){ G3.lost=true; g3Lite=true; const me=G3; setTimeout(()=>{ if(G3===me&&me.lost&&g3Reborn++<2){ try{ me.renderer.dispose(); }catch(_){} me.canvas.remove(); G3=null; scatterKey=''; draw3dSoon(); } },4000); } document.body.classList.remove('g3on'); toast('Graphics ran out of memory — restarting 3D on lighter settings…'); draw3dSoon(); });
   canvas.addEventListener('webglcontextrestored',()=>{ if(!G3) return; G3.lost=false; G3.key=''; G3.instKey=''; scatterKey=''; if(G3.rt){ G3.rt.dispose(); G3.rt=null; } G3.sun.shadow.mapSize.set(1024,1024); if(G3.sun.shadow.map){ G3.sun.shadow.map.dispose(); G3.sun.shadow.map=null; } draw3dSoon(); });
-  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:!LOWFX,powerPreference:'high-performance',preserveDrawingBuffer:false});
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,stencil:true,antialias:!LOWFX,powerPreference:'high-performance',preserveDrawingBuffer:false});
   renderer.setClearColor(0x000000,0); renderer.localClippingEnabled=true; renderer.shadowMap.enabled=true; renderer.shadowMap.type=LOWFX?T.PCFShadowMap:T.PCFSoftShadowMap;
   const scene=new T.Scene(), camera=new T.Camera(); camera.matrixAutoUpdate=false; camera.matrixWorldAutoUpdate=false;
   scene.add(new T.HemisphereLight(0xe6eeff,0x4a4234,1.6));
   const sun=new T.DirectionalLight(0xfff1dc,2.2); sun.castShadow=true; sun.shadow.mapSize.set(g3Lite?1024:LOWFX?1536:2048,g3Lite?1024:LOWFX?1536:2048); sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.02; scene.add(sun); scene.add(sun.target);
-  const catcher=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShadowMaterial({opacity:.34})); catcher.receiveShadow=true; catcher.renderOrder=-1; scene.add(catcher);
+  const catcher=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShadowMaterial({opacity:.34,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc})); catcher.receiveShadow=true; catcher.renderOrder=-1; scene.add(catcher);
   const world=new T.Group(); scene.add(world); const toks=new T.Group(); scene.add(toks);
   G3={T,renderer,scene,camera,sun,catcher,world,toks,canvas,key:'',fogList:[],bills:[],tokMeshes:new Map(),texCache:new Map(),matCache:new Map(),clipPlane:new T.Plane(new T.Vector3(0,0,1),0)};
 }
@@ -5687,7 +5690,7 @@ function g3Block(B,x0,y0,x1,y1,th,z0,z1,u0){ const X0=x0,Y0=-y0,X1=x1,Y1=-y1, L=
   B.quad(b0,a0,A0,B0,[-ux,-uy,0],[0,z0],[th,z0],[th,z1],[0,z1]); // ends
   B.quad(a1,b1,B1,A1,[ux,uy,0],[0,z0],[th,z0],[th,z1],[0,z1]); }
 // ---- build the standing world from the drawings
-function g3Key(){ let k=(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]||GROUND_TEX[d.tex]) k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
+function g3Key(){ let k=(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]||GROUND_TEX[d.tex]||d.tex==='terrain') k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
 function g3Clear(gr){ for(const c of [...gr.children]){ gr.remove(c); c.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isLight&&o.dispose) o.dispose(); const m=o.material; if(m&&m.userData&&m.userData.own){ if(m.map&&m.userData.ownMap) m.map.dispose(); m.dispose(); } }); } }
 function g3Build(){
   const {T,world}=G3; g3Clear(world); G3.fogList=[]; G3.bills=[]; G3.tags=[]; G3.glows=[]; G3.natSpots={}; G3.objs=[]; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; const grow=(x,y)=>{ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); };
@@ -5696,19 +5699,20 @@ function g3Build(){
   for(const [id,d] of draws){ if(d.hid&&!amDM()) continue; const hid=!!d.hid;
     if(isWall(d)){ const sk=SKINS[skinOf(d)], H=wallHOf(d), th=Math.max(.15,d.fill&&d.kind!=='line'?.25:d.w); const B=g3Builder(); let u=0;
       for(const [a,b,c,e] of wallSegs(d)){ g3Block(B,a,b,c,e,th,0,H,u); u+=Math.hypot(c-a,e-b); grow(a,b); grow(c,e); }
-      const mesh=new T.Mesh(B.geo(),g3SkinMat(sk,hid)); mesh.castShadow=mesh.receiveShadow=true; world.add(mesh); const bx=drawBox(d); G3.fogList.push({o:mesh,x:(bx[0]+bx[2])/2,y:(bx[1]+bx[3])/2,box:bx}); }
+      const mesh=new T.Mesh(B.geo(),g3SkinMat(sk,hid)); mesh.castShadow=mesh.receiveShadow=true; mesh.position.z=terrBase(d); world.add(mesh); const bx=drawBox(d); G3.fogList.push({o:mesh,x:(bx[0]+bx[2])/2,y:(bx[1]+bx[3])/2,box:bx}); }
     else if(d.tex==='stairs'){ const G=stairGeom(d), sk=SKINS[skinOf(d)]||SKINS.stone, H=wallHOf(d), B=g3Builder();
       for(let i=0;i<G.N;i++){ const t0=i/G.N*G.L, t1=(i+1)/G.N*G.L, z1=(i+1)/G.N*H; const cx0=G.A[0]+G.ux*t0, cy0=G.A[1]+G.uy*t0, cx1=G.A[0]+G.ux*t1, cy1=G.A[1]+G.uy*t1;
         g3Block(B,cx0,cy0,cx1,cy1,G.W,0,z1,t0); }
-      grow(G.A[0],G.A[1]); grow(G.B[0],G.B[1]); const mesh=new T.Mesh(B.geo(),g3SkinMat(sk,hid)); mesh.castShadow=mesh.receiveShadow=true; world.add(mesh); G3.fogList.push({o:mesh,x:(G.A[0]+G.B[0])/2,y:(G.A[1]+G.B[1])/2}); }
+      grow(G.A[0],G.A[1]); grow(G.B[0],G.B[1]); const mesh=new T.Mesh(B.geo(),g3SkinMat(sk,hid)); mesh.castShadow=mesh.receiveShadow=true; mesh.position.z=terrBase(d); world.add(mesh); G3.fogList.push({o:mesh,x:(G.A[0]+G.B[0])/2,y:(G.A[1]+G.B[1])/2}); }
     else if(d.kind==='obj'){ const grp=g3Object(d,hid,lights<4); if(grp.userData.light) lights++; world.add(grp); const F=objFrame(d); grow(F.ax,F.ay); G3.fogList.push({o:grp,x:F.ax,y:F.ay});
       const tag=g3ObjTag(d); if(tag){ const bb=objBox(d); tag.userData.ax=F.ax; tag.userData.ay=bb[3]+.25; world.add(tag); G3.tags.push(tag); G3.fogList.push({o:tag,x:F.ax,y:F.ay}); }
       const boat=(OBJS[d.obj]||{}).group==='Boats', hull=boat&&objPrims(d).find(p=>p.label); if(boat) grp.traverse(o=>{ if(o.isMesh&&o.material&&!o.material.isMeshBasicMaterial){ o.material=o.material.clone(); o.material.clippingPlanes=[G3.clipPlane]; o.material.userData={own:true}; } });
-      G3.objs.push({id,d,grp,base:grp.matrix.clone(),F,tag,tagX:F.ax,tagY:tag?tag.userData.ay:0,boat,hullH:hull?hull.h:0}); }
+      grp.matrix.elements[14]+=terrainZ(F.ax,F.ay); grp.matrixWorldNeedsUpdate=true; G3.objs.push({id,d,grp,base:grp.matrix.clone(),F,tag,tagX:F.ax,tagY:tag?tag.userData.ay:0,boat,hullH:hull?hull.h:0}); }
     else if(d.tex==='trees'||d.tex==='boulders'){ const k=d.tex+(hid?'h':''), L=G3.natSpots[k]||(G3.natSpots[k]=[]); for(const sp of stampSpots(d)){ L.push(sp); grow(sp[0],sp[1]); } }
   }
   g3BuildNature();
   g3BuildWater();
+  g3BuildTerrain(); if(scatter&&scatter.length&&terrList().length+(G3.terrN||0)){ g3BuildScatter(); } G3.terrN=terrList().length; for(const P of terrList()){ grow(P.box[0],P.box[1]); grow(P.box[2],P.box[3]); }
   if(x0>x1){ x0=-10; y0=-10; x1=40; y1=30; } G3.bounds=[x0-4,y0-4,x1+4,y1+4];
   const [bx0,by0,bx1,by1]=G3.bounds, cx=(bx0+bx1)/2, cy=(by0+by1)/2, R=Math.max(bx1-bx0,by1-by0)/2+6;
   G3.catcher.scale.set(bx1-bx0,by1-by0,1); G3.catcher.position.set(cx,-cy,0.004);
@@ -5783,6 +5787,7 @@ function g3Render(){
   const a=cam.rot*Math.PI/180, R=new T.Vector3(Math.cos(a),Math.sin(a),0);
   for(const b of G3.bills){ const u=b.userData; b.matrixAutoUpdate=false; b.matrix.makeBasis(R,new T.Vector3(0,0,1),R.clone().cross(new T.Vector3(0,0,1))); b.matrix.setPosition(u.bx,-u.by,u.bh/2-u.sink); b.matrixWorldNeedsUpdate=true; }
   for(const f of G3.fogList) f.o.visible=!fogHidesSq(f.x,f.y)||(f.box&&!(fogHidesSq(f.box[0],f.box[1])&&fogHidesSq(f.box[2],f.box[3])));
+  for(const f of G3.terrFog||[]) f.o.visible=!(fogHidesSq(f.box[0],f.box[1])&&fogHidesSq(f.box[2],f.box[3])&&fogHidesSq(f.box[0],f.box[3])&&fogHidesSq(f.box[2],f.box[1])&&fogHidesSq((f.box[0]+f.box[2])/2,(f.box[1]+f.box[3])/2));
   for(const f of G3.waterFog||[]) f.o.visible=!(fogHidesSq(f.box[0],f.box[1])&&fogHidesSq(f.box[2],f.box[3])&&fogHidesSq((f.box[0]+f.box[2])/2,(f.box[1]+f.box[3])/2));
   for(const t of G3.tags||[]){ t.position.set(t.userData.ax,-t.userData.ay,.05); t.rotation.set(0,0,0); t.rotateZ(cam.rot*Math.PI/180); t.rotateX(cam.tilt*.9*Math.PI/180); }
   const sk=scatterKeyNow(); if(sk!==scatterKey){ scatterKey=sk; buildScatter(); g3BuildScatter(); } else if(!G3.inst&&scatter&&scatter.length) g3BuildScatter(); g3PlaceScatter();
@@ -5802,9 +5807,9 @@ function g3MirrorPass(){ const {T,renderer,scene,camera}=G3; if(!G3.water||!G3.w
   if(!G3.rt||G3.rt.width!==w||G3.rt.height!==h){ if(G3.rt) G3.rt.dispose(); G3.rt=new T.WebGLRenderTarget(w,h); G3.rt.texture.colorSpace=T.SRGBColorSpace; }
   const saveP=camera.projectionMatrix.clone(); camera.projectionMatrix.multiply(new T.Matrix4().makeScale(1,1,-1)); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   const flipped=[]; scene.traverse(o=>{ const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; for(const m of ms) if(m&&m.side===T.FrontSide){ m.side=T.BackSide; flipped.push(m); } });
-  G3.water.visible=false; if(G3.ground) G3.ground.visible=false; G3.catcher.visible=false; for(const [,m] of G3.tokMeshes) if(m.userData.lab) m.userData.lab.visible=false; if(G3.inst) G3.inst.visible=false;
+  G3.water.visible=false; if(G3.ground) G3.ground.visible=false; if(G3.terrAux) G3.terrAux.visible=false; G3.catcher.visible=false; for(const [,m] of G3.tokMeshes) if(m.userData.lab) m.userData.lab.visible=false; if(G3.inst) G3.inst.visible=false;
   const sh=renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate=false; renderer.setRenderTarget(G3.rt); renderer.setClearColor(0,0); renderer.clear(); renderer.render(scene,camera); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate=sh;
-  for(const m of flipped) m.side=T.FrontSide; G3.water.visible=true; if(G3.ground) G3.ground.visible=true; G3.catcher.visible=true; if(G3.inst) G3.inst.visible=true;
+  for(const m of flipped) m.side=T.FrontSide; G3.water.visible=true; if(G3.ground) G3.ground.visible=true; if(G3.terrAux) G3.terrAux.visible=true; G3.catcher.visible=true; if(G3.inst) G3.inst.visible=true;
   camera.projectionMatrix.copy(saveP); camera.projectionMatrixInverse.copy(saveP).invert();
   const u=G3.waterMat.uniforms; u.tRefl.value=G3.rt.texture; u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); u.hasRefl.value=1; }
 // Ground detail: thousands of little cards drawn in one go per kind
@@ -5964,7 +5969,7 @@ function natInit(){ if(G3.nat) return G3.nat; const T=G3.T; G3.windU={value:0}; 
   N.mats={}; G3.nat=N; return N; }
 function natInst(geo,mat,items,opt={}){ const T=G3.T, m=new T.InstancedMesh(geo,mat,items.length); m.userData.items=items; m.frustumCulled=false; m.castShadow=!!opt.cast; m.receiveShadow=opt.recv!==false; if(opt.depth) m.customDepthMaterial=opt.depth;
   const col=new T.Color(); items.forEach((it,i)=>{ m.setMatrixAt(i,it.m); if(it.c){ col.setRGB(it.c[0],it.c[1],it.c[2]); m.setColorAt(i,col); } }); if(m.instanceColor) m.instanceColor.needsUpdate=true; return m; }
-function natMat(x,y,z,sx,sy,sz,rot){ const T=G3.T; return new T.Matrix4().compose(new T.Vector3(x,-y,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),rot),new T.Vector3(sx,sy,sz)); }
+function natMat(x,y,z,sx,sy,sz,rot){ const T=G3.T; z+=terrainZ(x,y); return new T.Matrix4().compose(new T.Vector3(x,-y,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),rot),new T.Vector3(sx,sy,sz)); }
 const natH=(x,y,k)=>{ const h=hashStr(((x*97)|0)+':'+((y*97)|0)+':'+k)>>>0; return (h%10007)/10007; };
 function g3BuildNature(){ const T=G3.T, N=natInit(); if(G3.natGrp){ G3.scene.remove(G3.natGrp); G3.natGrp.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); }); } const grp=new T.Group(); G3.natGrp=grp; G3.scene.add(grp);
   for(const hid of [false,true]){ const hk=hid?'h':'';
@@ -5978,7 +5983,7 @@ function g3BuildNature(){ const T=G3.T, N=natInit(); if(G3.natGrp){ G3.scene.rem
   G3.instKey=''; }
 function g3BuildScatter(){ const T=G3.T, N=natInit(); if(G3.inst){ G3.scene.remove(G3.inst); G3.inst.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); }); G3.inst=null; }
   if(!scatter||!scatter.length) return; const grp=new T.Group(), B={}, put=(k,it)=>(B[k]||(B[k]=[])).push(it), col=new T.Color();
-  for(const it of scatter){ const x=it.x, y=it.y, rot=natH(x,y,1)*6.283;
+  for(const it of scatter){ const x=it.x, y=it.y, rot=natH(x,y,1)*6.283; const tp=terrainAt(x,y); if(tp&&(it.k==='lily'||it.k==='reeds'||(tp.skin!=='grass'&&tp.skin!=='same'))) continue;
     if(it.k==='tuft'){ const s=it.h*1.25; let c=[.42,.62,.24]; if(it.c){ col.setRGB(it.c[0]/255,it.c[1]/255,it.c[2]/255,T.SRGBColorSpace); const dry=natH(x,y,2)<.12?1:0; c=[Math.min(1,col.r*1.5+.05+dry*.12),Math.min(1,col.g*1.5+.07+dry*.06),Math.min(1,col.b*1.3+.02)]; }
       put('tuft'+it.v%4,{x,y,m:natMat(x,y,0,s,s,s*(.8+natH(x,y,3)*.5),rot),c}); }
     else if(it.k==='flower'){ const s=it.h*1.05; put('flower'+it.v%4,{x,y,m:natMat(x,y,0,s,s,s,rot)}); }
@@ -6011,7 +6016,7 @@ function gndTex(kind){ const T=G3.T, key='gnd:'+kind; if(G3.texCache.has(key)) r
     for(let i=0;i<(LOWFX?5000:20000);i++){ const v=R(); g.fillStyle=v<.5?`rgba(120,96,60,${.12+R()*.2})`:`rgba(255,246,220,${.12+R()*.25})`; g.fillRect(R()*S,R()*S,1.2*k,1.2*k); }
     g.lineWidth=2.5*k; for(let j=0;j<16;j++){ const y0=j*S/16; g.strokeStyle='rgba(150,124,84,.13)'; g.beginPath(); for(let x=0;x<=S;x+=8) g.lineTo(x,y0+Math.sin(x/S*6.283*2+j)*5*k); g.stroke(); } }
   const t=new T.CanvasTexture(c); t.colorSpace=T.SRGBColorSpace; t.wrapS=t.wrapT=T.RepeatWrapping; t.anisotropy=8; G3.texCache.set(key,t); return t; }
-function gndMat(kind,hid){ const k='gnd:'+kind+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k); const t=gndTex(kind), m=new G3.T.MeshStandardMaterial({map:t,bumpMap:LOWFX?null:t,bumpScale:kind==='sand'?.4:1.2,roughness:1,transparent:hid,opacity:hid?.5:1}); G3.matCache.set(k,m); return m; }
+function gndMat(kind,hid){ const k='gnd:'+kind+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k); const t=gndTex(kind), m=new G3.T.MeshStandardMaterial({map:t,bumpMap:LOWFX?null:t,bumpScale:kind==='sand'?.4:1.2,roughness:1,transparent:hid,opacity:hid?.5:1,stencilWrite:true,stencilRef:1,stencilFunc:G3.T.NotEqualStencilFunc}); G3.matCache.set(k,m); return m; }
 function gndGeo(d){ const T=G3.T, o=outlinePts(d); let geo;
   if(drawIsFill(d)){ const shape=new T.Shape(); for(let i=0;i<o.length;i+=2){ i?shape.lineTo(o[i],-o[i+1]):shape.moveTo(o[i],-o[i+1]); } geo=new T.ShapeGeometry(shape); }
   else { const B=g3Builder(), r=Math.max(.05,d.w/2), U=[0,0]; for(let i=0;i+3<o.length;i+=2){ const ax=o[i],ay=-o[i+1],bx=o[i+2],by=-o[i+3], L=Math.hypot(bx-ax,by-ay)||1e-6, nx=-(by-ay)/L*r, ny=(bx-ax)/L*r;
@@ -6020,7 +6025,7 @@ function gndGeo(d){ const T=G3.T, o=outlinePts(d); let geo;
     geo=B.geo(); }
   const p=geo.attributes.position, uv=new Float32Array(p.count*2); for(let i=0;i<p.count;i++){ uv[i*2]=p.getX(i)/4; uv[i*2+1]=p.getY(i)/4; } geo.setAttribute('uv',new T.BufferAttribute(uv,2)); return geo; }
 function g3WaterMat(){ if(G3.waterMat) return G3.waterMat; const T=G3.T;
-  G3.waterMat=new T.ShaderMaterial({depthWrite:true,
+  G3.waterMat=new T.ShaderMaterial({depthWrite:true,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc,
     uniforms:{tRefl:{value:null},res:{value:new T.Vector2(1,1)},time:{value:0},hasRefl:{value:0},rain:{value:0},uView:{value:new T.Vector3(0,-.7,.7)},uSun:{value:new T.Vector3(-.45,-.62,.95).normalize()},uSunCol:{value:new T.Color(1,.95,.85)},uSky:{value:new T.Color(.45,.62,.85)},uLight:{value:1},uWake:{value:Array.from({length:10},()=>new T.Vector4())}},
     vertexShader:'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader:`uniform sampler2D tRefl; uniform vec2 res; uniform float time, hasRefl, rain, uLight; uniform vec3 uView, uSun, uSunCol, uSky; uniform vec4 uWake[10]; varying vec3 vW;
@@ -6064,15 +6069,81 @@ function g3Animate(){ const T=G3.T, a=drawAct&&drawAct.move?drawAct:null, now=pe
   if(a&&!a.ride){ a.ride=new Set(); const ids=new Set(a.ids); for(const [tid,t] of tokens){ const dk=standAt(num(t.x),num(t.y),tokW(t),tokH(t)); if(dk.by&&ids.has(dk.by)) a.ride.add(tid); } for(const tid of [...a.ride]) for(const r of riders(tid)) a.ride.add(r); }
   if(a) G3.tokOff={ids:a.ride,dx:a.rx??a.dx,dy:a.ry??a.dy};
   for(const o of G3.objs||[]){ let dx=0, dy=0; if(a&&a.ids.includes(o.id)){ dx=a.rx??a.dx; dy=a.ry??a.dy; }
-    const x=o.F.ax+dx, y=o.F.ay+dy; let dz=0, roll=0;
-    if(o.boat){ const wet=boatWet(o.d,dx,dy); if(wet){ const ph=o.F.ax*1.7+o.F.ay*2.3; dz=-o.hullH*o.F.s*.25+(LOWFX?0:Math.sin(now*1.3+ph)*.025*o.F.s); roll=LOWFX?0:Math.sin(now*.9+ph)*.02;
+    const x=o.F.ax+dx, y=o.F.ay+dy; let dz=(dx||dy)?terrainZ(x,y)-terrainZ(o.F.ax,o.F.ay):0, roll=0;
+    if(o.boat){ const wet=boatWet(o.d,dx,dy); if(wet){ const ph=o.F.ax*1.7+o.F.ay*2.3; dz+=-o.hullH*o.F.s*.25+(LOWFX?0:Math.sin(now*1.3+ph)*.025*o.F.s); roll=LOWFX?0:Math.sin(now*.9+ph)*.02;
         if(o.lx==null){ o.lx=x; o.ly=y; } const mv=Math.hypot(x-o.lx,y-o.ly); if(mv>.3*Math.max(1,o.F.s*.6)){ (G3.wakes||(G3.wakes=[])).push({x,y:-y,t:now,s:Math.min(1.6,.6+o.F.s*.4)}); if(G3.wakes.length>10) G3.wakes.shift(); o.lx=x; o.ly=y; } }
       else { o.lx=x; o.ly=y; } }
-    if(a&&a.hold&&a.ids.includes(o.id)&&!dz) dz=.12;
+    if(a&&a.hold&&a.ids.includes(o.id)&&!o.boat) dz+=.12;
     o.grp.matrix.copy(o.base); if(roll) o.grp.matrix.multiply(new T.Matrix4().makeRotationY(roll)); const e=o.grp.matrix.elements; e[12]=o.base.elements[12]+dx; e[13]=o.base.elements[13]-dy; e[14]=o.base.elements[14]+dz; o.grp.matrixWorldNeedsUpdate=true;
     if(o.tag){ o.tag.userData.ax=o.tagX+dx; o.tag.userData.ay=o.tagY+dy; } }
   if(G3.waterMat){ const U=G3.waterMat.uniforms.uWake.value; G3.wakes=(G3.wakes||[]).filter(w=>now-w.t<3.5); for(let i=0;i<10;i++){ const w=G3.wakes[i]; if(w) U[i].set(w.x,w.y,now-w.t,w.s); else U[i].set(0,0,0,0); } if(G3.wakes.length) busy=true; }
   if(busy||a) draw3dSoon(); }
+
+/* ---------------- Terrain: raise or lower an area into hills, cliffs, pits and craters ---------------- */
+const TERR_SKINS={grass:{label:'Grass',c:'#4f8a34'},stone:{label:'Stone',c:'#85878c'},dirt:{label:'Dirt',c:'#7b5b3b'},sand:{label:'Sand',c:'#d9c28e'},snow:{label:'Snow',c:'#e9eef4'},same:{label:'Same as the ground',c:'#6f7f5c'}};
+const terrEl=d=>clamp(num(d.el,2),-10,30), terrSl=d=>clamp(num(d.sl,1.5),0,8), terrSkin=d=>TERR_SKINS[d.skin]?d.skin:'grass';
+var terrCache={key:'',list:[]};
+function terrList(){ const key=drawSeqN+'|'+draws.size+'|'+(amDM()?1:0); if(terrCache.key===key) return terrCache.list; const list=[];
+  for(const [id,d] of draws){ if(d.tex!=='terrain'||(d.hid&&!amDM())) continue; const o=outlinePts(d), closed=drawIsFill(d), pts=[]; for(let i=0;i+1<o.length;i+=2) pts.push([o[i],o[i+1]]);
+    if(pts.length<2) continue; const pad=closed?0:Math.max(.2,d.w/2); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const p of pts){ x0=Math.min(x0,p[0]); y0=Math.min(y0,p[1]); x1=Math.max(x1,p[0]); y1=Math.max(y1,p[1]); }
+    list.push({id,d,pts,closed,half:pad,el:terrEl(d),sl:Math.max(.12,terrSl(d)),skin:terrSkin(d),box:[x0-pad,y0-pad,x1+pad,y1+pad],at:num(d.at)}); }
+  list.sort((a,b)=>a.at-b.at); terrCache={key,list}; return list; }
+function terrSd(P,x,y){ const q=P.pts; let best=1e9, inside=false;
+  for(let i=0,j=q.length-1;i<q.length;j=i++){ const ax=q[j][0], ay=q[j][1], bx=q[i][0], by=q[i][1]; if(!P.closed&&i===0) continue;
+    const dx=bx-ax, dy=by-ay, L=dx*dx+dy*dy, t=L?clamp(((x-ax)*dx+(y-ay)*dy)/L,0,1):0, ex=x-ax-dx*t, ey=y-ay-dy*t, dd=ex*ex+ey*ey; if(dd<best) best=dd;
+    if(P.closed&&(ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax) inside=!inside; }
+  best=Math.sqrt(best); return P.closed?(inside?best:-best):P.half-best; }
+function terrOne(P,x,y){ const b=P.box; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) return 0; const sd=terrSd(P,x,y); if(sd<=0) return 0; const t=Math.min(1,sd/P.sl); return P.el*t*t*(3-2*t); }
+function terrainZ(x,y){ const L=terrList(); if(!L.length) return 0; let z=0; for(const P of L) z+=terrOne(P,x,y); return z; }
+function terrainAt(x,y){ const L=terrList(); let top=null; for(const P of L){ const b=P.box; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) continue; if(terrSd(P,x,y)>0) top=P; } return top; }
+function terrBase(d){ if(!terrList().length) return 0; const b=drawBox(d); return terrainZ((b[0]+b[2])/2,(b[1]+b[3])/2); }
+function paintTerrain(g,d){ const path=drawPath(d), f=drawIsFill(d), sk=TERR_SKINS[terrSkin(d)], e=terrEl(d); g.save(); g.lineJoin=g.lineCap='round';
+  if(f){ g.fillStyle=hexA(sk.c,.55); g.fill(path); g.strokeStyle=e<0?'rgba(20,14,10,.75)':'rgba(255,255,255,.7)'; g.lineWidth=.08; g.setLineDash([.25,.18]); g.stroke(path); }
+  else { g.strokeStyle=hexA(sk.c,.55); g.lineWidth=Math.max(.3,d.w); g.stroke(path); }
+  g.setLineDash([]); const b=drawBox(d), cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2, fs=clamp(Math.min(b[2]-b[0],b[3]-b[1])*.22,.35,1.1), txt=(e<0?'▼ ':'▲ ')+Math.abs(Math.round(e*5))+' ft';
+  g.font=`700 ${fs}px Inter,system-ui,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.lineWidth=fs*.18; g.strokeStyle='rgba(10,8,12,.8)'; g.strokeText(txt,cx,cy); g.fillStyle='#fff'; g.fillText(txt,cx,cy); g.restore(); }
+function terrainSection(sel){ const cur=sel||{el:num(ls.get('terrEl',2),2),sl:num(ls.get('terrSl',1.5),1.5),skin:ls.get('terrSkin','grass')}, e=terrEl(cur), s=terrSl(cur), k=terrSkin(cur);
+  const say=v=>v===0?'Level with the ground':`${Math.abs(v)} square${Math.abs(v)===1?'':'s'} ${v<0?'down':'up'} (${Math.abs(Math.round(v*5))} ft ${v<0?'deep':'high'})`, saySl=v=>v<=.15?'Sheer cliff':`Slopes over ${v} square${v===1?'':'s'} (${Math.round(v*5)} ft)`;
+  const hl=el('span',{class:'hint',style:'margin:4px 0 0',text:say(e)}), hs=el('input',{type:'range',min:'-6',max:'20',step:'0.5'}); hs.value=e;
+  hs.addEventListener('input',()=>{ const v=Math.round(num(hs.value,2)*2)/2; hl.textContent=say(v); if(!sel) ls.set('terrEl',v); });
+  hs.addEventListener('change',()=>{ if(sel){ const v=Math.round(num(hs.value,2)*2)/2; putSel(d=>d.tex==='terrain'?{...d,el:v}:d); fillEnv(); } });
+  const sl=el('span',{class:'hint',style:'margin:4px 0 0',text:saySl(s)}), ss=el('input',{type:'range',min:'0',max:'6',step:'0.25'}); ss.value=s;
+  ss.addEventListener('input',()=>{ const v=Math.round(num(ss.value,1.5)*4)/4; sl.textContent=saySl(v); if(!sel) ls.set('terrSl',v); });
+  ss.addEventListener('change',()=>{ if(sel){ const v=Math.round(num(ss.value,1.5)*4)/4; putSel(d=>d.tex==='terrain'?{...d,sl:v}:d); fillEnv(); } });
+  const chips=el('div',{class:'chips'}); for(const n in TERR_SKINS) chips.append(el('button',{class:'chip'+(k===n?' on':''),onclick:()=>{ if(sel) putSel(d=>d.tex==='terrain'?{...d,skin:n}:d); else ls.set('terrSkin',n); fillEnv(); }},[el('span',{class:'texsw',style:`background:${TERR_SKINS[n].c}`}),document.createTextNode(TERR_SKINS[n].label)]));
+  return el('div',{},[sel?'':el('p',{class:'hint',style:'margin:0 0 10px',text:'Outline an area with Fill area, Box or Circle (or draw a ridge with Pen or Line), then set how far it rises or sinks. It shows in the 3D view; pieces, trees and objects stand on it.'}),
+    el('div',{class:'sec'},[el('label',{text:'Height'}),hs,hl]),el('div',{class:'sec'},[el('label',{text:'Edge'}),ss,sl]),el('div',{class:'sec'},[el('label',{text:'Surface'}),chips])]); }
+function terrTex(kind){ const T=G3.T; if(kind==='stone'||kind==='snow'){ const key='gnd:'+kind; if(G3.texCache.has(key)) return G3.texCache.get(key); const S=LOWFX?256:512, k=S/512, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), R=natRng(kind.length*91+3);
+    const blot=(n,cols,r0,r1)=>{ for(let i=0;i<n;i++){ const x=R()*S, y=R()*S, r=(r0+R()*(r1-r0))*k, col=cols[R()*cols.length|0]; gndWrap(g,S,x,y,r,()=>{ const gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,col.replace('A','.55')); gr.addColorStop(1,col.replace('A','0')); g.fillStyle=gr; g.fillRect(x-r,y-r,r*2,r*2); }); } };
+    if(kind==='stone'){ g.fillStyle='#7f8186'; g.fillRect(0,0,S,S); blot(60,['rgba(96,98,104,A)','rgba(150,150,152,A)','rgba(110,106,100,A)','rgba(70,72,78,A)'],30,110);
+      for(let i=0;i<(LOWFX?3000:11000);i++){ const v=R(); g.fillStyle=v<.5?`rgba(40,40,46,${.15+R()*.3})`:`rgba(205,205,210,${.12+R()*.25})`; g.fillRect(R()*S,R()*S,(1+R()*2)*k,(1+R()*2)*k); }
+      for(let i=0;i<26;i++){ let x=R()*S, y=R()*S; g.strokeStyle=`rgba(38,38,44,${.35+R()*.3})`; g.lineWidth=(.8+R()*1.2)*k; g.beginPath(); g.moveTo(x,y); for(let j=0;j<7;j++){ x+=(R()-.5)*46*k; y+=(R()-.5)*46*k; g.lineTo(x,y); } g.stroke(); } }
+    else { g.fillStyle='#e8edf3'; g.fillRect(0,0,S,S); blot(50,['rgba(255,255,255,A)','rgba(205,216,232,A)','rgba(226,234,244,A)'],40,120); for(let i=0;i<(LOWFX?1500:5000);i++){ g.fillStyle=R()<.5?`rgba(255,255,255,${.4+R()*.5})`:`rgba(170,188,214,${.12+R()*.2})`; g.fillRect(R()*S,R()*S,1.3*k,1.3*k); } }
+    const t=new T.CanvasTexture(c); t.colorSpace=T.SRGBColorSpace; t.wrapS=t.wrapT=T.RepeatWrapping; t.anisotropy=8; G3.texCache.set(key,t); return t; }
+  return gndTex(kind); }
+function terrMat(kind,hid){ const T=G3.T, same=kind==='same'&&scatterGrid&&scatterGrid.cv, k='terr:'+(same?'same'+scatterKey:kind)+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k);
+  let map; if(same){ map=new T.CanvasTexture(scatterGrid.cv); map.colorSpace=T.SRGBColorSpace; map.flipY=false; } else map=terrTex(kind==='same'?'grass':kind);
+  const m=new T.MeshStandardMaterial({map,bumpMap:same||LOWFX?null:map,bumpScale:1.2,roughness:kind==='snow'?.6:1,vertexColors:true,side:T.DoubleSide,transparent:hid,opacity:hid?.6:1});
+  m.userData.gridU={value:.25}; m.onBeforeCompile=sh=>{ sh.uniforms.uGrid=m.userData.gridU;
+    sh.vertexShader='varying vec3 vTW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTW=(modelMatrix*vec4(position,1.0)).xyz;');
+    sh.fragmentShader='varying vec3 vTW; uniform float uGrid;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n vec2 tg=abs(fract(vTW.xy-0.5)-0.5)/max(fwidth(vTW.xy),vec2(0.0001)); float tl=1.0-min(min(tg.x,tg.y),1.0); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.02),tl*uGrid);'); };
+  m.customProgramCacheKey=()=>'terr'; G3.matCache.set(k,m); return m; }
+function g3BuildTerrain(){ const T=G3.T; if(G3.terr){ G3.scene.remove(G3.terr); G3.terr.traverse(o=>o.geometry&&o.geometry.dispose()); } const grp=new T.Group(); G3.terr=grp; G3.scene.add(grp); G3.terrFog=[]; const L=terrList(); let n=0;
+  if(G3.terrAux){ G3.scene.remove(G3.terrAux); G3.terrAux.traverse(o=>o.geometry&&o.geometry.dispose()); } const aux=new T.Group(); G3.terrAux=aux; G3.scene.add(aux);
+  if(L.length){ // cut the ground open exactly along each outline, and give the flat ground a depth so pits can't be seen through it
+    G3.maskMat=G3.maskMat||new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false,side:T.DoubleSide,stencilWrite:true,stencilRef:1,stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.ReplaceStencilOp,stencilZFail:T.ReplaceStencilOp});
+    G3.floorMat=G3.floorMat||new T.MeshBasicMaterial({colorWrite:false,depthWrite:true,side:T.DoubleSide,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc});
+    for(const P of L){ const mk=new T.Mesh(gndGeo(P.d),G3.maskMat); mk.renderOrder=-7; mk.frustumCulled=false; aux.add(mk); }
+    const B=G3.bounds||[-50,-50,90,70], fl=new T.Mesh(new T.PlaneGeometry(1,1),G3.floorMat); fl.scale.set(4000,4000,1); fl.position.set(0,0,-.1); fl.renderOrder=-6; fl.frustumCulled=false; aux.add(fl); }
+  for(const P of L){ const b=P.box, area=Math.max(.01,(b[2]-b[0])*(b[3]-b[1])), step=Math.max(LOWFX?.25:.2,Math.sqrt(area/(LOWFX?3500:9000))), i0=Math.floor(b[0]/step)-1, j0=Math.floor(b[1]/step)-1, nx=Math.ceil(b[2]/step)+1-i0, ny=Math.ceil(b[3]/step)+1-j0;
+    const own=new Float32Array((nx+1)*(ny+1)), zs=new Float32Array((nx+1)*(ny+1)); for(let j=0;j<=ny;j++) for(let i=0;i<=nx;i++){ const x=(i0+i)*step, y=(j0+j)*step, k=j*(nx+1)+i; own[k]=terrSd(P,x,y); zs[k]=terrainZ(x,y); }
+    const pos=[], uv=[], idx=[], vid=new Int32Array((nx+1)*(ny+1)).fill(-1), sg=P.skin==='same'&&scatterGrid, vert=k=>{ if(vid[k]>=0) return vid[k]; const i=k%(nx+1), j=(k-i)/(nx+1), x=(i0+i)*step, y=(j0+j)*step; pos.push(x,-y,zs[k]);
+        if(sg) uv.push((x-sg.x0)*sg.R/sg.W,(y-sg.y0)*sg.R/sg.H); else uv.push(x/4,-y/4); return vid[k]=pos.length/3-1; };
+    for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const a=j*(nx+1)+i, bb=a+1, c=a+nx+1, dd=c+1; if(own[a]<=0&&own[bb]<=0&&own[c]<=0&&own[dd]<=0) continue; const A=vert(a), B=vert(bb), C=vert(c), D=vert(dd); idx.push(A,C,B,B,C,D); }
+    if(!idx.length) continue; const geo=new T.BufferGeometry(); geo.setAttribute('position',new T.Float32BufferAttribute(pos,3)); geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const nn=geo.attributes.normal, col=new Float32Array(pos.length), rock=P.skin==='stone'||P.skin==='snow'?[.62,.62,.66]:[.5,.44,.38]; for(let v=0;v<nn.count;v++){ const st=clamp((1-Math.abs(nn.getZ(v))-.18)/.45,0,1), dp=pos[v*3+2]<0?clamp(1+pos[v*3+2]*.06,.55,1):1; col[v*3]=(1+(rock[0]-1)*st)*dp; col[v*3+1]=(1+(rock[1]-1)*st)*dp; col[v*3+2]=(1+(rock[2]-1)*st)*dp; }
+    geo.setAttribute('color',new T.BufferAttribute(col,3));
+    const m=new T.Mesh(geo,terrMat(P.skin,!!P.d.hid)); m.castShadow=m.receiveShadow=true; m.renderOrder=-5+n*.001; m.position.z=.006+(n++)*.0015; grp.add(m); G3.terrFog.push({o:m,box:b}); } }
 })();
 </script>
 </body>
