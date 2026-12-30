@@ -2103,8 +2103,10 @@ const isWall=d=>!!d&&(d.tex==='stone'||d.tex==='wood');
 const skinOf=d=>SKINS[d&&d.skin]?d.skin:(d&&d.tex==='wood'?'wood':'stone');
 const wallHOf=d=>num(d&&d.h,0)>0?num(d.h):(d&&d.tex==='wood'?1.4:d&&d.tex==='stairs'?1:1.6);
 const isBuilt=d=>isWall(d)||(!!d&&d.tex==='stairs');
+const texImgs={}; function lostCv(c){ try{ const g=c.getContext('2d'); return !g||(g.isContextLost&&g.isContextLost()); }catch(_){ return true; } }
 function texTile(k){
-  if(texTiles[k]) return texTiles[k];
+  const ti=texImgs[k]; if(ti&&ti.complete&&ti.naturalWidth) return ti;
+  if(texTiles[k]&&!lostCv(texTiles[k])) return texTiles[k];
   const S=128, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), r=rng32(hashStr('tile'+k));
   if(!g){ const f=document.createElement('canvas'); f.width=f.height=1; const fg=f.getContext('2d'); if(fg){ fg.fillStyle={water:'#2d6e9b',grass:'#4a7a32',dirt:'#7b5b3b',sand:'#d9c28e',wood:'#6a4527'}[k]||'#55575c'; fg.fillRect(0,0,1,1); } return f; } // out of canvas memory: plain colour, try the real one later
   const wrap=fn=>{ for(const dx of [-S,0,S]) for(const dy of [-S,0,S]){ g.save(); g.translate(dx,dy); fn(); g.restore(); } };
@@ -2155,9 +2157,9 @@ function texTile(k){
       if(r()<.8){ const ky=r()*S; g.fillStyle='rgba(55,30,12,.7)'; g.beginPath(); g.ellipse(i*pw+pw/2,ky,3,5,0,0,7); g.fill(); }
       g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(i*pw+1.5,(i*37)%S,pw-3,1.5); }
   }
-  return texTiles[k]=c;
+  const im=new Image(); im.onload=()=>{ texImgs[k]=im; }; im.src=c.toDataURL(); return texTiles[k]=c;
 }
-function texPattern(g,k){ const p=g.createPattern(texTile(k),'repeat'); const s=TILE_SQ[k]/128; try{ p.setTransform(new DOMMatrix([s,0,0,s,0,0])); }catch(_){} return p; }
+function texPattern(g,k){ const t=texTile(k), p=g.createPattern(t,'repeat'); const s=TILE_SQ[k]/(t.naturalWidth||t.width||128)*((t.naturalWidth||t.width)===1?128:1); try{ p.setTransform(new DOMMatrix([s,0,0,s,0,0])); }catch(_){} return p; }
 // ---- stamps (squares units) ----
 function bushStamp(g,x,y,r,rand){
   g.fillStyle='rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x+r*.15,y+r*.22,r*1.02,r*.92,0,0,7); g.fill();
@@ -2436,7 +2438,27 @@ function drawUp(cancel){
   if(d.kind==='pen'){ if(q.length<4) q.push(q[0]+.01,q[1]); d.pts=simplify(q,.03).slice(0,4000);
     if(a.lasso){ if(d.pts.length<6){ renderDraws(); return; } d.fill=true; d.w=drawW; } } // Fill area: only now does it fill
   else if(Math.abs(q[2]-q[0])<.05&&Math.abs(q[3]-q[1])<.05){ renderDraws(); return; } // just a tap
-  putDraw('d'+rid(),d);
+  const nid='d'+rid(); grouped(()=>{ putDraw(nid,d); for(const id of coveredBy(d,nid)) delDraw(id); });
+}
+window.__drawCount=()=>draws.size; // for tests
+function coversOthers(d){ return d.tex!=='ink'&&d.tex!=='stairs'&&d.kind!=='text'&&!STAMP_TEX[d.tex]; }
+function coveredBy(nd,nid){ // older drawings the new paint hides completely (maps never count)
+  if(!coversOthers(nd)) return [];
+  const B=drawBox(nd), pb=drawPad(nd), out=[];
+  for(const [id,od] of draws){ if(id===nid||od.kind==='text'||od.lock||!!od.hid!==!!nd.hid||!canEditDraw(od)) continue;
+    const A=drawBox(od), pa=drawPad(od); if(A[0]-pa<B[0]-pb||A[1]-pa<B[1]-pb||A[2]+pa>B[2]+pb||A[3]+pa>B[3]+pb) continue; // must sit inside the new one's box
+    if(fullyCovered(od,nd,[A[0]-pa,A[1]-pa,A[2]+pa,A[3]+pa])) out.push(id); }
+  return out;
+}
+function fullyCovered(od,nd,box){
+  const [x0,y0,x1,y1]=box, sc=Math.max(1,Math.min(8,Math.floor(140/Math.max(x1-x0,y1-y0,.01)))), W=Math.max(1,Math.ceil((x1-x0)*sc)), H=Math.max(1,Math.ceil((y1-y0)*sc));
+  touchCv=touchCv||document.createElement('canvas'); touchCv.width=W; touchCv.height=H; const g=touchCv.getContext('2d',{willReadFrequently:true}); if(!g) return false;
+  const paint=(d,op,grow)=>{ g.globalCompositeOperation=op; g.setTransform(sc,0,0,sc,-x0*sc,-y0*sc); g.fillStyle=g.strokeStyle='#000'; g.lineJoin=g.lineCap='round';
+    if(STAMP_TEX[d.tex]||d.tex==='stairs'){ const b=drawBox(d), p=drawPad(d); g.fillRect(b[0]-p,b[1]-p,b[2]-b[0]+2*p,b[3]-b[1]+2*p); return; }
+    const pth=drawPath(d); if(drawIsFill(d)){ g.fill(pth); if(grow){ g.lineWidth=grow; g.stroke(pth); } } else { g.lineWidth=Math.max(d.w,.1)+(grow||0); g.stroke(pth); } };
+  g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); paint(od,'source-over',0); paint(nd,'destination-out',-.05);
+  const px=g.getImageData(0,0,W,H).data; let left=0; for(let i=3;i<px.length;i+=4) if(px[i]>60) left++;
+  return left<=Math.max(2,W*H*.002);
 }
 function eraseDrawAt(c){ const id=hitDraw(c); if(!id) return; const d=draws.get(id); if(!canEditDraw(d)) return; if(d.lock){ toast('🔒 That one’s locked — select it and unlock it first.'); return; } grouped(()=>delDraw(id)); }
 // ---- the Draw half of the Paint panel ----
@@ -5121,7 +5143,7 @@ function wallSegs(d){ // the wall's outline as [x0,y0,x1,y1] pieces, in squares
   const merged=[]; for(const sg of out){ const L=merged[merged.length-1]; if(L&&Math.hypot(L[2]-L[0],L[3]-L[1])<.6&&Math.abs(L[2]-sg[0])<1e-6&&Math.abs(L[3]-sg[1])<1e-6){ L[2]=sg[2]; L[3]=sg[3]; } else merged.push(sg.slice()); }
   return merged.filter(sg=>Math.hypot(sg[2]-sg[0],sg[3]-sg[1])>.02);
 }
-const wallTexUrl={}; function wallTex(k){ return wallTexUrl[k]||(wallTexUrl[k]=texTile(k).toDataURL()); }
+const wallTexUrl={}; function wallTex(k){ if(wallTexUrl[k]) return wallTexUrl[k]; const t=texTile(k); return wallTexUrl[k]=t.toDataURL?t.toDataURL():t.src; }
 const spriteUrls={};
 function propSprite(kind,v){ const key=kind+v; if(spriteUrls[key]) return spriteUrls[key];
   const W=128, H=kind==='trees'?192:96, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), r=rng32(hashStr(key));
