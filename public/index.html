@@ -1386,12 +1386,14 @@ function presetThumb(key){
 const FOGR=4;
 const hexOf=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
 function fromHex(h){ const a=new Uint8Array(32); for(let i=0;i<32;i++) a[i]=parseInt(h.substr(i*2,2),16); return a; }
+{ const _s=fog.set.bind(fog), _d=fog.delete.bind(fog), _c=fog.clear.bind(fog); fog.set=(k,v)=>{ fogVer++; return _s(k,v); }; fog.delete=k=>{ fogVer++; return _d(k); }; fog.clear=()=>{ fogVer++; return _c(); }; }
 function fogGet(x,y){ const cx=Math.floor(x/FOGC), cy=Math.floor(y/FOGC), a=fog.get(cx+','+cy); if(!a) return 0; const i=(y-cy*FOGC)*FOGC+(x-cx*FOGC); return (a[i>>3]>>(i&7))&1; }
 let fogBatch=null;
 function fogBegin(){ if(!fogBatch) fogBatch=new Map(); }
 function fogEnd(){ const b=fogBatch; fogBatch=null; if(b&&b.size) record({k:'fog',chunks:b}); }
 function fogClearAll(){ fogBegin(); for(const [k,a] of fog) fogBatch.set(k,a.slice()); fogEnd(); fog.clear(); fogDirty.clear(); send({t:'fogclear'}); render(); }
-function fogSet(x,y,v){
+var fogVer=0;
+function fogSet(x,y,v){ fogVer++;
   const cx=Math.floor(x/FOGC), cy=Math.floor(y/FOGC), k=cx+','+cy; let a=fog.get(k);
   if(fogBatch&&!fogBatch.has(k)) fogBatch.set(k,a?a.slice():null);
   if(!a){ if(!v) return; a=new Uint8Array(32); fog.set(k,a); }
@@ -5289,8 +5291,8 @@ function draw3d(){
     if(on){ const gx=num(t.x)+tokW(t)/2, gy=num(t.y)+tokH(t)/2, own=P(gx,gy,0).y; if(on.kind==='obj'){ const F=objFrame(on); dd=Math.max(own,P(F.ax,F.ay,0).y)+.5; } else dd=own+.5; }
     items.push({d:dd,tok:t,id:e.dataset.id,bb:{x:bb.left-r.left,y:bb.top-r.top,w:bb.width,h:bb.height}}); }
   items.sort((a,b)=>a.d-b.d);
-  if(waterReflections()&&!plain) drawReflections(g,items,M,W,H,dpr);
-  if(!plain) drawScatter(g,P,r);
+  if(!g3Ready()&&waterReflections()&&!plain) drawReflections(g,items,M,W,H,dpr);
+  if(!g3Ready()&&!plain) drawScatter(g,P,r);
   if(g3Ready()){ try{ g3Render(); }catch(e){ console.error('3D engine',e); G3.failed=true; document.body.classList.remove('g3on'); } if(!g3Ready()) drawItems(g,items,P,plain,false); return; }
   drawItems(g,items,P,plain,false);
 }
@@ -5659,10 +5661,10 @@ function g3Block(B,x0,y0,x1,y1,th,z0,z1,u0){ const X0=x0,Y0=-y0,X1=x1,Y1=-y1, L=
   B.quad(b0,a0,A0,B0,[-ux,-uy,0],[0,z0],[th,z0],[th,z1],[0,z1]); // ends
   B.quad(a1,b1,B1,A1,[ux,uy,0],[0,z0],[th,z0],[th,z1],[0,z1]); }
 // ---- build the standing world from the drawings
-function g3Key(){ let k=(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]) k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
+function g3Key(){ let k=(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]||d.tex==='water') k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
 function g3Clear(gr){ for(const c of [...gr.children]){ gr.remove(c); c.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isLight&&o.dispose) o.dispose(); }); } }
 function g3Build(){
-  const {T,world}=G3; g3Clear(world); G3.fogList=[]; G3.bills=[]; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; const grow=(x,y)=>{ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); };
+  const {T,world}=G3; g3Clear(world); G3.fogList=[]; G3.bills=[]; G3.tags=[]; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; const grow=(x,y)=>{ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); };
   for(const [id,m] of maps){ if(!okMap(m)) continue; const gm=mapGeom(id,m), ox=game.offX/game.cell, oy=game.offY/game.cell; grow(gm.x-ox,gm.y-oy); grow(gm.x-ox+gm.w,gm.y-oy+gm.h); }
   let lights=0;
   for(const [id,d] of draws){ if(d.hid&&!amDM()) continue; const hid=!!d.hid;
@@ -5673,7 +5675,8 @@ function g3Build(){
       for(let i=0;i<G.N;i++){ const t0=i/G.N*G.L, t1=(i+1)/G.N*G.L, z1=(i+1)/G.N*H; const cx0=G.A[0]+G.ux*t0, cy0=G.A[1]+G.uy*t0, cx1=G.A[0]+G.ux*t1, cy1=G.A[1]+G.uy*t1;
         g3Block(B,cx0,cy0,cx1,cy1,G.W,0,z1,t0); }
       grow(G.A[0],G.A[1]); grow(G.B[0],G.B[1]); const mesh=new T.Mesh(B.geo(),g3SkinMat(sk,hid)); mesh.castShadow=mesh.receiveShadow=true; world.add(mesh); G3.fogList.push({o:mesh,x:(G.A[0]+G.B[0])/2,y:(G.A[1]+G.B[1])/2}); }
-    else if(d.kind==='obj'){ const grp=g3Object(d,hid,lights<4); if(grp.userData.light) lights++; world.add(grp); const F=objFrame(d); grow(F.ax,F.ay); G3.fogList.push({o:grp,x:F.ax,y:F.ay}); }
+    else if(d.kind==='obj'){ const grp=g3Object(d,hid,lights<4); if(grp.userData.light) lights++; world.add(grp); const F=objFrame(d); grow(F.ax,F.ay); G3.fogList.push({o:grp,x:F.ax,y:F.ay});
+      const tag=g3ObjTag(d); if(tag){ const bb=objBox(d); tag.userData.ax=F.ax; tag.userData.ay=bb[3]+.25; world.add(tag); G3.tags.push(tag); G3.fogList.push({o:tag,x:F.ax,y:F.ay}); } }
     else if(d.tex==='trees'||d.tex==='boulders'){ const tree=d.tex==='trees';
       for(const [x,y,r] of stampSpots(d)){ const v=Math.floor((x*7+y*13)%4+4)%4, img=spriteImg(tree?'trees':'boulders',v); if(!img.complete){ img.onload=()=>{ G3.key=''; draw3dSoon(); }; continue; }
         const w=r*2*(tree?1.15:1), h=w*(tree?1.5:.75), tex=g3Tex('s:'+(tree?'t':'b')+v,img);
@@ -5681,6 +5684,7 @@ function g3Build(){
         const mesh=new T.Mesh(new T.PlaneGeometry(w,h),m); mesh.castShadow=true; mesh.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex,alphaTest:.5});
         mesh.userData={bx:x,by:y,bh:h,sink:h*(tree?.05:.12)}; world.add(mesh); G3.bills.push(mesh); G3.fogList.push({o:mesh,x,y}); grow(x,y); } }
   }
+  g3BuildWater();
   if(x0>x1){ x0=-10; y0=-10; x1=40; y1=30; } G3.bounds=[x0-4,y0-4,x1+4,y1+4];
   const [bx0,by0,bx1,by1]=G3.bounds, cx=(bx0+bx1)/2, cy=(by0+by1)/2, R=Math.max(bx1-bx0,by1-by0)/2+6;
   G3.catcher.scale.set(bx1-bx0,by1-by0,1); G3.catcher.position.set(cx,-cy,0.004);
@@ -5700,14 +5704,16 @@ function g3Object(d,hid,allowLight){ const T=G3.T, grp=new T.Group(), F=objFrame
       else { for(let i=0;i<poly.length;i++){ const j=(i+1)%poly.length, [ua,va]=poly[i], [ub,vb]=poly[j]; const nx=vb-va, ny=-(ub-ua), nl=Math.hypot(nx,ny)||1;
           B.quad([ua*k,va*k,z0],[ub*k,vb*k,z0],[ub,vb,z1],[ua,va,z1],[nx/nl,ny/nl,.3],[0,0],[1,0],[1,1],[0,1]); }
         for(let i=1;i+1<poly.length;i++){ const a=poly[0], b=poly[i], c=poly[i+1]; B.quad([a[0],a[1],z1],[b[0],b[1],z1],[c[0],c[1],z1],[c[0],c[1],z1],[0,0,1],[0,0],[1,0],[1,1],[1,1]); } }
-      mesh=new T.Mesh(B.geo(),g3ColorMat(pr.c,{side:T.DoubleSide,...opt}));
+      mesh=new T.Mesh(B.geo(),g3ColorMat(pr.c,{side:T.DoubleSide,...opt})); g3HullNames(grp,d,pr);
       if(pr.top&&!pr.roof){ const shape=new T.Shape(poly.map(([u,v])=>new T.Vector2(u,v))), deck=new T.Mesh(new T.ShapeGeometry(shape),g3ColorMat(pr.top,{...opt})); deck.position.z=pr.deck!=null?pr.deck:z1-.01; deck.receiveShadow=true; grp.add(deck); } }
     else if(pr.t==='f'){ const cone=new T.Mesh(new T.ConeGeometry(pr.r,pr.h,10).rotateX(Math.PI/2),new T.MeshBasicMaterial({color:0xffa53a,transparent:true,opacity:.9})); cone.position.set(pr.x,pr.y,pr.z+pr.h/2); grp.add(cone);
       if(allowLight){ const L=new T.PointLight(0xff9a40,4,6*F.s,1.6); L.position.set(pr.x,pr.y,pr.z+pr.h*.8); grp.add(L); grp.userData.light=true; } continue; }
     if(mesh){ mesh.castShadow=true; mesh.receiveShadow=true; grp.add(mesh); } }
   return grp; }
 // ---- tokens: a picture card standing exactly where the (invisible) real token stands, so taps still land on it
-function g3TokTexture(id,t,sel){ const key=[t.img,t.color,t.name,t.hp,t.maxHp,t.shape,sel?1:0].join('|'), cur=G3.tokMeshes.get(id); if(cur&&cur.userData.key===key) return null;
+function g3TokTexture(id,t,sel){ const cut=isCut(t)&&tokFit(t), key=[t.img,t.color,t.name,t.hp,t.maxHp,t.shape,sel?1:0,cut?1:0,tokImg(t.img)?1:0].join('|'), cur=G3.tokMeshes.get(id); if(cur&&cur.userData.key===key) return null;
+  if(cut){ const im=tokImg(t.img), I=cut.i; if(!im) return null; const S=512, c=document.createElement('canvas'); c.width=S; c.height=S; const g=c.getContext('2d'), fx=cut.w*S, fy=cut.h*S;
+    g.drawImage(im,I.l*im.naturalWidth,I.t*im.naturalHeight,(I.r-I.l)*im.naturalWidth,(I.b-I.t)*im.naturalHeight,(S-fx)/2,S-fy,fx,fy); if(sel){ g.globalCompositeOperation='source-atop'; g.fillStyle='rgba(243,198,107,.18)'; g.fillRect(0,0,cw,ch); } return {c,key}; }
   const S=256, c=document.createElement('canvas'); c.width=S; c.height=S; const g=c.getContext('2d'), col=okColor(t.color)?t.color:'#e3ae55', r=S*.44, cx=S/2, cy=S/2, round=(t.shape||'circle')!=='square';
   g.save(); g.beginPath(); if(round) g.arc(cx,cy,r,0,7); else g.rect(cx-r,cy-r,r*2,r*2); g.clip(); const im=tokImg(t.img);
   if(im){ const k=Math.max(r*2/im.width,r*2/im.height); g.drawImage(im,cx-im.width*k/2,cy-im.height*k/2,im.width*k,im.height*k); } else { g.fillStyle=col; g.fill(); g.fillStyle='#fff'; g.font=`700 ${r*.7}px Cinzel,serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(String(t.name||'?').slice(0,2).toUpperCase(),cx,cy); }
@@ -5750,9 +5756,79 @@ function g3Render(){
   const a=cam.rot*Math.PI/180, R=new T.Vector3(Math.cos(a),Math.sin(a),0);
   for(const b of G3.bills){ const u=b.userData; b.matrixAutoUpdate=false; b.matrix.makeBasis(R,new T.Vector3(0,0,1),R.clone().cross(new T.Vector3(0,0,1))); b.matrix.setPosition(u.bx,-u.by,u.bh/2-u.sink); b.matrixWorldNeedsUpdate=true; }
   for(const f of G3.fogList) f.o.visible=!fogHidesSq(f.x,f.y)||(f.box&&!(fogHidesSq(f.box[0],f.box[1])&&fogHidesSq(f.box[2],f.box[3])));
+  for(const f of G3.waterFog||[]) f.o.visible=!(fogHidesSq(f.box[0],f.box[1])&&fogHidesSq(f.box[2],f.box[3])&&fogHidesSq((f.box[0]+f.box[2])/2,(f.box[1]+f.box[3])/2));
+  for(const t of G3.tags||[]){ t.position.set(t.userData.ax,-t.userData.ay,.05); t.rotation.set(0,0,0); t.rotateZ(cam.rot*Math.PI/180); t.rotateX(cam.tilt*.9*Math.PI/180); }
+  const sk=scatterKeyNow(); if(sk!==scatterKey){ scatterKey=sk; buildScatter(); g3BuildScatter(); } else if(!G3.inst&&scatter&&scatter.length) g3BuildScatter(); g3PlaceScatter();
   g3Tokens();
+  if(G3.waterMat) G3.waterMat.uniforms.time.value=performance.now()/1000;
+  g3MirrorPass();
   renderer.render(scene,camera);
+  if(G3.water&&G3.water.children.length&&!LOWFX){ clearTimeout(g3Render.t); g3Render.t=setTimeout(draw3dSoon,60); } // keep the water moving
 }
+
+/* ---------------- 3D engine, stage 2: water, ground detail, names ---------------- */
+// Water: the scene is drawn a second time mirrored under the surface into a picture; painted water shows that picture, rippling.
+function g3WaterMat(){ if(G3.waterMat) return G3.waterMat; const T=G3.T;
+  G3.waterMat=new T.ShaderMaterial({transparent:true,depthWrite:true,depthFunc:T.LessDepth,
+    uniforms:{tRefl:{value:null},res:{value:new T.Vector2(1,1)},time:{value:0},hasRefl:{value:1}},
+    vertexShader:'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+    fragmentShader:`uniform sampler2D tRefl; uniform vec2 res; uniform float time; uniform float hasRefl; varying vec3 vW;
+      void main(){ vec2 uv=gl_FragCoord.xy/res; vec2 rip=vec2(sin(vW.y*3.1+time*1.7)+sin(vW.x*2.3-time*1.3), cos(vW.x*2.7+time*1.5)+sin(vW.y*1.9+time))*0.004;
+        vec4 r=hasRefl>0.5?texture2D(tRefl,uv+rip):vec4(0.0); float glint=pow(max(0.0,sin(vW.x*4.0+time*2.0)*sin(vW.y*3.3-time*1.6)),24.0)*0.35;
+        vec3 sky=vec3(0.72,0.84,0.95); vec3 col=mix(sky,r.rgb*0.92+vec3(0.0,0.03,0.06),r.a); float a=0.16+r.a*0.42+glint;
+        gl_FragColor=vec4(col+glint,a); }`});
+  return G3.waterMat; }
+function g3BuildWater(){ const T=G3.T; if(G3.water){ G3.scene.remove(G3.water); G3.water.traverse(o=>o.geometry&&o.geometry.dispose()); } const grp=new T.Group(); G3.water=grp; G3.waterFog=[];
+  const mat=g3WaterMat();
+  for(const d of draws.values()){ if(d.tex!=='water'||(d.hid&&!amDM())) continue; const o=outlinePts(d); let geo;
+    if(drawIsFill(d)){ const shape=new T.Shape(); for(let i=0;i<o.length;i+=2){ i?shape.lineTo(o[i],-o[i+1]):shape.moveTo(o[i],-o[i+1]); } geo=new T.ShapeGeometry(shape); }
+    else { const B=g3Builder(), r=Math.max(.05,d.w/2); for(let i=0;i+3<o.length;i+=2){ const ax=o[i],ay=-o[i+1],bx=o[i+2],by=-o[i+3], L=Math.hypot(bx-ax,by-ay)||1e-6, nx=-(by-ay)/L*r, ny=(bx-ax)/L*r;
+        B.quad([ax-nx,ay-ny,0],[bx-nx,by-ny,0],[bx+nx,by+ny,0],[ax+nx,ay+ny,0],[0,0,1],[0,0],[1,0],[1,1],[0,1]); }
+      for(let i=0;i<o.length;i+=2){ const cx=o[i], cy=-o[i+1]; for(let k=0;k<12;k++){ const a1=k/12*6.2832, a2=(k+1)/12*6.2832; B.quad([cx,cy,0],[cx+Math.cos(a1)*r,cy+Math.sin(a1)*r,0],[cx+Math.cos(a2)*r,cy+Math.sin(a2)*r,0],[cx,cy,0],[0,0,1],[0,0],[0,0],[0,0],[0,0]); } }
+      geo=B.geo(); }
+    const m=new T.Mesh(geo,mat); m.position.z=.012; m.renderOrder=1; grp.add(m); const b=drawBox(d); G3.waterFog.push({o:m,box:b}); }
+  G3.scene.add(grp); }
+function g3MirrorPass(){ const {T,renderer,scene,camera}=G3; if(!G3.water||!G3.water.children.length||!waterReflections()) { if(G3.waterMat) G3.waterMat.uniforms.hasRefl.value=0; return; }
+  const w=Math.max(1,Math.round(G3.w*G3.dpr*(LOWFX?.5:1))), h=Math.max(1,Math.round(G3.h*G3.dpr*(LOWFX?.5:1)));
+  if(!G3.rt||G3.rt.width!==w||G3.rt.height!==h){ if(G3.rt) G3.rt.dispose(); G3.rt=new T.WebGLRenderTarget(w,h); G3.rt.texture.colorSpace=T.SRGBColorSpace; }
+  const saveP=camera.projectionMatrix.clone(); camera.projectionMatrix.multiply(new T.Matrix4().makeScale(1,1,-1)); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  const flipped=[]; scene.traverse(o=>{ const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; for(const m of ms) if(m&&m.side===T.FrontSide){ m.side=T.BackSide; flipped.push(m); } });
+  G3.water.visible=false; G3.catcher.visible=false; for(const [,m] of G3.tokMeshes) if(m.userData.lab) m.userData.lab.visible=false; if(G3.inst) G3.inst.visible=false;
+  const sh=renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate=false; renderer.setRenderTarget(G3.rt); renderer.setClearColor(0,0); renderer.clear(); renderer.render(scene,camera); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate=sh;
+  for(const m of flipped) m.side=T.FrontSide; G3.water.visible=true; G3.catcher.visible=true; if(G3.inst) G3.inst.visible=true;
+  camera.projectionMatrix.copy(saveP); camera.projectionMatrixInverse.copy(saveP).invert();
+  const u=G3.waterMat.uniforms; u.tRefl.value=G3.rt.texture; u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); u.hasRefl.value=1; }
+// Ground detail: thousands of little cards drawn in one go per kind
+function g3BuildScatter(){ const T=G3.T; if(G3.inst){ G3.scene.remove(G3.inst); G3.inst.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); G3.inst=null; }
+  if(!scatter||!scatter.length) return; const grp=new T.Group(), byKind=new Map();
+  for(const it of scatter){ const k=it.k==='lily'?'lily':it.k+it.v; if(!byKind.has(k)) byKind.set(k,[]); byKind.get(k).push(it); }
+  for(const [k,list] of byKind){ let mesh;
+    if(k==='lily'){ mesh=new T.InstancedMesh(new T.CircleGeometry(1,14,.35,5.6),new T.MeshStandardMaterial({color:0x3f7d34,roughness:.6}),list.length); }
+    else { const it0=list[0], img=scatterSprite(it0.k,it0.v), tex=new T.CanvasTexture(img); tex.colorSpace=T.SRGBColorSpace;
+      mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1).translate(0,.5,0),new T.MeshBasicMaterial({map:tex,alphaTest:.45,side:T.DoubleSide}),list.length); }
+    mesh.userData.list=list; mesh.userData.flat=k==='lily'; mesh.frustumCulled=false; grp.add(mesh); }
+  G3.inst=grp; G3.scene.add(grp); G3.instKey=''; }
+function g3PlaceScatter(){ if(!G3.inst) return; const T=G3.T, key=cam.rot+'|'+fogVer+'|'+(game.fog?1:0)+'|'+(seeThrough()?1:0); if(key===G3.instKey) return; G3.instKey=key;
+  const a=cam.rot*Math.PI/180, R=new T.Vector3(Math.cos(a),Math.sin(a),0), Z=new T.Vector3(0,0,1), N=R.clone().cross(Z), m4=new T.Matrix4(), zero=new T.Matrix4().makeScale(0,0,0);
+  for(const mesh of G3.inst.children){ const list=mesh.userData.list;
+    list.forEach((it,i)=>{ if(fogHidesSq(it.x,it.y)){ mesh.setMatrixAt(i,zero); return; }
+      if(mesh.userData.flat){ m4.makeScale(it.r,it.r,1); m4.setPosition(it.x,-it.y,.016); }
+      else { const im=scatterSprite(it.k,it.v), h=it.h, w=h*(im.width/im.height)*(it.k==='pebbles'||it.k==='stones'?1:1.1); m4.makeBasis(R.clone().multiplyScalar(w),Z.clone().multiplyScalar(h),N); m4.setPosition(it.x,-it.y,0); }
+      mesh.setMatrixAt(i,m4); });
+    mesh.instanceMatrix.needsUpdate=true; } }
+// Names: painted on boat hulls; a tag for other named objects
+function g3TextCanvas(txt,opt){ const c=document.createElement('canvas'), fs=opt.fs||64; const g=c.getContext('2d'); g.font=`700 ${fs}px Cinzel,Georgia,serif`; const w=Math.ceil(g.measureText(txt).width)+fs*.6;
+  c.width=Math.min(2048,w); c.height=Math.ceil(fs*1.4); const g2=c.getContext('2d'); g2.font=`700 ${fs}px Cinzel,Georgia,serif`; g2.textAlign='center'; g2.textBaseline='middle';
+  if(opt.bg){ g2.fillStyle=opt.bg; g2.fillRect(0,0,c.width,c.height); } g2.lineWidth=fs*.1; g2.strokeStyle=opt.stroke||'rgba(30,18,8,.7)'; g2.strokeText(txt,c.width/2,c.height/2); g2.fillStyle=opt.fill||'#f5e8c8'; g2.fillText(txt,c.width/2,c.height/2); return c; }
+function g3HullNames(grp,d,pr){ if(!d.name||!pr.label) return; const T=G3.T, txt=String(d.name).slice(0,40), c=g3TextCanvas(txt,{fs:72}), tex=new T.CanvasTexture(c); tex.colorSpace=T.SRGBColorSpace; tex.anisotropy=4;
+  const mat=new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.3,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}), flip=grp.matrix.determinant()<0;
+  for(const i of pr.label){ const poly=pr.pts, j=(i+1)%poly.length, [ua,va]=poly[i], [ub,vb]=poly[j], k=pr.k, zm=pr.z+pr.h*.6;
+    const t=.6, ax=ua*(k+(1-k)*t), ay=va*(k+(1-k)*t), bx=ub*(k+(1-k)*t), by=vb*(k+(1-k)*t), L=Math.hypot(bx-ax,by-ay), nx=(by-ay)/L, ny=-(bx-ax)/L;
+    const hgt=pr.h*.42, wid=Math.min(L*.85,hgt*c.width/c.height), plane=new T.Mesh(new T.PlaneGeometry(wid,wid*c.height/c.width),mat);
+    const mx=(ax+bx)/2, my=(ay+by)/2, out=nx*mx+ny*my<0?-1:1, n=new T.Vector3(nx*out,ny*out,.18).normalize(), Z=new T.Vector3(0,0,1), right=Z.clone().cross(n).normalize(), up=n.clone().cross(right).normalize(); if(flip) right.negate();
+    plane.matrixAutoUpdate=false; plane.matrix.makeBasis(right,up,n); plane.matrix.setPosition((ax+bx)/2+n.x*.02,(ay+by)/2+n.y*.02,zm); grp.add(plane); } }
+function g3ObjTag(d){ if(!d.name||(OBJS[d.obj]||{}).group==='Boats') return null; const T=G3.T, c=g3TextCanvas(String(d.name).slice(0,40),{fs:40,bg:'rgba(15,12,18,.82)',fill:'#f1e7d6',stroke:'rgba(0,0,0,0)'}), tex=new T.CanvasTexture(c); tex.colorSpace=T.SRGBColorSpace;
+  const m=new T.Mesh(new T.PlaneGeometry(c.width/c.height*.32,.32),new T.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,side:T.DoubleSide})); m.renderOrder=11; m.userData.tag=true; return m; }
 })();
 </script>
 </body>
