@@ -55,6 +55,7 @@ details.fold summary{cursor:pointer;font-weight:700;color:var(--mute);padding:4p
 #grid{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .mapitem{position:absolute;box-shadow:0 14px 50px rgba(0,0,0,.6);touch-action:none}
 .mapitem img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}
+.mapitem .relief{display:none;position:absolute;inset:0;background:center/100% 100% no-repeat;mix-blend-mode:overlay;opacity:.85;pointer-events:none} body.cam3d .mapitem .relief{display:block}
 .mapitem .hdl{display:none;position:absolute;right:-14px;bottom:-14px;width:28px;height:28px;border-radius:50%;background:var(--gold);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.6);cursor:nwse-resize}
 .mapitem .mlbl{display:none;position:absolute;left:0;top:0;transform:translateY(-100%);background:var(--gold);color:#1a1205;font-weight:700;white-space:nowrap;padding:.15em .6em;border-radius:.4em .4em 0 0}
 #vp.arrange .mapitem{outline:2px dashed rgba(227,174,85,.55);outline-offset:0;cursor:move}
@@ -2695,8 +2696,10 @@ function doRender0(){
     const g=mapGeom(id,m);
     e.style.left=g.x*c+'px'; e.style.top=g.y*c+'px'; e.style.width=g.w*c+'px'; e.style.height=g.h*c+'px';
     const src=mapSrc(m); const im=e.firstChild; if(im.dataset.src!==src){ im.dataset.src=src; im.dataset.tries='0'; if(src) im.src=src; else im.removeAttribute('src');
+      im.onload=()=>{ if(cam.tilt) applyRelief(e); scatterKey=''; draw3dSoon(); };
       im.onerror=()=>{ const n=+im.dataset.tries||0; if(n<4&&im.dataset.src){ im.dataset.tries=String(n+1); setTimeout(()=>{ if(im.dataset.src) im.src=im.dataset.src+(im.dataset.src.includes('?')?'&':'?')+'r='+(n+1); },800*(n+1)); } }; }
     e.classList.toggle('msel',selMap===id); e.classList.toggle('locked',!!m.locked);
+    if(cam.tilt) applyRelief(e);
     const lb=e.children[2]; lb.textContent=(m.locked?'🔒 ':'')+String(m.name||'Map').slice(0,40); lb.style.fontSize=Math.max(12,14/view.s)+'px';
     const h=e.children[1]; const hs=Math.max(28,28/view.s); h.style.width=h.style.height=hs+'px'; h.style.right=h.style.bottom=(-hs/2)+'px';
   });
@@ -3136,6 +3139,7 @@ function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').cl
     el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
     el('label',{class:'tog'},[el('span',{},[el('b',{text:'Thicker grid lines when zoomed in'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Off keeps them thin at every zoom'})]),thick]),
     el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Ground detail (3D)'}),el('div',{class:'chips'},[['0','Off'],['1','Some'],['2','Lots']].map(([k,l])=>el('button',{class:'chip'+(String(scatterLevel())===k?' on':''),text:l,onclick:()=>{ try{ localStorage.setItem('scatter',k); }catch(_){} scatterKey=''; draw3dSoon(); showDisplay(); }}))),el('p',{class:'hint',style:'margin:6px 0 0',text:'Grass tufts, flowers, pebbles, reeds and lily pads scattered over the ground.'})]),
+    el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'Surface detail & lighting'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Bumpy, shiny materials on walls and stairs; relief and water glints on map pictures (3D view)'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=pbrOn(); c.addEventListener('change',()=>{ try{ localStorage.setItem('pbr',c.checked?'1':'0'); }catch(_){} litCache.clear(); patCache.clear(); render(); draw3dSoon(); }); return c; })()]),
     el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'Water reflections'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Walls, trees, boats and tokens mirrored in water (3D view)'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=waterReflections(); c.addEventListener('change',()=>{ try{ localStorage.setItem('reflections',c.checked?'1':'0'); }catch(_){} draw3dSoon(); }); return c; })()]),
     el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'Flat view'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'The old top-down map instead of 3D'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=!cam.tilt; c.addEventListener('change',()=>{ setCam({tilt:c.checked?0:48}); }); return c; })()])); }
 function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').classList.add('on'); const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
@@ -5315,18 +5319,18 @@ function drawItems(g,items,P,plain,mirror){ const lx=-.55, ly=-.8;
     if(o.tok){ if(mirror){ const b=o.bb, yb=b.y+b.h; g.save(); g.translate(0,yb); g.scale(1,-1); g.translate(0,-yb); drawTok3d(g,o,true); g.restore(); } else drawTok3d(g,o); continue; }
     if(it.ob){ drawObj3d(g,it,P,plain,mirror); if(!mirror) drawObjTag(g,it,P); continue; }
     if(it.st){ const G=it.g, t0=it.i/G.N*G.L, t1=(it.i+1)/G.N*G.L, z0=it.i/G.N*it.H, z1=(it.i+1)/G.N*it.H, hw=G.W/2;
-      const Q=(t,o,z)=>P(G.A[0]+G.ux*t+G.nx*o, G.A[1]+G.uy*t+G.ny*o, z), tex=texTile(it.sk.tile), tw=tex.width;
+      const Q=(t,o,z)=>P(G.A[0]+G.ux*t+G.nx*o, G.A[1]+G.uy*t+G.ny*o, z), tex=wallLitTile(it.sk.tile,G.nx,G.ny), texT=floorLitTile(it.sk.tile,G.nx,G.ny), tw=tex.width||128;
       const r0=Q(t0,-hw,0), r1=Q(t0,hw,0), r2=Q(t0,hw,z1), r3=Q(t0,-hw,z1), p2=Q(t1,hw,z1), p3=Q(t1,-hw,z1);
-      const face=(pts,shade,uv)=>{ if(plain){ g.fillStyle=it.sk.top; } else { texTri(g,tex,uv[0],uv[1],uv[2],pts[0],pts[1],pts[2]); texTri(g,tex,uv[0],uv[2],uv[3],pts[0],pts[2],pts[3]); g.fillStyle='transparent'; }
+      const face=(pts,shade,uv,tx)=>{ tx=tx||tex; if(plain){ g.fillStyle=it.sk.top; } else { texTri(g,tx,uv[0],uv[1],uv[2],pts[0],pts[1],pts[2]); texTri(g,tx,uv[0],uv[2],uv[3],pts[0],pts[2],pts[3]); g.fillStyle='transparent'; }
         g.beginPath(); pts.forEach((q,k)=>k?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.closePath(); if(plain) g.fill(); g.fillStyle=`rgba(0,0,0,${shade})`; g.fill(); };
       const sz=G.W*tw, dz=(t1-t0)*tw, hz=Math.max(.05,z1)*tw;
       g.fillStyle=it.sk.top; for(const o of [-hw,hw]){ const s0=Q(t0,o,0), s1=Q(t1,o,0), s2=Q(t1,o,z1), s3=Q(t0,o,z1); g.beginPath(); g.moveTo(s0.x,s0.y); g.lineTo(s1.x,s1.y); g.lineTo(s2.x,s2.y); g.lineTo(s3.x,s3.y); g.closePath(); g.fill(); g.fillStyle='rgba(0,0,0,.5)'; g.fill(); g.fillStyle=it.sk.top; } // sides
       face([r0,r1,r2,r3],.38,[[0,hz],[sz,hz],[sz,0],[0,0]]);      // riser (front of the step, from the floor up)
-      face([r3,r2,p2,p3],.06,[[0,0],[sz,0],[sz,dz],[0,dz]]);      // tread (top of the step)
+      face([r3,r2,p2,p3],.06,[[0,0],[sz,0],[sz,dz],[0,dz]],texT);      // tread (top of the step)
       g.strokeStyle='rgba(0,0,0,.45)'; g.lineWidth=1; g.beginPath(); g.moveTo(r3.x,r3.y); g.lineTo(r2.x,r2.y); g.stroke(); continue; }
     if(it.w){ const a0=P(it.x0,it.y0,0), a1=P(it.x1,it.y1,0), b1=P(it.x1,it.y1,it.h), b0=P(it.x0,it.y0,it.h);
       let nx=-(it.y1-it.y0), ny=(it.x1-it.x0); const nl=Math.hypot(nx,ny)||1; nx/=nl; ny/=nl; const lit=.55+.45*Math.abs(nx*lx+ny*ly);
-      const L=Math.hypot(it.x1-it.x0,it.y1-it.y0), tex=texTile(it.sk.tile), tw=tex.width;
+      const L=Math.hypot(it.x1-it.x0,it.y1-it.y0), tex=wallLitTile(it.sk.tile,it.x1-it.x0,it.y1-it.y0), tw=tex.width||128;
       if(plain){ g.fillStyle=it.sk.top; g.beginPath(); g.moveTo(a0.x,a0.y); g.lineTo(a1.x,a1.y); g.lineTo(b1.x,b1.y); g.lineTo(b0.x,b0.y); g.closePath(); g.fill(); } else // texture: u along the wall (1 square = one tile), v up the wall
       texTri(g,tex,[it.L0*tw,tw*it.h],[(it.L0+L)*tw,tw*it.h],[(it.L0+L)*tw,0],a0,a1,b1); texTri(g,tex,[it.L0*tw,tw*it.h],[(it.L0+L)*tw,0],[it.L0*tw,0],a0,b1,b0);
       g.fillStyle=`rgba(0,0,0,${(1-lit).toFixed(3)})`; g.beginPath(); g.moveTo(a0.x,a0.y); g.lineTo(a1.x,a1.y); g.lineTo(b1.x,b1.y); g.lineTo(b0.x,b0.y); g.closePath(); g.fill();
@@ -5555,6 +5559,53 @@ function drawScatter(g,P,r){
     else g.drawImage(im,b.x-ww/2,b.y-hh,ww,hh); }
   if(t){ clearTimeout(drawScatter.t); drawScatter.t=setTimeout(draw3dSoon,90); }
 }
+
+/* ---------------- PBR-style materials ----------------
+   Each texture gets a height map, normals from it, and a roughness; lighting (diffuse + a specular highlight)
+   is baked for a handful of light angles, and every wall face uses the bake nearest its own angle to the light.
+   Map pictures get a relief layer worked out from their brightness, with glints on water (3D view only). */
+function pbrOn(){ try{ return localStorage.getItem('pbr')!=='0'; }catch(_){ return true; } }
+const MATS={stone:{bump:2.2,shine:14,spec:.14},w_brick:{bump:2.6,shine:10,spec:.1},w_dungeon:{bump:2.4,shine:22,spec:.26},w_sand:{bump:1.6,shine:8,spec:.05},w_castle:{bump:2,shine:12,spec:.1},
+  wood:{bump:1.8,shine:20,spec:.14},w_log:{bump:2.4,shine:16,spec:.1},w_hedge:{bump:3,shine:6,spec:.03},w_ice:{bump:1.2,shine:70,spec:.65}};
+const litCache=new Map(), LIGHT={x:-.55,y:-.8,z:.55}; { const l=Math.hypot(LIGHT.x,LIGHT.y,LIGHT.z); LIGHT.x/=l; LIGHT.y/=l; LIGHT.z/=l; }
+function texPixels(key){ const t=texTile(key), S=t.naturalWidth||t.width; if(S<8) return null; const c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d',{willReadFrequently:true}); if(!g) return null; g.drawImage(t,0,0,S,S); try{ return {S,d:g.getImageData(0,0,S,S)}; }catch(_){ return null; } }
+// lu,lv,lz: the direction to the light in the texture's own space (x along, y down the image, z out of the surface)
+function litTile(key,lu,lv,lz){ const mat=MATS[key]; if(!mat||!pbrOn()) return texTile(key);
+  const ck=key+'|'+lu.toFixed(1)+'|'+lv.toFixed(1)+'|'+lz.toFixed(1); if(litCache.has(ck)) return litCache.get(ck);
+  const src=texPixels(key); if(!src){ return texTile(key); } const {S,d}=src, p=d.data, hgt=new Float32Array(S*S);
+  for(let i=0;i<S*S;i++) hgt[i]=(p[i*4]*.3+p[i*4+1]*.55+p[i*4+2]*.15)/255;
+  const H=(x,y)=>hgt[((y+S)%S)*S+((x+S)%S)]; // the tile repeats, so its edges wrap
+  const out=document.createElement('canvas'); out.width=out.height=S; const og=out.getContext('2d'); if(!og) return texTile(key); const od=og.createImageData(S,S), q=od.data;
+  const ll=Math.hypot(lu,lv,lz)||1, Lx=lu/ll, Ly=lv/ll, Lz=lz/ll, hx=Lx, hy=Ly, hz=Lz+1, hl=Math.hypot(hx,hy,hz), Hx=hx/hl, Hy=hy/hl, Hz=hz/hl;
+  for(let y=0;y<S;y++) for(let x=0;x<S;x++){ const i=y*S+x;
+    const dx=(H(x+1,y-1)+2*H(x+1,y)+H(x+1,y+1))-(H(x-1,y-1)+2*H(x-1,y)+H(x-1,y+1)), dy=(H(x-1,y+1)+2*H(x,y+1)+H(x+1,y+1))-(H(x-1,y-1)+2*H(x,y-1)+H(x+1,y-1));
+    let nx=-dx*mat.bump, ny=-dy*mat.bump, nz=1; const nl=Math.hypot(nx,ny,nz); nx/=nl; ny/=nl; nz/=nl;
+    const diff=Math.max(0,nx*Lx+ny*Ly+nz*Lz)/Math.max(.25,Lz), spec=Math.pow(Math.max(0,nx*Hx+ny*Hy+nz*Hz),mat.shine)*mat.spec*255;
+    const k=.3+.7*diff; q[i*4]=Math.min(255,p[i*4]*k+spec); q[i*4+1]=Math.min(255,p[i*4+1]*k+spec); q[i*4+2]=Math.min(255,p[i*4+2]*k+spec); q[i*4+3]=p[i*4+3]; }
+  og.putImageData(od,0,0); litCache.set(ck,out); return out; }
+function wallLitTile(key,dx,dy){ // a wall running along (dx,dy): light along it, from above, and towards its face
+  const L=Math.hypot(dx,dy)||1, ux=dx/L, uy=dy/L, along=LIGHT.x*ux+LIGHT.y*uy, face=Math.abs(LIGHT.x*-uy+LIGHT.y*ux);
+  return litTile(key,Math.round(along*5)/5,-LIGHT.z,Math.max(.2,Math.round(face*5)/5)); }
+function floorLitTile(key,dx,dy){ const L=Math.hypot(dx,dy)||1, ux=dx/L, uy=dy/L; return litTile(key,Math.round((LIGHT.x*ux+LIGHT.y*uy)*5)/5,Math.round((LIGHT.x*-uy+LIGHT.y*ux)*5)/5,LIGHT.z); }
+// relief for map pictures
+const reliefCache=new Map();
+function mapRelief(img){ const src=img.currentSrc||img.src; if(!src||!img.naturalWidth) return null; if(reliefCache.has(src)) return reliefCache.get(src);
+  const k=Math.min(1,(LOWFX?640:1100)/Math.max(img.naturalWidth,img.naturalHeight)), W=Math.max(8,Math.round(img.naturalWidth*k)), H=Math.max(8,Math.round(img.naturalHeight*k));
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d',{willReadFrequently:true}); if(!g) return null; g.drawImage(img,0,0,W,H);
+  let d; try{ d=g.getImageData(0,0,W,H); }catch(_){ reliefCache.set(src,null); return null; }
+  const p=d.data, h=new Float32Array(W*H); for(let i=0;i<W*H;i++) h[i]=(p[i*4]*.3+p[i*4+1]*.55+p[i*4+2]*.15)/255;
+  const sm=new Float32Array(W*H); for(let y=0;y<H;y++) for(let x=0;x<W;x++){ let s=0,n=0; for(let j=-1;j<=1;j++) for(let i=-1;i<=1;i++){ const xx=x+i, yy=y+j; if(xx>=0&&yy>=0&&xx<W&&yy<H){ s+=h[yy*W+xx]; n++; } } sm[y*W+x]=s/n; }
+  const o=g.createImageData(W,H), q=o.data, Hx0=LIGHT.x, Hy0=LIGHT.y, Hz0=LIGHT.z+1, hl=Math.hypot(Hx0,Hy0,Hz0);
+  for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const i=y*W+x, dx=sm[i+1]-sm[i-1], dy=sm[i+W]-sm[i-W];
+    let nx=-dx*6, ny=-dy*6, nz=1; const nl=Math.hypot(nx,ny,nz); nx/=nl; ny/=nl; nz/=nl;
+    const diff=(nx*LIGHT.x+ny*LIGHT.y+nz*LIGHT.z)/LIGHT.z, r=p[i*4], gg=p[i*4+1], b=p[i*4+2], water=b>r*1.15&&b>gg*1.02&&b>90;
+    let v=128+(diff-1)*150; if(water){ const sp=Math.pow(Math.max(0,(nx*Hx0+ny*Hy0+nz*Hz0)/hl),40); v+=sp*120; }
+    v=Math.max(0,Math.min(255,v)); q[i*4]=q[i*4+1]=q[i*4+2]=v; q[i*4+3]=255; }
+  for(let i=0;i<W*H;i++) if(!q[i*4+3]){ q[i*4]=q[i*4+1]=q[i*4+2]=128; q[i*4+3]=255; }
+  g.putImageData(o,0,0); const url=c.toDataURL('image/jpeg',.85); reliefCache.set(src,url); return url; }
+function applyRelief(e){ const im=e.firstChild; let rl=e.querySelector('.relief'); const on=pbrOn();
+  if(!on||!im||!im.complete||!im.naturalWidth){ if(rl) rl.style.backgroundImage=''; return; }
+  const url=mapRelief(im); if(!url) return; if(!rl){ rl=el('div',{class:'relief'}); e.insertBefore(rl,e.children[1]||null); } if(rl.dataset.u!==url){ rl.dataset.u=url; rl.style.backgroundImage=`url(${url})`; } }
 })();
 </script>
 </body>
