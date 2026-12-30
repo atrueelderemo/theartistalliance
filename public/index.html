@@ -2523,11 +2523,11 @@ function fillDraw(){
     grouped(()=>{ for(const id of [...draws.keys()]) record({k:'draw',id,before:{...draws.get(id)}}); }); draws.clear(); drawSel=null; send({t:'drawclear'}); renderDraws(); fillEnv(); }});
   pbody.append(
     sel?el('div',{class:'ownerbox'},[el('div',{style:'font-weight:700;font-size:16px',text:sel.kind==='obj'?`${(OBJS[sel.obj]||{icon:'🏛'}).icon} ${(OBJS[sel.obj]||{label:'Object'}).label}`:sel.kind==='text'?'🔤 Text label':`${TEX[sel.tex].icon} ${TEX[sel.tex].label} · ${{pen:'freehand',line:'line',rect:'box',ellipse:'circle'}[sel.kind]}`}),
-      el('button',{class:'big'+(sel.lock?' gold':''),style:'width:100%;margin-top:10px',text:sel.lock?'🔒 Locked in place — tap to unlock':'🔓 Lock in place',onclick:()=>{ const d=draws.get(drawSel); if(!d) return; const l=!d.lock; putSel(x=>({...x,lock:l})); fillEnv(); }}),
+      el('button',{class:'big'+(sel.lock?' gold':''),style:'width:100%;margin-top:10px',text:(sel.obj==='door'||sel.obj==='chest')?(sel.lock?'🔒 Locked — players can’t open it or move it (tap to unlock)':'🔓 Lock it (players can’t open or move it)'):sel.lock?'🔒 Locked in place — tap to unlock':'🔓 Lock in place',onclick:()=>{ const d=draws.get(drawSel); if(!d) return; const l=!d.lock; putSel(x=>({...x,lock:l})); fillEnv(); }}),
       el('p',{class:'hint',style:'margin:6px 0 0',text:sel.lock?'It can’t be dragged or erased until you unlock it.':'Drag it to move it. Lock it so it can’t be moved or erased by accident.'}),
       el('div',{class:'row',style:'margin-top:10px'},[el('button',{class:'big',text:'🗑 Delete it',disabled:sel.lock?'disabled':null,onclick:()=>{ delSel(); renderDraws(); fillEnv(); }}),el('button',{class:'big',text:'Done',onclick:()=>{ drawSel=null; renderDraws(); fillEnv(); }})])]):'',
     hideSec,
-    (isText||objNow)&&sel?'':el('div',{class:'sec'},[el('label',{text:sel?'Change texture':'Texture'}),texs]),
+    objNow||(isText&&sel)?'':el('div',{class:'sec'},[el('label',{text:sel?'Change texture':'Texture'}),texs]),
     objNow?objPanel(sel||null):'',
     sel||objNow?'':el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
     textSec,
@@ -2784,6 +2784,7 @@ vp.addEventListener('pointerdown',e=>{
     if(castAim.c) aimAt(e.clientX,e.clientY); else { const te=pickTok(e); castAim.tok=te?te.dataset.id:null; }
     return;
   }
+  if(ptrs.size===1&&mode==='env'&&(paintMode==='draw'||paintMode==='objects')&&drawTool==='select'&&e.button!==2&&pickTok(e)){ drawSel=null; closePanel(); renderDraws(); } // tapping a token while selecting drawings: go to the token
   if(ptrs.size===1&&mode==='env'&&(paintMode==='draw'||paintMode==='objects')&&drawTool!=='pan'){
     gesture=null; clearTimeout(lpTimer); const c=toCells(e.clientX,e.clientY);
     if(drawDown(e,c)) return;
