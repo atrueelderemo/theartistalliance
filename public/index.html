@@ -2457,7 +2457,7 @@ function drawUp(cancel){
   else if(d.kind!=='obj'&&Math.abs(q[2]-q[0])<.05&&Math.abs(q[3]-q[1])<.05){ renderDraws(); return; } // just a tap
   const nid='d'+rid(); grouped(()=>{ putDraw(nid,d); for(const id of coveredBy(d,nid)) delDraw(id); });
 }
-window.__drawCount=()=>draws.size; window.__draws=()=>[...draws.values()].map(d=>[d.kind,d.obj||d.tex,d.pts.slice(0,4),d.open?'open':'',d.lock?'lock':'']); // for tests
+window.__drawCount=()=>draws.size; window.__scatter=()=>{ const c={}; for(const i of (scatter||[])) c[i.k]=(c[i.k]||0)+1; return c; }; window.__draws=()=>[...draws.values()].map(d=>[d.kind,d.obj||d.tex,d.pts.slice(0,4),d.open?'open':'',d.lock?'lock':'']); // for tests
 function coversOthers(d){ return d.kind!=='obj'&&d.tex!=='ink'&&d.tex!=='stairs'&&d.kind!=='text'&&!STAMP_TEX[d.tex]; }
 function coveredBy(nd,nid){ // older drawings the new paint hides completely (maps never count)
   if(!coversOthers(nd)) return [];
@@ -3135,6 +3135,7 @@ function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').cl
   pbody.append(meTabs('view'),el('p',{class:'hint',style:'margin:0 0 12px',text:'These only change what this device shows. Everyone else keeps their own.'}),
     el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
     el('label',{class:'tog'},[el('span',{},[el('b',{text:'Thicker grid lines when zoomed in'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Off keeps them thin at every zoom'})]),thick]),
+    el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Ground detail (3D)'}),el('div',{class:'chips'},[['0','Off'],['1','Some'],['2','Lots']].map(([k,l])=>el('button',{class:'chip'+(String(scatterLevel())===k?' on':''),text:l,onclick:()=>{ try{ localStorage.setItem('scatter',k); }catch(_){} scatterKey=''; draw3dSoon(); showDisplay(); }}))),el('p',{class:'hint',style:'margin:6px 0 0',text:'Grass tufts, flowers, pebbles, reeds and lily pads scattered over the ground.'})]),
     el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'Water reflections'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Walls, trees, boats and tokens mirrored in water (3D view)'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=waterReflections(); c.addEventListener('change',()=>{ try{ localStorage.setItem('reflections',c.checked?'1':'0'); }catch(_){} draw3dSoon(); }); return c; })()]),
     el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'Flat view'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'The old top-down map instead of 3D'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=!cam.tilt; c.addEventListener('change',()=>{ setCam({tilt:c.checked?0:48}); }); return c; })()])); }
 function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').classList.add('on'); const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
@@ -5283,6 +5284,7 @@ function draw3d(){
     items.push({d:dd,tok:t,id:e.dataset.id,bb:{x:bb.left-r.left,y:bb.top-r.top,w:bb.width,h:bb.height}}); }
   items.sort((a,b)=>a.d-b.d);
   if(waterReflections()&&!plain) drawReflections(g,items,M,W,H,dpr);
+  if(!plain) drawScatter(g,P,r);
   drawItems(g,items,P,plain,false);
 }
 function waterReflections(){ try{ return localStorage.getItem('reflections')!=='0'; }catch(_){ return true; } }
@@ -5483,6 +5485,75 @@ function objPanel(sel){ // the Objects part of the Draw panel
     for(const k in SKINS) chips.append(el('button',{class:'chip'+(curSkin===k?' on':''),onclick:()=>{ if(sel){ putSel(d=>d.kind==='obj'?{...d,skin:k}:d); } else { drawSkin.obj=k; ls.set('drawSkin',JSON.stringify(drawSkin)); } fillEnv(); }},[el('span',{class:'texsw',style:`background:url(${wallTex(SKINS[k].tile)}) center/28px`}),document.createTextNode(SKINS[k].label)]));
     wrap.append(el('div',{class:'sec'},[el('label',{text:'Look'}),chips])); }
   return wrap;
+}
+
+/* ---------------- Procedural instancing: small details scattered over the ground (3D view) ----------------
+   The ground's colours (map pictures and painted textures) are read at low resolution; grass gets tufts and
+   flowers, dirt and paths get pebbles, sand gets stones, shores get reeds and open water gets lily pads. */
+var scatter=null, scatterKey='', scatterBusy=false;
+function scatterLevel(){ try{ const v=localStorage.getItem('scatter'); return v==null?1:Math.max(0,Math.min(2,+v||0)); }catch(_){ return 1; } }
+const SC_R=3; // pixels per square in the colour grid
+const scatterSprites={};
+function scatterSprite(kind,v){ const k=kind+v; if(scatterSprites[k]) return scatterSprites[k];
+  const W=48, H=kind==='reeds'?96:kind==='pebbles'||kind==='stones'?24:48, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), r=rng32(hashStr('sc'+k));
+  if(kind==='tuft'||kind==='flower'){ const n=9+(r()*6|0); for(let i=0;i<n;i++){ const x=W/2+(r()-.5)*W*.5, lean=(r()-.5)*W*.45, h=H*(.55+r()*.45);
+      g.strokeStyle=['#3e6b25','#4d7f2c','#5f9636','#2f5a1c'][r()*4|0]; g.lineWidth=2+r()*1.5; g.lineCap='round'; g.beginPath(); g.moveTo(x,H); g.quadraticCurveTo(x+lean*.3,H-h*.6,x+lean,H-h); g.stroke(); }
+    if(kind==='flower'){ const col=['#f4d03f','#c39bd3','#f5f5f5','#ec7063'][v%4]; for(let i=0;i<3;i++){ const x=W/2+(r()-.5)*W*.5, y=H*(.15+r()*.3); g.fillStyle=col; for(let p=0;p<5;p++){ const a=p/5*6.28; g.beginPath(); g.arc(x+Math.cos(a)*2.6,y+Math.sin(a)*2.6,2.2,0,7); g.fill(); } g.fillStyle='#e9a400'; g.beginPath(); g.arc(x,y,1.6,0,7); g.fill(); } } }
+  else if(kind==='reeds'){ for(let i=0;i<7;i++){ const x=W/2+(r()-.5)*W*.5, lean=(r()-.5)*10, h=H*(.6+r()*.4); g.strokeStyle=['#6b7f3a','#7d8f45','#58692e'][r()*3|0]; g.lineWidth=2; g.beginPath(); g.moveTo(x,H); g.quadraticCurveTo(x+lean*.3,H-h*.5,x+lean,H-h); g.stroke();
+      if(r()<.5){ g.fillStyle='#6b4423'; g.beginPath(); g.ellipse(x+lean*.9,H-h*.85,2.6,7,0,0,7); g.fill(); } } }
+  else { const n=kind==='pebbles'?4:3; for(let i=0;i<n;i++){ const x=W*(.2+r()*.6), rw=(kind==='pebbles'?4:6)+r()*5, rh=rw*(.55+r()*.25), tone=kind==='pebbles'?110+(r()*60|0):150+(r()*50|0);
+      g.fillStyle=`rgba(0,0,0,.3)`; g.beginPath(); g.ellipse(x+2,H-rh*.5+1,rw,rh*.5,0,0,7); g.fill(); g.fillStyle=`rgb(${tone},${tone-6},${tone-14})`; g.beginPath(); g.ellipse(x,H-rh,rw,rh,0,0,7); g.fill(); g.fillStyle='rgba(255,255,255,.18)'; g.beginPath(); g.ellipse(x-rw*.3,H-rh*1.4,rw*.4,rh*.3,0,0,7); g.fill(); } }
+  return scatterSprites[k]=c; }
+function groundClass(r,g,b){ const mx=Math.max(r,g,b), mn=Math.min(r,g,b), v=mx/255, s=mx?(mx-mn)/mx:0; if(v<.16) return 0;
+  let h=0; if(mx!==mn){ if(mx===r) h=((g-b)/(mx-mn))%6; else if(mx===g) h=(b-r)/(mx-mn)+2; else h=(r-g)/(mx-mn)+4; h*=60; if(h<0) h+=360; }
+  if(s<.13) return v>.35?5:0;                       // grey: a few stones
+  if(h>=175&&h<=250&&s>.22) return 4;               // water
+  if(h>=65&&h<175&&s>.18) return v>.36?1:6;        // grass (dark green is treetops: leave bare)
+  if(h>=18&&h<65){ return v>.62&&s<.6?3:2; }        // sand (light) or dirt (darker)
+  return 0; }
+function scatterKeyNow(){ const lvl=scatterLevel(); if(!lvl) return '0'; let k=lvl+'|'+game.cell+'|'+game.offX+'|'+game.offY;
+  for(const [id,m] of maps){ if(!okMap(m)) continue; const e=mapEls.get(id), im=e&&e.firstChild; k+='|'+id+':'+m.x+','+m.y+','+m.w+','+m.h+':'+(im&&im.complete&&im.naturalWidth?1:0); }
+  for(const [id,d] of draws) if(GROUND_TEX[d.tex]) k+='|'+id+':'+(drawSeq.get(id)||0);
+  return k; }
+function buildScatter(){
+  const lvl=scatterLevel(); if(!lvl){ scatter=[]; return; }
+  const c=game.cell, ox=game.offX/c, oy=game.offY/c; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const [id,m] of maps){ if(!okMap(m)) continue; const gm=mapGeom(id,m); x0=Math.min(x0,gm.x-ox); y0=Math.min(y0,gm.y-oy); x1=Math.max(x1,gm.x-ox+gm.w); y1=Math.max(y1,gm.y-oy+gm.h); }
+  for(const d of draws.values()) if(GROUND_TEX[d.tex]&&(!d.hid||amDM())){ const b=drawBox(d), p=drawPad(d); x0=Math.min(x0,b[0]-p); y0=Math.min(y0,b[1]-p); x1=Math.max(x1,b[2]+p); y1=Math.max(y1,b[3]+p); }
+  if(x0>=x1||y0>=y1){ scatter=[]; return; }
+  x0=Math.floor(x0); y0=Math.floor(y0); x1=Math.ceil(x1); y1=Math.ceil(y1); const Wc=Math.min(1200,(x1-x0)*SC_R), Hc=Math.min(1200,(y1-y0)*SC_R), R=Math.min(SC_R,Wc/(x1-x0),Hc/(y1-y0));
+  const cv=document.createElement('canvas'); cv.width=Math.ceil((x1-x0)*R); cv.height=Math.ceil((y1-y0)*R); const g=cv.getContext('2d',{willReadFrequently:true}); if(!g){ scatter=[]; return; }
+  g.setTransform(R,0,0,R,-x0*R,-y0*R);
+  const ordered=[...maps.entries()].filter(([,m])=>okMap(m)).sort((a,b)=>num(a[1].z)-num(b[1].z));
+  for(const [id,m] of ordered){ const e=mapEls.get(id), im=e&&e.firstChild, gm=mapGeom(id,m); if(im&&im.complete&&im.naturalWidth) try{ g.drawImage(im,gm.x-ox,gm.y-oy,gm.w,gm.h); }catch(_){} }
+  const GC={grass:'#4f8a34',dirt:'#7b5b3b',sand:'#d9c28e',water:'#2d6e9b'};
+  for(const d of [...draws.values()].filter(d=>GROUND_TEX[d.tex]&&(!d.hid||amDM())).sort((a,b)=>num(a.at)-num(b.at))){ const pth=drawPath(d); g.fillStyle=g.strokeStyle=GC[d.tex]; g.lineCap=g.lineJoin='round'; if(drawIsFill(d)) g.fill(pth); else { g.lineWidth=d.w; g.stroke(pth); } }
+  let px; try{ px=g.getImageData(0,0,cv.width,cv.height).data; }catch(_){ scatter=[]; return; } // a picture from elsewhere can't be read
+  const W=cv.width, H=cv.height, cls=new Uint8Array(W*H); for(let i=0;i<W*H;i++) cls[i]=px[i*4+3]<128?0:groundClass(px[i*4],px[i*4+1],px[i*4+2]);
+  const at=(x,y)=>{ const ix=Math.floor((x-x0)*R), iy=Math.floor((y-y0)*R); return ix<0||iy<0||ix>=W||iy>=H?0:cls[iy*W+ix]; };
+  const step=lvl===2?(LOWFX?.4:.3):(LOWFX?.6:.45), out=[], cap=LOWFX?(lvl===2?2500:1200):(lvl===2?9000:4500);
+  for(let y=y0+step/2;y<y1&&out.length<cap;y+=step) for(let x=x0+step/2;x<x1&&out.length<cap;x+=step){
+    const h=hashStr(((x*100)|0)+':'+((y*100)|0))>>>0, r1=(h%1000)/1000, r2=((h>>>10)%1000)/1000, r3=((h>>>20)%1000)/1000, jx=x+(r1-.5)*step, jy=y+(r2-.5)*step, k=at(jx,jy);
+    if(k===1){ if(r3<.55) out.push({k:r3<.022?'flower':'tuft',v:h%4,x:jx,y:jy,h:r3<.05?.28:.18+r2*.12}); }
+    else if(k===2){ if(r3<.22) out.push({k:'pebbles',v:h%3,x:jx,y:jy,h:.07}); }
+    else if(k===3){ if(r3<.12) out.push({k:'stones',v:h%3,x:jx,y:jy,h:.09}); }
+    else if(k===5){ if(r3<.06) out.push({k:'stones',v:h%3,x:jx,y:jy,h:.09}); }
+    else if(k===4){ const shore=at(jx+.5,jy)!==4||at(jx-.5,jy)!==4||at(jx,jy+.5)!==4||at(jx,jy-.5)!==4;
+      if(shore&&r3<.5) out.push({k:'reeds',v:h%2,x:jx,y:jy,h:.45+r2*.25}); else if(!shore&&r3<.018) out.push({k:'lily',v:h%3,x:jx,y:jy,r:.16+r2*.12,fl:r1<.3}); } }
+  scatter=out;
+}
+function drawScatter(g,P,r){
+  const key=scatterKeyNow(); if(key!==scatterKey){ scatterKey=key; buildScatter(); } if(!scatter||!scatter.length) return;
+  const t=LOWFX?0:performance.now()/1000, Wv=r.width, Hv=r.height;
+  for(const it of scatter){ if(fogHidesSq(it.x,it.y)) continue; const b=P(it.x,it.y,0); if(b.w<=0||b.x<-30||b.y<-30||b.x>Wv+30||b.y>Hv+60) continue;
+    if(it.k==='lily'){ const e1=P(it.x+it.r,it.y,0), e2=P(it.x,it.y+it.r,0), rx=Math.hypot(e1.x-b.x,e1.y-b.y), ry=Math.hypot(e2.x-b.x,e2.y-b.y); if(rx<1.5) continue;
+      g.fillStyle='#3f7d34'; g.beginPath(); g.ellipse(b.x,b.y,rx,ry,0,.35,6.0); g.lineTo(b.x,b.y); g.closePath(); g.fill(); g.strokeStyle='rgba(20,50,20,.5)'; g.lineWidth=1; g.stroke();
+      if(it.fl){ g.fillStyle='#f6c6d8'; g.beginPath(); g.arc(b.x,b.y-ry*.4,Math.max(1.5,rx*.3),0,7); g.fill(); } continue; }
+    const top=P(it.x,it.y,it.h), hh=Math.hypot(top.x-b.x,top.y-b.y); if(hh<2) continue;
+    const im=scatterSprite(it.k,it.v), ww=hh*(im.width/im.height)*(it.k==='pebbles'||it.k==='stones'?1:1.1);
+    if(t&&(it.k==='tuft'||it.k==='flower'||it.k==='reeds')){ const sw=Math.sin(t*1.6+it.x*.9+it.y*.6)*.12; g.save(); g.translate(b.x,b.y); g.transform(1,0,sw,1,0,0); g.drawImage(im,-ww/2,-hh,ww,hh); g.restore(); } // a breeze
+    else g.drawImage(im,b.x-ww/2,b.y-hh,ww,hh); }
+  if(t){ clearTimeout(drawScatter.t); drawScatter.t=setTimeout(draw3dSoon,90); }
 }
 })();
 </script>
