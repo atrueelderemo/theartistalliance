@@ -383,7 +383,8 @@ body.spacepan #vp,body.spacepan #vp *{cursor:grab!important} body.panning #vp,bo
 .ptabs{margin:-6px 0 14px} .pquick{grid-template-columns:1.6fr 1fr 1fr 1fr;margin-top:0} .pstats .slist.two{grid-template-columns:1fr}
 .tokhead{display:flex;align-items:center;gap:12px;margin:-2px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .tokpic{flex:none;width:52px;height:52px;border-radius:50%;background:#2a2430 center/cover;border:3px solid var(--pc);display:flex;align-items:center;justify-content:center;font:700 22px Cinzel,serif;color:var(--pc)}
-.tokhn{min-width:0}.tokname{font:700 20px Cinzel,Georgia,serif;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toksub{font-size:13px;color:var(--mute);margin-top:2px}
+.tokhn{min-width:0} .tokcomp{font-size:13px;color:var(--mute);margin-top:4px;line-height:1.5} .tokcomp a{color:var(--gold2);text-decoration:underline;text-underline-offset:2px;font-weight:600}
+.allypop{position:fixed;z-index:95;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 24px));max-height:80vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.7);border-radius:14px}.tokname{font:700 20px Cinzel,Georgia,serif;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toksub{font-size:13px;color:var(--mute);margin-top:2px}
 #sheetwrap .sbody.tokbody{padding:14px 16px} .tokbody .tokhead{display:none}
 #bMine{position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;width:48px;height:48px;border-radius:50%;background:#1c191e;border:1px solid var(--gold);color:var(--gold2);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.5);cursor:pointer;padding:0}
 #bMine svg{width:22px;height:22px}
@@ -3279,8 +3280,10 @@ function showToken(forceId,host){
   const P=host||pbody;
   const tokHead=el('div',{class:'tokhead'});
   const hasStats=!host&&canSeeSheet(t)&&t.kind!=='object';
-  if(hasStats){ const tab=ls.get('tokTab','token'); P.append(tokHead,el('div',{class:'stabs ptabs'},[['token','Token'],['stats','Stats']].map(([k,l])=>el('button',{class:'stab'+(tab===k?' on':''),text:l,onclick:()=>{ if(tab===k) return; ls.set('tokTab',k); showToken(id); }}))));
+  let tab=ls.get('tokTab','token'); if(tab==='stats'&&!hasStats) tab='token';
+  if(!host){ P.append(tokHead,el('div',{class:'stabs ptabs'},[['token','Token'],...(hasStats?[['stats','Stats']]:[]),['set','Settings']].map(([k,l])=>el('button',{class:'stab'+(tab===k?' on':''),text:l,onclick:()=>{ if(tab===k) return; ls.set('tokTab',k); showToken(id); }}))));
     if(tab==='stats'){ tokStats(P,id,t); tokUI={id,host:null,tokHead,statsOnly:true}; fillTokHead(tokUI,t); return; } }
+  const onSet=!host&&tab==='set', onTok=!!host||tab!=='set';
   const fxList=el('div'), fxAdd=el('div',{class:'fxadd'});
   const ro=!canEdit(t);
   const ownerBox=el('div',{class:'ownerbox'});
@@ -3348,29 +3351,29 @@ function showToken(forceId,host){
   const rb=(t,d,title)=>el('button',{class:'chip',style:'flex:none',text:t,title,onclick:()=>rotateBy([id],d)});
   const rotRow=el('div',{class:'row',style:'flex-wrap:wrap;gap:6px'},[rb('↺ 90°',-90,'Turn left 90°'),rb('↺ 45°',-45,'Turn left 45°'),rotLab,rb('45° ↻',45,'Turn right 45°'),rb('90° ↻',90,'Turn right 90°'),
     el('button',{class:'chip',style:'flex:none',text:'Reset',onclick:()=>{ saveToken(id,{rot:0}); fillToken(); }})]);
+  const S=x=>onSet?x:'', T=x=>onTok?x:'';
   P.append(
-    hasStats?'':tokHead,
-    rideBox,
-    field('Name',name),
-    el('div',{class:'sec'},[el('label',{text:'Character image'}),el('div',{class:'row'},[picPrev,picBtn,picRm,file])]),
-    field('Type',kinds),
-    field('Color & outline',el('div',{},[sws,ols])),
-    field('Appearance',el('div',{},[viss,visHint])),
-    field('Rotate',rotRow),
-    field('Size',el('div',{},[sizes,el('div',{class:'row',style:'margin-top:8px;flex-wrap:wrap;gap:8px'},[el('span',{class:'hint',style:'margin:0'},['Squares wide']),sizeIn,el('span',{class:'hint',style:'margin:0'},['× tall']),tallIn])])),
-    el('div',{class:'sec'},[el('label',{text:'Snapping for this token'}),snapC,el('p',{class:'hint',style:'margin:6px 0 0',text:'“Move freely” suits flying creatures or things between squares. Turn snapping on or off for everything in the Map tab (DM) or Account tab.'})]),
-    field('Style',el('div',{},[shapes,shapeHint])),
-    el('div',{class:'sec'},[el('label',{text:'Hit points'}),el('div',{class:'row'},[hpIn,el('span',{text:'/',style:'flex:none;color:var(--mute)'}),maxIn]),
-      el('div',{class:'row',style:'margin-top:8px'},[el('button',{class:'big red',text:'− Damage',onclick:()=>adj(-1)}),amt,el('button',{class:'big green',text:'+ Heal',onclick:()=>adj(1)})])]),
-    el('div',{class:'sec'},[el('div',{class:'row'},[el('div',{},[el('span',{class:'lab',text:'Armor class'}),acIn]),el('div',{},[el('span',{class:'lab',text:'Initiative · bonus'}),el('div',{class:'row'},[initIn,modIn,rollInit])])])]),
-    field('Conditions & markers',condBox),
-    el('div',{class:'sec'},[el('label',{text:'Effects & spells on it'}),spellBox,fxList,fxAdd]),
-    field('Notes',notes),
-    amDM()?ownerBox:'',
+    host?tokHead:'',
+    T(rideBox),
+    S(field('Name',name)),
+    S(el('div',{class:'sec'},[el('label',{text:'Character image'}),el('div',{class:'row'},[picPrev,picBtn,picRm,file])])),
+    S(field('Type',kinds)),
+    S(field('Color & outline',el('div',{},[sws,ols]))),
+    S(field('Appearance',el('div',{},[viss,visHint]))),
+    S(field('Rotate',rotRow)),
+    S(field('Size',el('div',{},[sizes,el('div',{class:'row',style:'margin-top:8px;flex-wrap:wrap;gap:8px'},[el('span',{class:'hint',style:'margin:0'},['Squares wide']),sizeIn,el('span',{class:'hint',style:'margin:0'},['× tall']),tallIn])]))),
+    S(el('div',{class:'sec'},[el('label',{text:'Snapping for this token'}),snapC,el('p',{class:'hint',style:'margin:6px 0 0',text:'“Move freely” suits flying creatures or things between squares. Turn snapping on or off for everything in the Map tab (DM) or Account tab.'})])),
+    S(field('Style',el('div',{},[shapes,shapeHint]))),
+    T(el('div',{class:'sec'},[el('label',{text:'Hit points'}),el('div',{class:'row'},[hpIn,el('span',{text:'/',style:'flex:none;color:var(--mute)'}),maxIn]),
+      el('div',{class:'row',style:'margin-top:8px'},[el('button',{class:'big red',text:'− Damage',onclick:()=>adj(-1)}),amt,el('button',{class:'big green',text:'+ Heal',onclick:()=>adj(1)})])])),
+    T(el('div',{class:'sec'},[el('div',{class:'row'},[el('div',{},[el('span',{class:'lab',text:'Armor class'}),acIn]),el('div',{},[el('span',{class:'lab',text:'Initiative · bonus'}),el('div',{class:'row'},[initIn,modIn,rollInit])])])])),
+    T(field('Conditions & markers',condBox)),
+    T(el('div',{class:'sec'},[el('label',{text:'Effects & spells on it'}),spellBox,fxList,fxAdd])),
+    T(field('Notes',notes)),
+    onSet&&amDM()?ownerBox:'',
     saveBtn,
     ...(!host&&canSeeSheet(tokens.get(id))&&tokens.get(id).kind!=='object'?[el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:sheets.has(id)?'📜 Character sheet':'📜 Make a character sheet',onclick:()=>openSheet(id)})]:[]),
-    ...companionRow(id),
-    ...(account&&isMine(tokens.get(id))&&tokens.get(id).kind==='pc'&&libCharFor(tokens.get(id))?[el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:'🔄 Use this look on all my tables',onclick:()=>pushLook(id,true)})]:[]),
+    ...(onSet&&account&&isMine(tokens.get(id))&&tokens.get(id).kind==='pc'&&libCharFor(tokens.get(id))?[el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:'🔄 Use this look on all my tables',onclick:()=>pushLook(id,true)})]:[]),
     el('div',{class:'row',style:'margin-bottom:8px'},[multiBtn,dup]),
     el('div',{class:'row'},[del]),
     el('p',{class:'hint',style:'margin:8px 0 0',text:'Tip: hold a token (or Shift-click / right-click it) to select several, then drag one to move them all.'})
@@ -3453,6 +3456,20 @@ function tokStats(P,id,t){ // the sheet's stats inside the side panel — same f
   const body=el('div',{class:'pstats'}); sheetStats(body,id,t,s,false,()=>{});
   P.append(body,full);
 }
+function allyCard(pid,a){ // a companion's stat card, over the map
+  document.querySelectorAll('.allypop').forEach(n=>n.remove()); const t=tokens.get(pid); if(!t) return;
+  const onMap=[...tokens.entries()].find(([,x])=>x.follow===pid&&x.ally===a.id), atks=Array.isArray(a.atks)&&a.atks.length?a.atks:(a.hit||a.dmg?[{n:'Attack',hit:a.hit,dmg:a.dmg}]:[]);
+  const close=()=>pop.remove(), pop=el('div',{class:'allypop'},[el('div',{class:'sally',style:'margin:0'},[
+    el('div',{class:'srow'},[el('div',{class:'aic',text:a.icon||'🐾'}),el('div',{class:'nm',style:'flex:1'},[el('b',{text:a.n||'Companion'}),el('small',{text:[a.kind,`${String(t.name||'').slice(0,20)}’s companion`].filter(Boolean).join(' · ')})]),el('button',{class:'chip',text:'✕',onclick:close})]),
+    el('div',{class:'astats'},[['AC',a.ac],['HP',a.hp],['Speed',a.speed],['Size',a.size?`${a.size} sq`:'']].filter(([,v])=>v!=null&&v!=='').map(([k,v])=>el('div',{},[el('b',{text:String(v)}),el('small',{text:k})]))),
+    ...(atks.length?[el('div',{class:'slist',style:'margin-top:8px'},atks.map(k=>el('div',{class:'satk'},[el('div',{class:'nm'},[el('b',{text:k.n||'Attack'}),el('small',{text:k.note||''})]),
+      k.hit?el('button',{class:'pill',text:k.hit,onclick:()=>sheetRoll(pid,`${String(a.n).split(' ')[0].slice(0,10)} ${String(k.n||'').slice(0,10)}`,num(String(k.hit).replace('+',''),0))}):el('span'),
+      k.dmg?el('button',{class:'pill d',text:String(k.dmg).split(' ')[0],onclick:()=>damageRoll(pid,`${String(a.n).split(' ')[0].slice(0,8)} ${String(k.n||'').slice(0,8)}`,k.dmg)}):el('span')])))]:[]),
+    ...(a.note?[el('details',{class:'sfeat',style:'border:0;padding:8px 2px 0'},[el('summary',{text:'Traits & abilities'}),el('p',{text:a.note})])]:[]),
+    el('div',{class:'srow',style:'margin-top:10px'},[a.carried?el('span',{class:'hint',style:'margin:0;flex:1',text:'Carried — no token. It gets its go at the start of your turn.'})
+      :canEditSheet(t)?(onMap?el('button',{class:'big',style:'flex:1',text:'On the map — select it',onclick:()=>{ close(); select(onMap[0]); }}):el('button',{class:'big gold',style:'flex:1',text:'Put it on the map',onclick:()=>{ close(); placeAlly(pid,a); }})):''])])]);
+  document.body.append(pop); setTimeout(()=>addEventListener('pointerdown',function off(e){ if(!pop.contains(e.target)){ pop.remove(); removeEventListener('pointerdown',off,true); } },true),0);
+}
 function fillTokHead(u,t){
   const h=u.tokHead; if(!h) return; h.textContent='';
   const pic=el('div',{class:'tokpic'}); if(okId(t.img)) pic.style.backgroundImage=`url("${imgUrl(t.img)}")`; else pic.textContent=String(t.name||'?').slice(0,1).toUpperCase(); pic.style.setProperty('--pc',okColor(t.color)?t.color:'#e3ae55');
@@ -3461,7 +3478,9 @@ function fillTokHead(u,t){
   const kindL={pc:'Player character',npc:'NPC',monster:'Monster',object:'Object'}[t.kind||'pc']||'Token';
   const who=mine?'★ Yours':all?'Anyone can move it':owners.length?nm(owners)+'’s':'DM’s';
   const hp=num(t.maxHp)>0?` · ${num(t.hp)}/${num(t.maxHp)} HP`:'';
-  h.append(pic,el('div',{class:'tokhn'},[el('div',{class:'tokname',text:String(t.name||'Unnamed token')}),el('div',{class:'toksub',text:`${kindL} · ${who}${hp}${t.vis==='hidden'?' · 🙈 hidden':''}`})]));
+  const sh=canSeeSheet(t)?sheetOf(u.id):null, allies=sh&&Array.isArray(sh.allies)?sh.allies:[];
+  const comp=allies.length?el('div',{class:'tokcomp'},[el('span',{text:'Companions: '}),...allies.flatMap((a,i)=>[i?el('span',{text:' · '}):'',el('a',{href:'#',text:`${a.icon||'🐾'} ${String(a.n||'Companion').slice(0,18)}`,onclick:e=>{ e.preventDefault(); allyCard(u.id,a); }})])]):'';
+  h.append(pic,el('div',{class:'tokhn'},[el('div',{class:'tokname',text:String(t.name||'Unnamed token')}),el('div',{class:'toksub',text:`${kindL} · ${who}${hp}${t.vis==='hidden'?' · 🙈 hidden':''}`}),comp]));
 }
 function fillOwner(u,t){
   const box=u.ownerBox; box.textContent='';
