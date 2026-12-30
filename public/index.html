@@ -2217,7 +2217,8 @@ let hitCtx=null; function hctx(){ return hitCtx||(hitCtx=document.createElement(
 function stairGeom(d){ // bottom → top: A, B, width, length, unit vectors
   const q=d.pts; let A,B,W;
   if(d.kind==='rect'||d.kind==='ellipse'){ const [x0,y0,x1,y1]=q; if(Math.abs(x1-x0)>=Math.abs(y1-y0)){ const m=(y0+y1)/2; A=[x0,m]; B=[x1,m]; W=Math.abs(y1-y0); } else { const m=(x0+x1)/2; A=[m,y0]; B=[m,y1]; W=Math.abs(x1-x0); } }
-  else { A=[q[0],q[1]]; B=[q[q.length-2],q[q.length-1]]; W=Math.max(.3,d.w); }
+  else { A=[q[0],q[1]]; B=[q[q.length-2],q[q.length-1]]; W=Math.max(.3,d.w);
+    const l0=Math.hypot(B[0]-A[0],B[1]-A[1]); if(l0>.01){ const e=Math.min(.5,W/2), ex=(B[0]-A[0])/l0*e, ey=(B[1]-A[1])/l0*e; A=[A[0]-ex,A[1]-ey]; B=[B[0]+ex,B[1]+ey]; } } // fill the first and last squares
   const L=Math.max(.01,Math.hypot(B[0]-A[0],B[1]-A[1])), ux=(B[0]-A[0])/L, uy=(B[1]-A[1])/L;
   return {A,B,W:Math.max(.3,W),L,ux,uy,nx:-uy,ny:ux,N:Math.max(2,Math.min(60,Math.round(L/.5)))}; }
 function paintStairs(g,d){ const s=stairGeom(d), sk=SKINS[skinOf(d)]||SKINS.stone, pat=texPattern(g,sk.tile);
@@ -2389,7 +2390,9 @@ function simplify(q,tol){ if(q.length<=6) return q; const keep=new Uint8Array(q.
     for(let i=a+1;i<b;i++){ const dd=Math.abs((bx-ax)*(ay-q[i*2+1])-(ax-q[i*2])*(by-ay))/L; if(dd>best){ best=dd; bi=i; } }
     if(best>tol){ keep[bi]=1; st.push([a,bi],[bi,b]); } }
   const o=[]; for(let i=0;i<keep.length;i++) if(keep[i]) o.push(Math.round(q[i*2]*100)/100,Math.round(q[i*2+1]*100)/100); return o; }
-const snapPt=c=>snap?{x:Math.round(c.x),y:Math.round(c.y)}:{x:Math.round(c.x*100)/100,y:Math.round(c.y*100)/100};
+const snapPt=(c,kind,w)=>{ if(!snap||altHeld) return {x:Math.round(c.x*100)/100,y:Math.round(c.y*100)/100};
+  const wr=Math.round(num(w,0)); if(kind==='line'&&Math.abs(num(w,0)-wr)<.15&&wr%2===1) return {x:Math.floor(c.x)+.5,y:Math.floor(c.y)+.5}; // odd-width lines run down the middle of the squares
+  return {x:Math.round(c.x),y:Math.round(c.y)}; };
 // ---- pointer ----
 function drawDown(e,c){
   if(drawTool==='select'){
@@ -2404,7 +2407,7 @@ function drawDown(e,c){
     textPrompt(c,e.rawX??e.clientX,e.rawY??e.clientY); return true; }
   const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood'||drawTex==='stairs')?{skin:drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex),h:drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6)}:{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
   if(drawTool==='pen'||drawTool==='lasso') drawAct={pid:e.pointerId,k:1,lasso:drawTool==='lasso',d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base,...(drawTool==='lasso'?{w:.08,tex:drawTex==='ink'?'ink':drawTex}:{})}};
-  else { const a=snapPt(c); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
+  else { const a=snapPt(c,drawTool,base.w); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
   queueDrawPreview(); return true;
 }
 let drawSkin=(()=>{ try{ return JSON.parse(ls.get('drawSkin','{}'))||{}; }catch(_){ return {}; } })(), drawWallH=(()=>{ try{ return JSON.parse(ls.get('drawWallH','{}'))||{}; }catch(_){ return {}; } })();
@@ -2427,7 +2430,7 @@ function drawMove(e,c){
   if(a.move){ let dx=c.x-a.start.x, dy=c.y-a.start.y; if(snap&&!altHeld){ dx=Math.round(dx); dy=Math.round(dy); } if(dx!==a.dx||dy!==a.dy){ a.dx=dx; a.dy=dy; renderDraws(); } return; }
   const q=a.d.pts;
   if(a.d.kind==='pen'){ const lx=q[q.length-2], ly=q[q.length-1]; if(Math.hypot(c.x-lx,c.y-ly)<.07||q.length>=4000) return; q.push(Math.round(c.x*100)/100,Math.round(c.y*100)/100); }
-  else { const b=snapPt(c); q[2]=b.x; q[3]=b.y; }
+  else { const b=snapPt(c,a.d.kind,a.d.w); q[2]=b.x; q[3]=b.y; }
   queueDrawPreview();
 }
 function drawUp(cancel){
