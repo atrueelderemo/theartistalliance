@@ -2454,7 +2454,7 @@ let drawRaf=0; function queueDrawPreview(){ if(drawRaf) return; drawRaf=requestA
 function drawMove(e,c){
   const a=drawAct; if(!a) return;
   if(a.erase){ eraseDrawAt(c); return; }
-  if(a.move){ let dx=c.x-a.start.x, dy=c.y-a.start.y; if(snap&&!altHeld){ dx=Math.round(dx); dy=Math.round(dy); } if(dx!==a.dx||dy!==a.dy){ a.dx=dx; a.dy=dy; renderDraws(); } return; }
+  if(a.move){ let dx=c.x-a.start.x, dy=c.y-a.start.y; a.rx=dx; a.ry=dy; if(cam.tilt) draw3dSoon(); if(snap&&!altHeld){ dx=Math.round(dx); dy=Math.round(dy); } if(dx!==a.dx||dy!==a.dy){ a.dx=dx; a.dy=dy; renderDraws(); } return; }
   const q=a.d.pts;
   if(a.d.kind==='obj'){ const dx=c.x-q[0], dy=c.y-q[1]; if(Math.hypot(dx,dy)<.35){ q[2]=q[0]; q[3]=q[1]; } else { let an=Math.atan2(dy,dx); if(snap&&!altHeld) an=Math.round(an/(Math.PI/4))*(Math.PI/4); q[2]=Math.round((q[0]+Math.cos(an))*100)/100; q[3]=Math.round((q[1]+Math.sin(an))*100)/100; } }
   else if(a.d.kind==='pen'){ const lx=q[q.length-2], ly=q[q.length-1]; if(Math.hypot(c.x-lx,c.y-ly)<.07||q.length>=4000) return; q.push(Math.round(c.x*100)/100,Math.round(c.y*100)/100); }
@@ -5470,11 +5470,11 @@ function drawObjTag(g,it,P){ const d=it.d; if(!d.name||(OBJS[d.obj]||{}).group==
 // what something stands on: deck height (squares) at a spot, and which drawing holds it up
 function deckAt(x,y){ let best=0, by=null;
   for(const [id,d] of draws){ if(d.hid&&!amDM()) continue;
-    if(d.kind==='obj'){ const F=objFrame(d); const dx=x-F.ax, dy=y-F.ay, u=(dx*F.rx+dy*F.ry)/F.s, v=(dx*F.fx+dy*F.fy)/F.s; if(Math.hypot(u,v)>6) continue;
+    if(d.kind==='obj'){ const F=objFrame(d); const dx=x-F.ax, dy=y-F.ay, u=(dx*F.rx+dy*F.ry)/F.s, v=(dx*F.fx+dy*F.fy)/F.s; if(Math.hypot(u,v)>6) continue; const sunk=boatSink(d);
       for(const pr of objPrims(d)){ if(pr.t==='f') continue; let inside=false;
         if(pr.t==='c'){ if(pr.r<.28) continue; inside=Math.hypot(u-pr.x,v-pr.y)<=pr.r; }
         else { const poly=primPolys(pr); if(pr.t==='b'&&Math.min(pr.w,pr.d)<.2) continue; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,yi]=poly[i],[xj,yj]=poly[j]; if((yi>v)!==(yj>v)&&u<(xj-xi)*(v-yi)/(yj-yi)+xi) inside=!inside; } }
-        if(!inside) continue; const z=(pr.deck!=null?pr.deck:pr.z+(pr.roof?pr.h:pr.h))*F.s; if(z>best){ best=z; by=id; } } }
+        if(!inside) continue; const z=(pr.deck!=null?pr.deck:pr.z+(pr.roof?pr.h:pr.h))*F.s-sunk; if(z>best){ best=z; by=id; } } }
     else if(d.tex==='stairs'){ const G=stairGeom(d), px=x-G.A[0], py=y-G.A[1], t=px*G.ux+py*G.uy, o=px*G.nx+py*G.ny; if(t<0||t>G.L||Math.abs(o)>G.W/2) continue;
       const z=(Math.min(G.N-1,Math.floor(t/G.L*G.N))+1)/G.N*wallHOf(d); if(z>best){ best=z; by=id; } } }
   return {z:best,by};
@@ -5541,7 +5541,7 @@ function scatterKeyNow(){ const lvl=scatterLevel(); if(!lvl) return '0'; let k=l
   for(const [id,d] of draws) if(GROUND_TEX[d.tex]) k+='|'+id+':'+(drawSeq.get(id)||0);
   return k; }
 function buildScatter(){
-  const lvl=scatterLevel(); if(!lvl){ scatter=[]; return; }
+  scatterGrid=null; const lvl=scatterLevel(); if(!lvl){ scatter=[]; return; }
   const c=game.cell, ox=game.offX/c, oy=game.offY/c; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const [id,m] of maps){ if(!okMap(m)) continue; const gm=mapGeom(id,m); x0=Math.min(x0,gm.x-ox); y0=Math.min(y0,gm.y-oy); x1=Math.max(x1,gm.x-ox+gm.w); y1=Math.max(y1,gm.y-oy+gm.h); }
   for(const d of draws.values()) if(GROUND_TEX[d.tex]&&(!d.hid||amDM())){ const b=drawBox(d), p=drawPad(d); x0=Math.min(x0,b[0]-p); y0=Math.min(y0,b[1]-p); x1=Math.max(x1,b[2]+p); y1=Math.max(y1,b[3]+p); }
@@ -5555,6 +5555,7 @@ function buildScatter(){
   for(const d of [...draws.values()].filter(d=>GROUND_TEX[d.tex]&&(!d.hid||amDM())).sort((a,b)=>num(a.at)-num(b.at))){ const pth=drawPath(d); g.fillStyle=g.strokeStyle=GC[d.tex]; g.lineCap=g.lineJoin='round'; if(drawIsFill(d)) g.fill(pth); else { g.lineWidth=d.w; g.stroke(pth); } }
   let px; try{ px=g.getImageData(0,0,cv.width,cv.height).data; }catch(_){ scatter=[]; return; } // a picture from elsewhere can't be read
   const W=cv.width, H=cv.height, cls=new Uint8Array(W*H); for(let i=0;i<W*H;i++) cls[i]=px[i*4+3]<128?0:groundClass(px[i*4],px[i*4+1],px[i*4+2]);
+  scatterGrid={x0,y0,R,W,H,cls};
   const at=(x,y)=>{ const ix=Math.floor((x-x0)*R), iy=Math.floor((y-y0)*R); return ix<0||iy<0||ix>=W||iy>=H?0:cls[iy*W+ix]; };
   const step=lvl===2?(LOWFX?.36:.26):(LOWFX?.48:.38), out=[], cap=LOWFX?(lvl===2?5000:3000):(lvl===2?14000:7000);
   for(let y=y0+step/2;y<y1&&out.length<cap;y+=step) for(let x=x0+step/2;x<x1&&out.length<cap;x+=step){
@@ -5640,13 +5641,13 @@ function g3Ready(){ return !!(G3&&G3.T&&!G3.failed); }
 function g3Setup(T){
   const canvas=el('canvas',{id:'g3'}); vp.append(canvas);
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:!LOWFX,powerPreference:'high-performance',preserveDrawingBuffer:false});
-  renderer.setClearColor(0x000000,0); renderer.shadowMap.enabled=true; renderer.shadowMap.type=LOWFX?T.PCFShadowMap:T.PCFSoftShadowMap;
+  renderer.setClearColor(0x000000,0); renderer.localClippingEnabled=true; renderer.shadowMap.enabled=true; renderer.shadowMap.type=LOWFX?T.PCFShadowMap:T.PCFSoftShadowMap;
   const scene=new T.Scene(), camera=new T.Camera(); camera.matrixAutoUpdate=false; camera.matrixWorldAutoUpdate=false;
   scene.add(new T.HemisphereLight(0xe6eeff,0x4a4234,1.6));
   const sun=new T.DirectionalLight(0xfff1dc,2.2); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.02; scene.add(sun); scene.add(sun.target);
   const catcher=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShadowMaterial({opacity:.34})); catcher.receiveShadow=true; catcher.renderOrder=-1; scene.add(catcher);
   const world=new T.Group(); scene.add(world); const toks=new T.Group(); scene.add(toks);
-  G3={T,renderer,scene,camera,sun,catcher,world,toks,canvas,key:'',fogList:[],bills:[],tokMeshes:new Map(),texCache:new Map(),matCache:new Map()};
+  G3={T,renderer,scene,camera,sun,catcher,world,toks,canvas,key:'',fogList:[],bills:[],tokMeshes:new Map(),texCache:new Map(),matCache:new Map(),clipPlane:new T.Plane(new T.Vector3(0,0,1),0)};
 }
 // ---- textures & materials
 function g3Tex(key,src){ const C=G3.texCache; if(C.has(key)) return C.get(key); const T=G3.T, t=new T.CanvasTexture(src); t.colorSpace=T.SRGBColorSpace; t.wrapS=t.wrapT=T.RepeatWrapping; t.anisotropy=4; C.set(key,t); return t; }
@@ -5680,7 +5681,7 @@ function g3Block(B,x0,y0,x1,y1,th,z0,z1,u0){ const X0=x0,Y0=-y0,X1=x1,Y1=-y1, L=
 function g3Key(){ let k=(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]||GROUND_TEX[d.tex]) k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
 function g3Clear(gr){ for(const c of [...gr.children]){ gr.remove(c); c.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isLight&&o.dispose) o.dispose(); }); } }
 function g3Build(){
-  const {T,world}=G3; g3Clear(world); G3.fogList=[]; G3.bills=[]; G3.tags=[]; G3.glows=[]; G3.natSpots={}; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; const grow=(x,y)=>{ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); };
+  const {T,world}=G3; g3Clear(world); G3.fogList=[]; G3.bills=[]; G3.tags=[]; G3.glows=[]; G3.natSpots={}; G3.objs=[]; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; const grow=(x,y)=>{ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); };
   for(const [id,m] of maps){ if(!okMap(m)) continue; const gm=mapGeom(id,m), ox=game.offX/game.cell, oy=game.offY/game.cell; grow(gm.x-ox,gm.y-oy); grow(gm.x-ox+gm.w,gm.y-oy+gm.h); }
   let lights=0;
   for(const [id,d] of draws){ if(d.hid&&!amDM()) continue; const hid=!!d.hid;
@@ -5692,7 +5693,9 @@ function g3Build(){
         g3Block(B,cx0,cy0,cx1,cy1,G.W,0,z1,t0); }
       grow(G.A[0],G.A[1]); grow(G.B[0],G.B[1]); const mesh=new T.Mesh(B.geo(),g3SkinMat(sk,hid)); mesh.castShadow=mesh.receiveShadow=true; world.add(mesh); G3.fogList.push({o:mesh,x:(G.A[0]+G.B[0])/2,y:(G.A[1]+G.B[1])/2}); }
     else if(d.kind==='obj'){ const grp=g3Object(d,hid,lights<4); if(grp.userData.light) lights++; world.add(grp); const F=objFrame(d); grow(F.ax,F.ay); G3.fogList.push({o:grp,x:F.ax,y:F.ay});
-      const tag=g3ObjTag(d); if(tag){ const bb=objBox(d); tag.userData.ax=F.ax; tag.userData.ay=bb[3]+.25; world.add(tag); G3.tags.push(tag); G3.fogList.push({o:tag,x:F.ax,y:F.ay}); } }
+      const tag=g3ObjTag(d); if(tag){ const bb=objBox(d); tag.userData.ax=F.ax; tag.userData.ay=bb[3]+.25; world.add(tag); G3.tags.push(tag); G3.fogList.push({o:tag,x:F.ax,y:F.ay}); }
+      const boat=(OBJS[d.obj]||{}).group==='Boats', hull=boat&&objPrims(d).find(p=>p.label); if(boat) grp.traverse(o=>{ if(o.isMesh&&o.material&&!o.material.isMeshBasicMaterial){ o.material=o.material.clone(); o.material.clippingPlanes=[G3.clipPlane]; } });
+      G3.objs.push({id,d,grp,base:grp.matrix.clone(),F,tag,tagX:F.ax,tagY:tag?tag.userData.ay:0,boat,hullH:hull?hull.h:0}); }
     else if(d.tex==='trees'||d.tex==='boulders'){ const k=d.tex+(hid?'h':''), L=G3.natSpots[k]||(G3.natSpots[k]=[]); for(const sp of stampSpots(d)){ L.push(sp); grow(sp[0],sp[1]); } }
   }
   g3BuildNature();
@@ -5750,9 +5753,10 @@ function g3Tokens(){ const T=G3.T, seen=new Set(), c=game.cell;
     // same box and turn as the CSS token: origin 50% 92%, lifted, turned to face you
     const L=parseFloat(e.style.left)||0, Tp=parseFloat(e.style.top)||0, w=parseFloat(e.style.width)||c, h=parseFloat(e.style.height)||c, lift=parseFloat(e.style.getPropertyValue('--lift'))||0;
     const M=new DOMMatrix().translate(L+w/2,Tp+h*.92,lift).rotate(0,0,-cam.rot).rotate(-cam.tilt*.9,0,0), pos=m.geometry.attributes.position;
-    const corner=(lx,ly,i)=>{ const p=M.transformPoint(new DOMPoint(lx,ly,0)); pos.setXYZ(i,(p.x-game.offX)/c,-(p.y-game.offY)/c,p.z/c); };
+    const off=G3.tokOff&&G3.tokOff.ids.has(id)?G3.tokOff:null, ox=off?off.dx:0, oy=off?off.dy:0;
+    const corner=(lx,ly,i)=>{ const p=M.transformPoint(new DOMPoint(lx,ly,0)); pos.setXYZ(i,(p.x-game.offX)/c+ox,-(p.y-game.offY)/c-oy,p.z/c); };
     corner(-w/2,-h*.92,0); corner(w/2,-h*.92,1); corner(w/2,h*.08,2); corner(-w/2,h*.08,3); pos.needsUpdate=true; m.geometry.computeBoundingSphere();
-    const lab=m.userData.lab, lw=Math.max(w,c*1.4)/c; const pl=M.transformPoint(new DOMPoint(0,h*.08+h*.16,0)); lab.position.set((pl.x-game.offX)/c,-(pl.y-game.offY)/c,pl.z/c);
+    const lab=m.userData.lab, lw=Math.max(w,c*1.4)/c; const pl=M.transformPoint(new DOMPoint(0,h*.08+h*.16,0)); lab.position.set((pl.x-game.offX)/c+ox,-(pl.y-game.offY)/c-oy,pl.z/c);
     lab.scale.set(lw,lw,1); lab.rotation.set(0,0,0); lab.rotateZ(cam.rot*Math.PI/180); lab.rotateX(cam.tilt*.9*Math.PI/180); }
   for(const [id,m] of G3.tokMeshes) if(!seen.has(id)){ G3.toks.remove(m); G3.toks.remove(m.userData.lab); m.geometry.dispose(); if(m.material.map) m.material.map.dispose(); G3.tokMeshes.delete(id); } }
 // ---- every frame
@@ -5774,6 +5778,7 @@ function g3Render(){
   for(const t of G3.tags||[]){ t.position.set(t.userData.ax,-t.userData.ay,.05); t.rotation.set(0,0,0); t.rotateZ(cam.rot*Math.PI/180); t.rotateX(cam.tilt*.9*Math.PI/180); }
   const sk=scatterKeyNow(); if(sk!==scatterKey){ scatterKey=sk; buildScatter(); g3BuildScatter(); } else if(!G3.inst&&scatter&&scatter.length) g3BuildScatter(); g3PlaceScatter();
   wxApply();
+  g3Animate();
   g3Tokens();
   if(G3.waterMat){ const u=G3.waterMat.uniforms, a=cam.rot*Math.PI/180, ti=cam.tilt*Math.PI/180; u.time.value=performance.now()/1000; u.uView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); } if(G3.windU) G3.windU.value=performance.now()/1000;
   g3MirrorPass();
@@ -6007,9 +6012,9 @@ function gndGeo(d){ const T=G3.T, o=outlinePts(d); let geo;
   const p=geo.attributes.position, uv=new Float32Array(p.count*2); for(let i=0;i<p.count;i++){ uv[i*2]=p.getX(i)/4; uv[i*2+1]=p.getY(i)/4; } geo.setAttribute('uv',new T.BufferAttribute(uv,2)); return geo; }
 function g3WaterMat(){ if(G3.waterMat) return G3.waterMat; const T=G3.T;
   G3.waterMat=new T.ShaderMaterial({depthWrite:true,
-    uniforms:{tRefl:{value:null},res:{value:new T.Vector2(1,1)},time:{value:0},hasRefl:{value:0},rain:{value:0},uView:{value:new T.Vector3(0,-.7,.7)},uSun:{value:new T.Vector3(-.45,-.62,.95).normalize()},uSunCol:{value:new T.Color(1,.95,.85)},uSky:{value:new T.Color(.45,.62,.85)},uLight:{value:1}},
+    uniforms:{tRefl:{value:null},res:{value:new T.Vector2(1,1)},time:{value:0},hasRefl:{value:0},rain:{value:0},uView:{value:new T.Vector3(0,-.7,.7)},uSun:{value:new T.Vector3(-.45,-.62,.95).normalize()},uSunCol:{value:new T.Color(1,.95,.85)},uSky:{value:new T.Color(.45,.62,.85)},uLight:{value:1},uWake:{value:Array.from({length:10},()=>new T.Vector4())}},
     vertexShader:'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader:`uniform sampler2D tRefl; uniform vec2 res; uniform float time, hasRefl, rain, uLight; uniform vec3 uView, uSun, uSunCol, uSky; varying vec3 vW;
+    fragmentShader:`uniform sampler2D tRefl; uniform vec2 res; uniform float time, hasRefl, rain, uLight; uniform vec3 uView, uSun, uSunCol, uSky; uniform vec4 uWake[10]; varying vec3 vW;
       float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+vec2(1,1)),f.x),f.y); }
       float hgt(vec2 p){ float t=time; p+=0.35*vec2(sin(p.y*0.9+t*0.35),cos(p.x*0.8-t*0.3));
@@ -6017,12 +6022,14 @@ function g3WaterMat(){ if(G3.waterMat) return G3.waterMat; const T=G3.T;
         h+=(vn(p*2.3+vec2(t*0.5,-t*0.35))-0.5)*0.5+(vn(p*6.1-vec2(t*0.8,t*0.6))-0.5)*0.2*(1.0+rain); return h; }
       void main(){ vec2 p=vW.xy; float e=0.04; float h0=hgt(p); vec2 gr=vec2(hgt(p+vec2(e,0.0))-h0,hgt(p+vec2(0.0,e))-h0)/e;
         if(rain>0.0){ vec2 q=p*3.0, cell=floor(q); float ph=fract(hsh(cell)+time*0.9*rain), d=length(fract(q)-0.5); gr+=normalize(fract(q)-0.5+0.0001)*smoothstep(0.05,0.0,abs(d-ph*0.5))*(1.0-ph)*1.2; }
+        float foam=0.0; for(int i=0;i<10;i++){ if(uWake[i].w>0.0){ vec2 dv=p-uWake[i].xy; float d=length(dv), age=uWake[i].z, rad=0.3+age*1.15, env=uWake[i].w*exp(-age*1.1); float w=sin((d-rad)*8.0)*exp(-pow((d-rad)*2.0,2.0)); gr+=normalize(dv+0.0001)*w*env*7.0; foam+=env*exp(-pow((d-rad*0.55)*2.4,2.0))*0.5*(0.6+0.4*vn(p*9.0+time)); } }
         vec3 N=normalize(vec3(-gr*0.14,1.0)); vec3 V=normalize(uView); float nv=max(dot(N,V),0.0); float F=clamp(0.06+0.94*pow(1.0-nv,3.0),0.0,1.0);
         vec3 body=mix(vec3(0.006,0.045,0.10),vec3(0.014,0.105,0.16),clamp(0.5+h0*0.6,0.0,1.0))*uLight;
         vec2 uv=gl_FragCoord.xy/res+N.xy*0.012; vec4 r=hasRefl>0.5?texture2D(tRefl,uv):vec4(0.0);
         vec3 refl=mix(uSky*(0.75+0.25*N.y),r.rgb,r.a*0.85);
         vec3 H=normalize(uSun+V); float sp=pow(max(dot(N,H),0.0),140.0)*1.6+pow(max(dot(N,H),0.0),18.0)*0.05;
         vec3 col=mix(body,refl,F)+body*r.a*0.0+uSunCol*sp*(1.0-min(rain,1.0)*0.7); col=mix(col,r.rgb*0.55+body*0.45,r.a*0.45*(1.0-F));
+        col=mix(col,vec3(0.78,0.86,0.9)*uLight,clamp(foam,0.0,0.65));
         gl_FragColor=vec4(col,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -6034,6 +6041,28 @@ function g3BuildWater(){ const T=G3.T; for(const k of ['water','ground']) if(G3[
     if(d.tex==='water'){ m=new T.Mesh(gndGeo(d),mat); wg.add(m); } else { m=new T.Mesh(gndGeo(d),gndMat(d.tex,hid)); m.receiveShadow=true; gg.add(m); }
     m.position.z=z; m.renderOrder=-.5+i*.001; G3.waterFog.push({o:m,box:b}); }
   G3.scene.add(gg); G3.scene.add(wg); }
+
+/* ---------------- 3D engine: live dragging, boats floating in water, wakes ---------------- */
+var scatterGrid=null;
+function waterAt(x,y){ const G=scatterGrid; if(G){ const ix=Math.floor((x-G.x0)*G.R), iy=Math.floor((y-G.y0)*G.R); if(ix>=0&&iy>=0&&ix<G.W&&iy<G.H) return G.cls[iy*G.W+ix]===4; }
+  let top=null; const h=hctx(); h.setTransform(1,0,0,1,0,0);
+  for(const d of draws.values()){ if(!GROUND_TEX[d.tex]||(d.hid&&!amDM())) continue; const b=drawBox(d), pad=drawPad(d); if(x<b[0]-pad||x>b[2]+pad||y<b[1]-pad||y>b[3]+pad) continue; const p=drawPath(d); h.lineWidth=Math.max(d.w,.3);
+    if((drawIsFill(d)&&h.isPointInPath(p,x,y))||h.isPointInStroke(p,x,y)){ if(!top||num(d.at)>=num(top.at)) top=d; } }
+  return !!top&&top.tex==='water'; }
+function boatWet(d,dx,dy){ const F=objFrame(d), hull=objPrims(d).find(p=>p.label); if(!hull) return false; let len=0; for(const q of hull.pts) len=Math.max(len,Math.abs(q[1])); let n=0; for(const k of [-.6,-.3,0,.3,.6]) if(waterAt(F.ax+(dx||0)+F.fx*k*len*F.s,F.ay+(dy||0)+F.fy*k*len*F.s)) n++; return n>=3; }
+function boatSink(d){ const o=OBJS[d.obj]; if(!o||o.group!=='Boats'||!boatWet(d)) return 0; const hull=objPrims(d).find(p=>p.label); return hull.h*.25*objFrame(d).s; }
+function g3Animate(){ const T=G3.T, a=drawAct&&drawAct.move?drawAct:null, now=performance.now()/1000; let busy=false; G3.tokOff=null;
+  if(a&&!a.ride){ a.ride=new Set(); const ids=new Set(a.ids); for(const [tid,t] of tokens){ const dk=deckAt(num(t.x)+tokW(t)/2,num(t.y)+tokH(t)/2); if(dk.by&&ids.has(dk.by)) a.ride.add(tid); } for(const tid of [...a.ride]) for(const r of riders(tid)) a.ride.add(r); }
+  if(a) G3.tokOff={ids:a.ride,dx:a.rx??a.dx,dy:a.ry??a.dy};
+  for(const o of G3.objs||[]){ let dx=0, dy=0; if(a&&a.ids.includes(o.id)){ dx=a.rx??a.dx; dy=a.ry??a.dy; }
+    const x=o.F.ax+dx, y=o.F.ay+dy; let dz=0, roll=0;
+    if(o.boat){ const wet=boatWet(o.d,dx,dy); if(wet){ const ph=o.F.ax*1.7+o.F.ay*2.3; dz=-o.hullH*o.F.s*.25+(LOWFX?0:Math.sin(now*1.3+ph)*.025*o.F.s); roll=LOWFX?0:Math.sin(now*.9+ph)*.02;
+        if(o.lx==null){ o.lx=x; o.ly=y; } const mv=Math.hypot(x-o.lx,y-o.ly); if(mv>.3*Math.max(1,o.F.s*.6)){ (G3.wakes||(G3.wakes=[])).push({x,y:-y,t:now,s:Math.min(1.6,.6+o.F.s*.4)}); if(G3.wakes.length>10) G3.wakes.shift(); o.lx=x; o.ly=y; } }
+      else { o.lx=x; o.ly=y; } }
+    o.grp.matrix.copy(o.base); if(roll) o.grp.matrix.multiply(new T.Matrix4().makeRotationY(roll)); const e=o.grp.matrix.elements; e[12]=o.base.elements[12]+dx; e[13]=o.base.elements[13]-dy; e[14]=o.base.elements[14]+dz; o.grp.matrixWorldNeedsUpdate=true;
+    if(o.tag){ o.tag.userData.ax=o.tagX+dx; o.tag.userData.ay=o.tagY+dy; } }
+  if(G3.waterMat){ const U=G3.waterMat.uniforms.uWake.value; G3.wakes=(G3.wakes||[]).filter(w=>now-w.t<3.5); for(let i=0;i<10;i++){ const w=G3.wakes[i]; if(w) U[i].set(w.x,w.y,now-w.t,w.s); else U[i].set(0,0,0,0); } if(G3.wakes.length) busy=true; }
+  if(busy||a) draw3dSoon(); }
 })();
 </script>
 </body>
