@@ -5556,10 +5556,10 @@ function buildScatter(){
   let px; try{ px=g.getImageData(0,0,cv.width,cv.height).data; }catch(_){ scatter=[]; return; } // a picture from elsewhere can't be read
   const W=cv.width, H=cv.height, cls=new Uint8Array(W*H); for(let i=0;i<W*H;i++) cls[i]=px[i*4+3]<128?0:groundClass(px[i*4],px[i*4+1],px[i*4+2]);
   const at=(x,y)=>{ const ix=Math.floor((x-x0)*R), iy=Math.floor((y-y0)*R); return ix<0||iy<0||ix>=W||iy>=H?0:cls[iy*W+ix]; };
-  const step=lvl===2?(LOWFX?.4:.3):(LOWFX?.6:.45), out=[], cap=LOWFX?(lvl===2?2500:1200):(lvl===2?9000:4500);
+  const step=lvl===2?(LOWFX?.36:.26):(LOWFX?.48:.38), out=[], cap=LOWFX?(lvl===2?5000:3000):(lvl===2?14000:7000);
   for(let y=y0+step/2;y<y1&&out.length<cap;y+=step) for(let x=x0+step/2;x<x1&&out.length<cap;x+=step){
     const h=hashStr(((x*100)|0)+':'+((y*100)|0))>>>0, r1=(h%1000)/1000, r2=((h>>>10)%1000)/1000, r3=((h>>>20)%1000)/1000, jx=x+(r1-.5)*step, jy=y+(r2-.5)*step, k=at(jx,jy);
-    if(k===1){ if(r3<.55){ const ix=Math.floor((jx-x0)*R), iy=Math.floor((jy-y0)*R), pi=(iy*W+ix)*4; out.push({k:r3<.022?'flower':'tuft',v:h%4,x:jx,y:jy,h:r3<.05?.28:.18+r2*.12,c:[px[pi],px[pi+1],px[pi+2]]}); } }
+    if(k===1){ if(r3<.8){ const ix=Math.floor((jx-x0)*R), iy=Math.floor((jy-y0)*R), pi=(iy*W+ix)*4; out.push({k:r3<.022?'flower':'tuft',v:h%4,x:jx,y:jy,h:r3<.05?.28:.18+r2*.12,c:[px[pi],px[pi+1],px[pi+2]]}); } }
     else if(k===2){ if(r3<.22) out.push({k:'pebbles',v:h%3,x:jx,y:jy,h:.07}); }
     else if(k===3){ if(r3<.12) out.push({k:'stones',v:h%3,x:jx,y:jy,h:.09}); }
     else if(k===5){ if(r3<.06) out.push({k:'stones',v:h%3,x:jx,y:jy,h:.09}); }
@@ -5643,7 +5643,7 @@ function g3Setup(T){
   renderer.setClearColor(0x000000,0); renderer.shadowMap.enabled=true; renderer.shadowMap.type=LOWFX?T.PCFShadowMap:T.PCFSoftShadowMap;
   const scene=new T.Scene(), camera=new T.Camera(); camera.matrixAutoUpdate=false; camera.matrixWorldAutoUpdate=false;
   scene.add(new T.HemisphereLight(0xe6eeff,0x4a4234,1.6));
-  const sun=new T.DirectionalLight(0xfff1dc,2.2); sun.castShadow=true; sun.shadow.mapSize.set(LOWFX?1024:2048,LOWFX?1024:2048); sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.02; scene.add(sun); scene.add(sun.target);
+  const sun=new T.DirectionalLight(0xfff1dc,2.2); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.02; scene.add(sun); scene.add(sun.target);
   const catcher=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShadowMaterial({opacity:.34})); catcher.receiveShadow=true; catcher.renderOrder=-1; scene.add(catcher);
   const world=new T.Group(); scene.add(world); const toks=new T.Group(); scene.add(toks);
   G3={T,renderer,scene,camera,sun,catcher,world,toks,canvas,key:'',fogList:[],bills:[],tokMeshes:new Map(),texCache:new Map(),matCache:new Map()};
@@ -5677,7 +5677,7 @@ function g3Block(B,x0,y0,x1,y1,th,z0,z1,u0){ const X0=x0,Y0=-y0,X1=x1,Y1=-y1, L=
   B.quad(b0,a0,A0,B0,[-ux,-uy,0],[0,z0],[th,z0],[th,z1],[0,z1]); // ends
   B.quad(a1,b1,B1,A1,[ux,uy,0],[0,z0],[th,z0],[th,z1],[0,z1]); }
 // ---- build the standing world from the drawings
-function g3Key(){ let k=(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]||d.tex==='water') k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
+function g3Key(){ let k=(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]||GROUND_TEX[d.tex]) k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
 function g3Clear(gr){ for(const c of [...gr.children]){ gr.remove(c); c.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isLight&&o.dispose) o.dispose(); }); } }
 function g3Build(){
   const {T,world}=G3; g3Clear(world); G3.fogList=[]; G3.bills=[]; G3.tags=[]; G3.glows=[]; G3.natSpots={}; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; const grow=(x,y)=>{ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); };
@@ -5775,7 +5775,7 @@ function g3Render(){
   const sk=scatterKeyNow(); if(sk!==scatterKey){ scatterKey=sk; buildScatter(); g3BuildScatter(); } else if(!G3.inst&&scatter&&scatter.length) g3BuildScatter(); g3PlaceScatter();
   wxApply();
   g3Tokens();
-  if(G3.waterMat) G3.waterMat.uniforms.time.value=performance.now()/1000; if(G3.windU) G3.windU.value=performance.now()/1000;
+  if(G3.waterMat){ const u=G3.waterMat.uniforms, a=cam.rot*Math.PI/180, ti=cam.tilt*Math.PI/180; u.time.value=performance.now()/1000; u.uView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); } if(G3.windU) G3.windU.value=performance.now()/1000;
   g3MirrorPass();
   renderer.render(scene,camera);
   if(!LOWFX&&((G3.water&&G3.water.children.length)||(G3.natGrp&&G3.natGrp.children.length)||(G3.inst&&G3.inst.children.length))){ clearTimeout(g3Render.t); g3Render.t=setTimeout(draw3dSoon,60); } // keep the water moving
@@ -5783,34 +5783,14 @@ function g3Render(){
 
 /* ---------------- 3D engine, stage 2: water, ground detail, names ---------------- */
 // Water: the scene is drawn a second time mirrored under the surface into a picture; painted water shows that picture, rippling.
-function g3WaterMat(){ if(G3.waterMat) return G3.waterMat; const T=G3.T;
-  G3.waterMat=new T.ShaderMaterial({transparent:true,depthWrite:true,depthFunc:T.LessDepth,
-    uniforms:{tRefl:{value:null},res:{value:new T.Vector2(1,1)},time:{value:0},hasRefl:{value:1},rain:{value:0}},
-    vertexShader:'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader:`uniform sampler2D tRefl; uniform vec2 res; uniform float time; uniform float hasRefl; uniform float rain; varying vec3 vW;
-      void main(){ vec2 uv=gl_FragCoord.xy/res; vec2 rip=vec2(sin(vW.y*3.1+time*1.7)+sin(vW.x*2.3-time*1.3), cos(vW.x*2.7+time*1.5)+sin(vW.y*1.9+time))*0.0016*(1.0+rain*2.5); if(rain>0.0){ vec2 cell=floor(vW.xy*3.0); float ph=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5)+time*0.9*rain; float d=length(fract(vW.xy*3.0)-0.5); float ring=smoothstep(0.03,0.0,abs(d-fract(ph)*0.5))*(1.0-fract(ph)); rip+=vec2(ring)*0.006; }
-        vec4 r=hasRefl>0.5?texture2D(tRefl,uv+rip):vec4(0.0); float glint=pow(max(0.0,sin(vW.x*4.0+time*2.0)*sin(vW.y*3.3-time*1.6)),24.0)*0.35;
-        vec3 col=r.rgb*0.72+vec3(0.0,0.02,0.05); glint*=1.0-min(rain,1.0)*0.8; col=mix(col,col*vec3(0.75,0.8,0.88),min(rain,1.0)*0.5); float a=r.a*0.5+glint+rain*0.06*(1.0-r.a);
-        gl_FragColor=vec4(col+glint,a); }`});
-  return G3.waterMat; }
-function g3BuildWater(){ const T=G3.T; if(G3.water){ G3.scene.remove(G3.water); G3.water.traverse(o=>o.geometry&&o.geometry.dispose()); } const grp=new T.Group(); G3.water=grp; G3.waterFog=[];
-  const mat=g3WaterMat();
-  for(const d of draws.values()){ if(d.tex!=='water'||(d.hid&&!amDM())) continue; const o=outlinePts(d); let geo;
-    if(drawIsFill(d)){ const shape=new T.Shape(); for(let i=0;i<o.length;i+=2){ i?shape.lineTo(o[i],-o[i+1]):shape.moveTo(o[i],-o[i+1]); } geo=new T.ShapeGeometry(shape); }
-    else { const B=g3Builder(), r=Math.max(.05,d.w/2); for(let i=0;i+3<o.length;i+=2){ const ax=o[i],ay=-o[i+1],bx=o[i+2],by=-o[i+3], L=Math.hypot(bx-ax,by-ay)||1e-6, nx=-(by-ay)/L*r, ny=(bx-ax)/L*r;
-        B.quad([ax-nx,ay-ny,0],[bx-nx,by-ny,0],[bx+nx,by+ny,0],[ax+nx,ay+ny,0],[0,0,1],[0,0],[1,0],[1,1],[0,1]); }
-      for(let i=0;i<o.length;i+=2){ const cx=o[i], cy=-o[i+1]; for(let k=0;k<12;k++){ const a1=k/12*6.2832, a2=(k+1)/12*6.2832; B.quad([cx,cy,0],[cx+Math.cos(a1)*r,cy+Math.sin(a1)*r,0],[cx+Math.cos(a2)*r,cy+Math.sin(a2)*r,0],[cx,cy,0],[0,0,1],[0,0],[0,0],[0,0],[0,0]); } }
-      geo=B.geo(); }
-    const m=new T.Mesh(geo,mat); m.position.z=.012; m.renderOrder=1; grp.add(m); const b=drawBox(d); G3.waterFog.push({o:m,box:b}); }
-  G3.scene.add(grp); }
 function g3MirrorPass(){ const {T,renderer,scene,camera}=G3; if(!G3.water||!G3.water.children.length||!waterReflections()) { if(G3.waterMat) G3.waterMat.uniforms.hasRefl.value=0; return; }
-  const w=Math.max(1,Math.round(G3.w*G3.dpr*(LOWFX?.5:1))), h=Math.max(1,Math.round(G3.h*G3.dpr*(LOWFX?.5:1)));
+  const w=Math.max(1,Math.round(G3.w*G3.dpr)), h=Math.max(1,Math.round(G3.h*G3.dpr));
   if(!G3.rt||G3.rt.width!==w||G3.rt.height!==h){ if(G3.rt) G3.rt.dispose(); G3.rt=new T.WebGLRenderTarget(w,h); G3.rt.texture.colorSpace=T.SRGBColorSpace; }
   const saveP=camera.projectionMatrix.clone(); camera.projectionMatrix.multiply(new T.Matrix4().makeScale(1,1,-1)); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   const flipped=[]; scene.traverse(o=>{ const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; for(const m of ms) if(m&&m.side===T.FrontSide){ m.side=T.BackSide; flipped.push(m); } });
-  G3.water.visible=false; G3.catcher.visible=false; for(const [,m] of G3.tokMeshes) if(m.userData.lab) m.userData.lab.visible=false; if(G3.inst) G3.inst.visible=false;
+  G3.water.visible=false; if(G3.ground) G3.ground.visible=false; G3.catcher.visible=false; for(const [,m] of G3.tokMeshes) if(m.userData.lab) m.userData.lab.visible=false; if(G3.inst) G3.inst.visible=false;
   const sh=renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate=false; renderer.setRenderTarget(G3.rt); renderer.setClearColor(0,0); renderer.clear(); renderer.render(scene,camera); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate=sh;
-  for(const m of flipped) m.side=T.FrontSide; G3.water.visible=true; G3.catcher.visible=true; if(G3.inst) G3.inst.visible=true;
+  for(const m of flipped) m.side=T.FrontSide; G3.water.visible=true; if(G3.ground) G3.ground.visible=true; G3.catcher.visible=true; if(G3.inst) G3.inst.visible=true;
   camera.projectionMatrix.copy(saveP); camera.projectionMatrixInverse.copy(saveP).invert();
   const u=G3.waterMat.uniforms; u.tRefl.value=G3.rt.texture; u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); u.hasRefl.value=1; }
 // Ground detail: thousands of little cards drawn in one go per kind
@@ -5849,7 +5829,7 @@ function wxApply(){ wxEnsure(); const on=wxOn(), w=on?weatherNow():'clear', m=on
   wxLayer.querySelector('.shafts').style.setProperty('--ang',(28+cam.rot)+'deg');
   if(G3&&G3.sun){ const darken=w==='rain'?.55:w==='storm'?.4:w==='haze'?.9:1; G3.sun.color.setHex(M.sun[0]); G3.sun.intensity=M.sun[1]*darken; const h=G3.scene.children.find(o=>o.isHemisphereLight); if(h){ h.color.setHex(M.sky[0]); h.groundColor.setHex(M.sky[1]); h.intensity=M.sky[2]*(w==='rain'||w==='storm'?.85:1); }
     G3.catcher.material.opacity=(w==='rain'||w==='storm'?.16:.34)*(m==='night'?.6:1); G3.tokTint=M.tok*(w==='storm'?.9:1); if(G3.windS) G3.windS.value=w==='storm'?2.8:w==='rain'?1.6:1; const bt=M.tok*(w==='rain'||w==='storm'?.82:1); for(const b of G3.bills||[]) b.material.color&&b.material.color.setScalar(bt); if(G3.inst) for(const im of G3.inst.children) if(im.material.isMeshBasicMaterial) im.material.color.setScalar(bt);
-    if(G3.waterMat) G3.waterMat.uniforms.rain.value=w==='rain'?1:w==='storm'?1.8:0; G3.glowK=m==='night'?1.6:m==='dusk'||m==='gloomy'?1:.55; for(const gl of G3.glows||[]) gl.material.opacity=G3.glowK; }
+    if(G3.waterMat){ const u=G3.waterMat.uniforms, wet=w==='rain'||w==='storm'; u.rain.value=w==='rain'?1:w==='storm'?1.8:0; u.uLight.value=M.tok*(wet?.7:1); u.uSunCol.value.setHex(M.sun[0]).multiplyScalar(M.sun[1]/2.2*darken); u.uSky.value.setHex(M.sky[0]).multiplyScalar((wet?.45:.62)*M.sky[2]/1.6); } G3.glowK=m==='night'?1.6:m==='dusk'||m==='gloomy'?1:.55; for(const gl of G3.glows||[]) gl.material.opacity=G3.glowK; }
   if(sig!==wxSig){ wxSig=sig; draw3dSoon&&draw3dSoon(); }
   const wet=w==='rain'||w==='storm'; if(wet&&!wxRaf){ wxLast=performance.now(); wxRaf=requestAnimationFrame(wxTick); } if(!wet){ if(wxRaf) cancelAnimationFrame(wxRaf); wxRaf=0; const g=wxCv.getContext('2d'); g.clearRect(0,0,wxCv.width,wxCv.height); wxCv.style.display='none'; } }
 function wxTick(now){ wxRaf=0; const w=wxOn()?weatherNow():'clear'; if(w!=='rain'&&w!=='storm') return; wxRaf=requestAnimationFrame(wxTick);
@@ -5991,7 +5971,7 @@ function g3BuildScatter(){ const T=G3.T, N=natInit(); if(G3.inst){ G3.scene.remo
     else if(it.k==='reeds'){ const s=it.h*1.1; put('reed'+it.v%2,{x,y,m:natMat(x,y,0,s,s,s,rot)}); }
     else if(it.k==='pebbles'||it.k==='stones'){ const n=it.k==='pebbles'?3:1; for(let i=0;i<n;i++){ const r=it.k==='pebbles'?.03+natH(x,y,10+i)*.035:.07+natH(x,y,10)*.07, g=.8+natH(x,y,20+i)*.35, ox=i?(natH(x,y,30+i)-.5)*.3:0, oy=i?(natH(x,y,40+i)-.5)*.3:0;
         put('rock'+(it.v+i)%3,{x:x+ox,y:y+oy,m:natMat(x+ox,y+oy,-r*.1,r*1.1,r*.9,r*.8,rot+i),c:[g,g,g*.97]}); } }
-    else if(it.k==='lily') put('lily',{x,y,m:natMat(x,y,.016,it.r,it.r,1,rot)}); }
+    else if(it.k==='lily') put('lily',{x,y,m:natMat(x,y,.066,it.r,it.r,1,rot)}); }
   for(const k in B){ const items=B[k], i=+k.slice(-1); let m;
     if(k==='lily') m=natInst(new T.CircleGeometry(1,14,.35,5.6),N.mats.lily||(N.mats.lily=new T.MeshStandardMaterial({color:0x3f7d34,roughness:.55})),items);
     else if(k.startsWith('tuft')) m=natInst(N.tufts[i],N.grassMat,items);
@@ -6002,6 +5982,58 @@ function g3BuildScatter(){ const T=G3.T, N=natInit(); if(G3.inst){ G3.scene.remo
   G3.inst=grp; G3.scene.add(grp); G3.instKey=''; }
 function g3PlaceScatter(){ const key=fogVer+'|'+(game.fog?1:0)+'|'+(seeThrough()?1:0); if(key===G3.instKey) return; G3.instKey=key; const zero=new G3.T.Matrix4().makeScale(0,0,0);
   for(const grp of [G3.inst,G3.natGrp]) if(grp) for(const mesh of grp.children){ mesh.userData.items.forEach((it,i)=>mesh.setMatrixAt(i,fogHidesSq(it.x,it.y)?zero:it.m)); mesh.instanceMatrix.needsUpdate=true; } }
+
+/* ---------------- 3D engine: real ground materials (water, grass, dirt, sand) over the painted ones ---------------- */
+function gndWrap(g,S,x,y,m,fn){ for(const ox of (x<m?[0,S]:x>S-m?[0,-S]:[0])) for(const oy of (y<m?[0,S]:y>S-m?[0,-S]:[0])){ g.save(); g.translate(ox,oy); fn(); g.restore(); } }
+function gndTex(kind){ const T=G3.T, key='gnd:'+kind; if(G3.texCache.has(key)) return G3.texCache.get(key); const S=LOWFX?256:512, k=S/512, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), R=natRng(kind.length*131+7);
+  const blot=(n,cols,r0,r1,al)=>{ for(let i=0;i<n;i++){ const x=R()*S, y=R()*S, r=(r0+R()*(r1-r0))*k, col=cols[R()*cols.length|0]; gndWrap(g,S,x,y,r,()=>{ const gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,col.replace('A',al)); gr.addColorStop(1,col.replace('A','0')); g.fillStyle=gr; g.fillRect(x-r,y-r,r*2,r*2); }); } };
+  if(kind==='grass'){ g.fillStyle='#3d6a26'; g.fillRect(0,0,S,S); blot(46,['rgba(40,84,26,A)','rgba(92,128,48,A)','rgba(58,104,34,A)','rgba(118,130,58,A)','rgba(30,66,24,A)'],40,110,'.55');
+    g.lineCap='round'; const n=LOWFX?5200:17000; for(let i=0;i<n;i++){ const x=R()*S, y=R()*S, a=-1.57+(R()-.5)*2.2, l=(4+R()*9)*k, hue=78+R()*44, li=20+R()*30, sat=38+R()*30;
+      gndWrap(g,S,x,y,14*k,()=>{ g.strokeStyle=`hsla(${hue},${sat}%,${li}%,${.55+R()*.4})`; g.lineWidth=(.7+R()*1.1)*k; g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+Math.cos(a)*l*.5+(R()-.5)*3*k,y+Math.sin(a)*l*.5,x+Math.cos(a)*l,y+Math.sin(a)*l); g.stroke(); }); } }
+  else if(kind==='dirt'){ g.fillStyle='#6b4f36'; g.fillRect(0,0,S,S); blot(50,['rgba(88,62,40,A)','rgba(122,94,66,A)','rgba(70,50,34,A)','rgba(134,108,80,A)'],30,100,'.6');
+    for(let i=0;i<(LOWFX?2500:9000);i++){ const x=R()*S, y=R()*S, v=R(), r=(.5+R()*1.6)*k; g.fillStyle=v<.5?`rgba(42,28,18,${.2+R()*.35})`:`rgba(168,142,110,${.15+R()*.3})`; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+    for(let i=0;i<60;i++){ const x=R()*S, y=R()*S, r=(2+R()*4)*k, sh=110+R()*60|0; gndWrap(g,S,x,y,8*k,()=>{ g.fillStyle='rgba(30,20,12,.4)'; g.beginPath(); g.ellipse(x+r*.25,y+r*.3,r,r*.75,0,0,7); g.fill(); g.fillStyle=`rgb(${sh},${sh-8},${sh-20})`; g.beginPath(); g.ellipse(x,y,r,r*.75,R()*3,0,7); g.fill(); }); } }
+  else { g.fillStyle='#d2b98a'; g.fillRect(0,0,S,S); blot(40,['rgba(224,204,160,A)','rgba(190,164,118,A)','rgba(236,220,182,A)'],40,120,'.55');
+    for(let i=0;i<(LOWFX?5000:20000);i++){ const v=R(); g.fillStyle=v<.5?`rgba(120,96,60,${.12+R()*.2})`:`rgba(255,246,220,${.12+R()*.25})`; g.fillRect(R()*S,R()*S,1.2*k,1.2*k); }
+    g.lineWidth=2.5*k; for(let j=0;j<16;j++){ const y0=j*S/16; g.strokeStyle='rgba(150,124,84,.13)'; g.beginPath(); for(let x=0;x<=S;x+=8) g.lineTo(x,y0+Math.sin(x/S*6.283*2+j)*5*k); g.stroke(); } }
+  const t=new T.CanvasTexture(c); t.colorSpace=T.SRGBColorSpace; t.wrapS=t.wrapT=T.RepeatWrapping; t.anisotropy=8; G3.texCache.set(key,t); return t; }
+function gndMat(kind,hid){ const k='gnd:'+kind+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k); const t=gndTex(kind), m=new G3.T.MeshStandardMaterial({map:t,bumpMap:LOWFX?null:t,bumpScale:kind==='sand'?.4:1.2,roughness:1,transparent:hid,opacity:hid?.5:1}); G3.matCache.set(k,m); return m; }
+function gndGeo(d){ const T=G3.T, o=outlinePts(d); let geo;
+  if(drawIsFill(d)){ const shape=new T.Shape(); for(let i=0;i<o.length;i+=2){ i?shape.lineTo(o[i],-o[i+1]):shape.moveTo(o[i],-o[i+1]); } geo=new T.ShapeGeometry(shape); }
+  else { const B=g3Builder(), r=Math.max(.05,d.w/2), U=[0,0]; for(let i=0;i+3<o.length;i+=2){ const ax=o[i],ay=-o[i+1],bx=o[i+2],by=-o[i+3], L=Math.hypot(bx-ax,by-ay)||1e-6, nx=-(by-ay)/L*r, ny=(bx-ax)/L*r;
+      B.quad([ax-nx,ay-ny,0],[bx-nx,by-ny,0],[bx+nx,by+ny,0],[ax+nx,ay+ny,0],[0,0,1],U,U,U,U); }
+    for(let i=0;i<o.length;i+=2){ const cx=o[i], cy=-o[i+1]; for(let k=0;k<14;k++){ const a1=k/14*6.2832, a2=(k+1)/14*6.2832; B.quad([cx,cy,0],[cx+Math.cos(a1)*r,cy+Math.sin(a1)*r,0],[cx+Math.cos(a2)*r,cy+Math.sin(a2)*r,0],[cx,cy,0],[0,0,1],U,U,U,U); } }
+    geo=B.geo(); }
+  const p=geo.attributes.position, uv=new Float32Array(p.count*2); for(let i=0;i<p.count;i++){ uv[i*2]=p.getX(i)/4; uv[i*2+1]=p.getY(i)/4; } geo.setAttribute('uv',new T.BufferAttribute(uv,2)); return geo; }
+function g3WaterMat(){ if(G3.waterMat) return G3.waterMat; const T=G3.T;
+  G3.waterMat=new T.ShaderMaterial({depthWrite:true,
+    uniforms:{tRefl:{value:null},res:{value:new T.Vector2(1,1)},time:{value:0},hasRefl:{value:0},rain:{value:0},uView:{value:new T.Vector3(0,-.7,.7)},uSun:{value:new T.Vector3(-.45,-.62,.95).normalize()},uSunCol:{value:new T.Color(1,.95,.85)},uSky:{value:new T.Color(.45,.62,.85)},uLight:{value:1}},
+    vertexShader:'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+    fragmentShader:`uniform sampler2D tRefl; uniform vec2 res; uniform float time, hasRefl, rain, uLight; uniform vec3 uView, uSun, uSunCol, uSky; varying vec3 vW;
+      float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+vec2(1,1)),f.x),f.y); }
+      float hgt(vec2 p){ float t=time; p+=0.35*vec2(sin(p.y*0.9+t*0.35),cos(p.x*0.8-t*0.3));
+        float h=sin(dot(p,vec2(1.7,0.6))+t*1.1)*0.30+sin(dot(p,vec2(-0.8,2.1))-t*1.4)*0.22+sin(dot(p,vec2(3.1,-2.3))+t*2.0)*0.12+sin(dot(p,vec2(-4.3,-3.7))-t*2.6)*0.07;
+        h+=(vn(p*2.3+vec2(t*0.5,-t*0.35))-0.5)*0.5+(vn(p*6.1-vec2(t*0.8,t*0.6))-0.5)*0.2*(1.0+rain); return h; }
+      void main(){ vec2 p=vW.xy; float e=0.04; float h0=hgt(p); vec2 gr=vec2(hgt(p+vec2(e,0.0))-h0,hgt(p+vec2(0.0,e))-h0)/e;
+        if(rain>0.0){ vec2 q=p*3.0, cell=floor(q); float ph=fract(hsh(cell)+time*0.9*rain), d=length(fract(q)-0.5); gr+=normalize(fract(q)-0.5+0.0001)*smoothstep(0.05,0.0,abs(d-ph*0.5))*(1.0-ph)*1.2; }
+        vec3 N=normalize(vec3(-gr*0.14,1.0)); vec3 V=normalize(uView); float nv=max(dot(N,V),0.0); float F=clamp(0.06+0.94*pow(1.0-nv,3.0),0.0,1.0);
+        vec3 body=mix(vec3(0.006,0.045,0.10),vec3(0.014,0.105,0.16),clamp(0.5+h0*0.6,0.0,1.0))*uLight;
+        vec2 uv=gl_FragCoord.xy/res+N.xy*0.012; vec4 r=hasRefl>0.5?texture2D(tRefl,uv):vec4(0.0);
+        vec3 refl=mix(uSky*(0.75+0.25*N.y),r.rgb,r.a*0.85);
+        vec3 H=normalize(uSun+V); float sp=pow(max(dot(N,H),0.0),140.0)*1.6+pow(max(dot(N,H),0.0),18.0)*0.05;
+        vec3 col=mix(body,refl,F)+body*r.a*0.0+uSunCol*sp*(1.0-min(rain,1.0)*0.7); col=mix(col,r.rgb*0.55+body*0.45,r.a*0.45*(1.0-F));
+        gl_FragColor=vec4(col,1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`});
+  return G3.waterMat; }
+function g3BuildWater(){ const T=G3.T; for(const k of ['water','ground']) if(G3[k]){ G3.scene.remove(G3[k]); G3[k].traverse(o=>o.geometry&&o.geometry.dispose()); }
+  const wg=new T.Group(), gg=new T.Group(); G3.water=wg; G3.ground=gg; G3.waterFog=[]; const mat=g3WaterMat(); let i=0;
+  for(const d of draws.values()){ if(!GROUND_TEX[d.tex]||(d.hid&&!amDM())) continue; const hid=!!d.hid, z=.004+Math.min(i++,28)*.002, b=drawBox(d); let m;
+    if(d.tex==='water'){ m=new T.Mesh(gndGeo(d),mat); wg.add(m); } else { m=new T.Mesh(gndGeo(d),gndMat(d.tex,hid)); m.receiveShadow=true; gg.add(m); }
+    m.position.z=z; m.renderOrder=-.5+i*.001; G3.waterFog.push({o:m,box:b}); }
+  G3.scene.add(gg); G3.scene.add(wg); }
 })();
 </script>
 </body>
