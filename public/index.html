@@ -243,6 +243,7 @@ body.dropping #dropHint{display:flex}
 #vp,#vp *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none} /* iPad: a long press selects tokens, not text */
 #multibar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:23;display:none;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
   padding:8px 12px;border-radius:14px;background:rgba(24,21,26,.95);border:1px solid var(--gold);box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100vw - 16px)}
+@keyframes nudge{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}} .nudge{animation:nudge .16s 2;border-color:var(--gold)!important}
 #multibar.on{display:flex} #multibar b{color:var(--gold2)} #multibar .chip{height:32px;padding:0 10px}
 body:has(#measurebar.on) #multibar{bottom:70px}
 .tok.multi::after{content:"";position:absolute;inset:-10%;border-radius:50%;border:max(2px,calc(var(--u)*.05)) dashed var(--gold2);box-shadow:0 0 12px rgba(245,207,134,.6);pointer-events:none;animation:multispin 6s linear infinite}
@@ -3743,13 +3744,22 @@ const multi=new Set(); let rotDrag=null;
 function rotateBy(ids,deg){ ids=ids.filter(id=>{ const t=tokens.get(id); return t&&canEdit(t); }); if(!ids.length) return; grouped(()=>{ for(const id of ids){ const t=tokens.get(id); saveToken(id,{rot:((num(t.rot)+deg)%360+360)%360}); } }); if(mode==='token') fillToken(); }
 function toggleMulti(id){ const t=tokens.get(id); if(!t||!canEdit(t)) return; if(multi.has(id)) multi.delete(id); else multi.add(id); if(navigator.vibrate) try{ navigator.vibrate(12); }catch(_){}
   if(multi.size&&mode==='token') closePanel(); render(); fillMultiBar(); if(mode==='turns') fillTurns(); }
-function groupHp(sign,a){ a=Math.abs(Math.round(num(a))); if(!a) return; const ids=[...multi].filter(id=>{ const t=tokens.get(id); return t&&canEdit(t)&&t.kind!=='object'; }); if(!ids.length) return;
-  grouped(()=>{ for(const id of ids){ const t=tokens.get(id); let h=num(t.hp)+sign*a; const mx=num(t.maxHp); if(sign>0&&mx>0) h=Math.min(h,mx); if(sign<0) h=Math.max(0,h); saveToken(id,{hp:h}); } });
-  toast(`${ids.length} token${ids.length>1?'s':''} ${sign<0?'take':'heal'} <b>${a}</b>`); if(mode==='turns') fillTurns(); }
+// Every Damage and Heal button goes through here: one token or several. Always says what happened, or why nothing did.
+function hurt(ids,sign,amt){ const nm=t=>String(t.name||'Token').replace(/[<>&]/g,'').slice(0,24), a=Math.abs(Math.round(num(amt.value)));
+  if(!a){ toast(sign<0?'Type how much damage first.':'Type how much to heal first.'); amt.classList.remove('nudge'); void amt.offsetWidth; amt.classList.add('nudge'); amt.focus(); return false; }
+  const all=ids.map(id=>[id,tokens.get(id)]).filter(([,t])=>t&&t.kind!=='object'), mine=all.filter(([,t])=>canEdit(t)), ok=mine.filter(([,t])=>num(t.maxHp)>0||num(t.hp)>0), none=mine.filter(q=>!ok.includes(q));
+  if(!mine.length){ toast(all.length?'Only its player or the DM can change that.':'Objects don’t have hit points.'); return false; }
+  if(!ok.length){ toast(none.length===1?`${nm(none[0][1])} has no hit points yet. Set them first.`:'None of these have hit points yet. Set them first.'); return false; }
+  const out=[]; grouped(()=>{ for(const [id,t] of ok){ let left=a, soak=0; const mx=num(t.maxHp), sh=sign<0&&sheets.has(id)&&canEditSheet(t)?sheetOf(id):null;
+    if(sh&&num(sh.temp)>0){ soak=Math.min(num(sh.temp),left); left-=soak; sedit(id,sh,n=>{ n.temp=num(sh.temp)-soak; }); } // temporary hit points go first
+    let h=num(t.hp)+sign*left; h=sign<0?Math.max(0,h):mx>0?Math.min(h,Math.max(mx,num(t.hp))):h; saveToken(id,{hp:h}); out.push(`${nm(t)} ${sign<0?'takes':'heals'} <b>${a}</b> → ${h}${mx>0?'/'+mx:''} hp${soak?` (${soak} off temporary)`:''}`); } });
+  toast(out.length===1?out[0]:`${out.length} tokens ${sign<0?'take':'heal'} <b>${a}</b>${none.length?` · ${none.length} skipped, no hit points set`:''}`);
+  amt.value=''; amt.blur(); // an iPad leaves the box active after a button tap, and an active box holds the list still
+  if(mode==='turns') fillTurns(); if(mode==='token') fillToken(); return true; }
 function hpBar(compact){ // amount + Damage / Heal for everything selected
   const amt=el('input',{class:'in grpamt',type:'number',inputmode:'numeric',min:'0',placeholder:'Amount','data-tid':'group',style:`width:${compact?72:90}px;flex:none;text-align:center;height:34px`});
-  amt.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const v=amt.value; amt.value=''; amt.blur(); groupHp(-1,v); } });
-  return [amt,el('button',{class:'chip',style:'border-color:#a33;color:#ff9a93',text:'− Damage',onclick:()=>{ const v=amt.value; amt.value=''; groupHp(-1,v); }}),el('button',{class:'chip',style:'border-color:#2f7a3b;color:#8fe39b',text:'+ Heal',onclick:()=>{ const v=amt.value; amt.value=''; groupHp(1,v); }})];
+  amt.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); hurt([...multi],-1,amt); } });
+  return [amt,el('button',{class:'chip',style:'border-color:#a33;color:#ff9a93',text:'− Damage',onclick:()=>hurt([...multi],-1,amt)}),el('button',{class:'chip',style:'border-color:#2f7a3b;color:#8fe39b',text:'+ Heal',onclick:()=>hurt([...multi],1,amt)})];
 }
 function clearMulti(){ if(!multi.size) return; multi.clear(); render(); fillMultiBar(); if(mode==='turns') fillTurns(); }
 function hideRevealBtns(ids){ // DM: hide or reveal everything selected
@@ -3764,9 +3774,9 @@ function setHidden(ids,hide){
 }
 function fillMultiBar(){
   const bar=$('#multibar'); for(const id of [...multi]) if(!tokens.has(id)) multi.delete(id);
-  bar.classList.toggle('on',multi.size>0); bar.textContent=''; if(!multi.size) return;
+  const show=multi.size>0&&mode!=='turns'; bar.classList.toggle('on',show); bar.textContent=''; if(!show) return; // the Initiative list has its own bar
   const canDel=[...multi].filter(id=>amDM()||isMine(tokens.get(id)));
-  bar.append(el('b',{text:`${multi.size} selected`}),el('span',{class:'hint',style:'margin:0',text:'Drag one to move them all'}),...(mode==='turns'?[]:hpBar(true)),
+  bar.append(el('b',{text:`${multi.size} selected`}),el('span',{class:'hint',style:'margin:0',text:'Drag one to move them all'}),...hpBar(true),
     ...hideRevealBtns([...multi]),
     ...(amDM()?[el('button',{class:'chip',text:'🎲 Ask a roll',onclick:()=>askBuilder([...multi])})]:[]),
     canDel.length?el('button',{class:'chip',text:'🗑 Delete',onclick:e=>{ if(e.target.dataset.armed){ grouped(()=>{ for(const id of canDel) deleteToken(id); }); clearMulti(); return; } e.target.dataset.armed='1'; e.target.textContent='Tap again to delete '+canDel.length; setTimeout(()=>{ if(e.target.isConnected){ delete e.target.dataset.armed; e.target.textContent='🗑 Delete'; } },2500); }}):'',
@@ -3992,7 +4002,7 @@ function showToken(forceId,host){
   hpIn.addEventListener('change',()=>saveToken(id,{hp:num(hpIn.value)}));
   maxIn.addEventListener('change',()=>saveToken(id,{maxHp:Math.max(0,num(maxIn.value))}));
   const amt=el('input',{class:'in',type:'number',min:'0',placeholder:'Amount',inputmode:'numeric',style:'text-align:center'});
-  const adj=sign=>{const t=tokens.get(id);const a=Math.abs(num(amt.value));if(!a)return;let h=num(t.hp)+sign*a;if(sign>0&&num(t.maxHp)>0)h=Math.min(h,num(t.maxHp));saveToken(id,{hp:h});amt.value='';fillToken();};
+  const adj=sign=>hurt([id],sign,amt);
   const acIn=el('input',{class:'in',type:'number',style:'text-align:center'}), initIn=el('input',{class:'in',type:'number',style:'text-align:center',placeholder:'—'});
   acIn.addEventListener('change',()=>saveToken(id,{ac:num(acIn.value)}));
   initIn.addEventListener('change',()=>saveToken(id,{init:initIn.value===''?'':num(initIn.value)}));
@@ -5156,8 +5166,12 @@ function initList0(){
 function setOrder(ids){ saveGame({order:ids}); }
 function moveInOrder(id,delta){ const ids=initList().map(([i])=>i), k=ids.indexOf(id), j=k+delta; if(k<0||j<0||j>=ids.length) return; ids.splice(k,1); ids.splice(j,0,id); setOrder(ids); }
 function showTurns(){ if(selected){ selected=null; render(); } openPanel('turns','Initiative'); fillTurns(); fillMultiBar(); } // keeps a multi-selection
+let turnsPress=false, turnsWait=false; // a list rebuilt between finger down and finger up swallows the tap
+pbody.addEventListener('pointerdown',()=>{ turnsPress=true; },true);
+addEventListener('click',()=>{ turnsPress=false; },true);
+for(const ev of ['pointerup','pointercancel']) addEventListener(ev,()=>setTimeout(()=>{ turnsPress=false; if(turnsWait){ turnsWait=false; fillTurns(); } },80),true);
 function fillTurns(){
-  if(mode!=='turns') return;
+  if(mode!=='turns') return; if(turnsPress){ turnsWait=true; return; }
   const focused=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.tid;
   if(focused) return;
   pbody.textContent='';
@@ -5182,7 +5196,7 @@ function fillTurns(){
     el('button',{class:'big',text:'🎲 Roll for monsters',onclick:()=>{ rollMonsters(); fillTurns(); }})]),
     el('button',{class:'big',style:'width:100%;margin-top:8px',text:'End combat',onclick:()=>{for(const [id,t] of tokens) if(t.init!==''&&t.init!=null) saveToken(id,{init:''}); saveGame({turn:null,round:1,order:[],rollCall:false}); fillTurns();}}));
   if(ro&&needInit().length) pbody.append(el('button',{class:'big gold',style:'width:100%;margin-top:10px',text:'🎲 Roll my initiative',onclick:()=>{ for(const [id] of needInit()) rollInitFor(id); setTimeout(fillTurns,50); }}));
-  if(ro){ pbody.querySelectorAll('button:not(.gold)').forEach(n=>{ if(!n.closest('.turncard')) n.disabled=true; }); pbody.append(el('p',{class:'hint',text:'The DM runs the turn order. You can set initiative for your own tokens, and end your turn here or from the bar at the top.'})); }
+  if(ro){ pbody.querySelectorAll('button:not(.gold)').forEach(n=>{ if(!n.closest('.turncard,.grpbar,[data-row]')) n.disabled=true; }); pbody.append(el('p',{class:'hint',text:'The DM runs the turn order. You can set initiative for your own tokens, and end your turn here or from the bar at the top.'})); }
   else if(list.length>1) pbody.append(el('p',{class:'hint',text:'Use ▲▼ here, or drag the pictures in the bar at the top, to change the order. Ties and readied actions are easy to fix that way.'}));
 }
 // The top of the Initiative tab: whose turn it is, who's next, and the buttons that move the fight along.
@@ -5214,7 +5228,8 @@ function turnCard(list,going){
   card.append(btns); return card;
 }
 let turnsFocus=null;
-function turnRow(id,t,inList){
+function turnRow(id,t,inList){ const n=turnRow0(id,t,inList); n.dataset.row=id; return n; }
+function turnRow0(id,t,inList){
   const ini=el('input',{class:'in ini',type:'number',inputmode:'numeric',enterkeyhint:'next',placeholder:'Init','data-tid':id,title:'Type their initiative'}); ini.value=inList&&inInit(t)?num(t.init):''; if(t.follow&&tokens.has(t.follow)){ ini.placeholder='↳ after'; ini.title='Goes right after '+String(tokens.get(t.follow).name||'its owner').slice(0,24); } if(!canEdit(t)) ini.disabled=true;
   const save=()=>{ const cur=tokens.get(id); if(!cur) return; const v=ini.value.trim()===''?'':Math.round(num(ini.value)); if(v!==(inInit(cur)?num(cur.init):'')) saveToken(id,{init:v}); };
   ini.addEventListener('change',save);
@@ -5239,10 +5254,8 @@ function turnRow(id,t,inList){
   if(hpOpen!==id||!can) return row;
   // damage / heal right here
   const amt=el('input',{class:'in hpamt',type:'number',inputmode:'numeric',min:'0',placeholder:'Amount','data-tid':id,enterkeyhint:'done'});
-  const apply=sign=>{ const cur=tokens.get(id); const a=Math.abs(Math.round(num(amt.value))); if(!cur||!a) return amt.focus();
-    let h=num(cur.hp)+sign*a; const mx=num(cur.maxHp); if(sign>0&&mx>0) h=Math.min(h,mx); if(sign<0) h=Math.max(0,h);
-    saveToken(id,{hp:h}); toast(`${String(cur.name||'Token').slice(0,24)} ${sign<0?'takes':'heals'} <b>${a}</b> → ${h}${mx>0?'/'+mx:''} hp`); amt.value=''; hpOpen=id; fillTurns(); };
-  amt.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); amt.blur(); apply(-1); } });
+  const apply=sign=>{ hpOpen=id; hurt([id],sign,amt); };
+  amt.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); apply(-1); } });
   const mx=el('input',{class:'in',type:'number',inputmode:'numeric',min:'0','data-tid':id,style:'width:64px;flex:none;text-align:center'}); mx.value=max||'';
   mx.addEventListener('change',()=>{ const v=Math.max(0,Math.round(num(mx.value))); const cur=tokens.get(id); const patch={maxHp:v}; if(!num(cur.maxHp)||num(cur.hp)>v) patch.hp=v; saveToken(id,patch); fillTurns(); });
   const hpSet=el('input',{class:'in',type:'number',inputmode:'numeric','data-tid':id,style:'width:64px;flex:none;text-align:center'}); hpSet.value=hp;
@@ -5563,7 +5576,7 @@ function lbl(t,inp){ return el('label',{class:'sfl'},[el('span',{text:t}),inp]);
 function sheetCombat(b,id,t,s,E,up){
   const hp=num(t.hp), mx=num(t.maxHp);
   const amt=el('input',{class:'sin hpamt',type:'number',inputmode:'numeric',placeholder:'Amount',style:'text-align:center'});
-  const hit=sign=>{ const a=Math.abs(num(amt.value)); if(!a) return; if(sign<0){ let left=a; if(s.temp){ const u=Math.min(s.temp,left); left-=u; up(n=>n.temp=s.temp-u); } saveToken(id,{hp:Math.max(0,hp-left)}); } else saveToken(id,{hp:mx>0?Math.min(mx,hp+a):hp+a}); amt.value=''; setTimeout(renderSheet,30); };
+  const hit=sign=>{ if(hurt([id],sign,amt)) setTimeout(renderSheet,30); };
   b.append(secLab('Hit points'),el('div',{class:'srow'},[amt,el('button',{class:'big',style:'flex:1',text:'− Damage',onclick:()=>hit(-1)}),el('button',{class:'big',style:'flex:1',text:'+ Heal',onclick:()=>hit(1)})]));
   b.append(el('div',{class:'sgrid3'},[lbl('Current',numIn(hp,v=>{ saveToken(id,{hp:v}); setTimeout(renderSheet,30); })),lbl('Max',numIn(mx,v=>{ saveToken(id,{maxHp:Math.max(0,v)}); setTimeout(renderSheet,30); })),lbl('Temp',numIn(s.temp||0,v=>up(n=>n.temp=Math.max(0,v))))]));
   b.append(el('div',{class:'srow',style:'margin-top:8px;flex-wrap:wrap'},[
