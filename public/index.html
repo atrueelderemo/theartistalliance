@@ -439,7 +439,7 @@ body.cam3d .tok{opacity:0}
 #props3d .sp{position:absolute;left:0;top:0;background:center bottom/100% 100% no-repeat;transform-origin:50% 100%}
 #props3d .fogged{display:none}
 body.cam3d .drawing.stamp3d{opacity:.0}
-body.camturned .tok{transform:rotateZ(calc(var(--vrot) * -1))} body.cam3d .tok{transform-origin:50% 92%;transform:translateZ(var(--lift,0px)) rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9))}
+body.camturned .tok{transform:rotateZ(calc(var(--vrot) * -1))} body.cam3d .tok{transform-origin:50% 92%;transform:translate3d(calc(var(--hh,0px)*var(--ftx,0)),calc(var(--hh,0px)*var(--fty,0)),var(--lift,0px)) rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9))}
 body.cam3d .tok.dragging,body.cam3d .tok.rotating{filter:none} @media (min-width:721px){ body:has(#panel.open) #bMine{right:376px} } @media (max-width:720px){ body:has(#panel.open) #bMine{display:none!important} }
 #bAcct .cpic{width:22px;height:22px;border-radius:50%;background:#2a2430 center/cover;border:2px solid var(--pc,#e3ae55);flex:none;display:inline-flex;align-items:center;justify-content:center;font:700 11px Cinzel,serif;color:var(--pc,#e3ae55)}
 .drawing.hidd{opacity:.45;outline:2px dashed rgba(227,174,85,.7);outline-offset:2px}
@@ -528,6 +528,7 @@ body.cam3d .tok.dragging,body.cam3d .tok.rotating{filter:none} @media (min-width
 .bbot .sec:last-child{margin-bottom:0} .bf:focus-visible,.bitem:focus-visible,.bs:focus-visible{outline:2px solid var(--gold2);outline-offset:1px}
 @media (max-width:720px){ #panel:has(.bbot){max-height:56vh} #panel.mini:has(.bbot){max-height:56px} .btop{max-height:none;padding:6px 8px 8px} .bfold,.bitems{display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none} .bfold::-webkit-scrollbar,.bitems::-webkit-scrollbar{display:none} .bf{flex:0 0 62px;height:46px} .bitem{flex:0 0 74px} .bitems{margin-top:6px} }
 @media (min-width:721px) and (max-height:600px){ .bf{height:44px} .bthumb{aspect-ratio:16/9} }
+.wallsvg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none} .wallsvg path{fill:none;stroke-linecap:round}
 .ownerbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#16131a;margin-bottom:14px}
 
 #panel{top:66px;right:12px;bottom:12px;width:350px;max-width:calc(100vw - 24px);background:rgba(24,21,26,.97);
@@ -747,6 +748,8 @@ const TILT_TOP=1, TILT_STD=48, TILT_MAX=72;
 const cam={rot:0, tilt:clamp(num(ls.get('tilt',TILT_STD),TILT_STD),TILT_TOP,TILT_MAX), M:null, H:null, Hi:null}; // 1 looks straight down, 48 is the normal view, 72 is nearly at eye level
 var pov=null; // looking through a character's eyes: {id, yaw, pitch, fov}
 const VR=()=>pov?pov.yaw:cam.rot, VT=()=>pov?96:cam.tilt; // the turn and tilt that standing things should face
+// how far in front of the middle of its square a piece's feet are, as a share of its height: lying flat (seen from above) the picture is centred on the square; standing up, the feet are what's centred
+const feetOff=()=>.42-.29*clamp(((pov?90:cam.tilt)-6)/28,0,1);
 function camMatrix(S){ const r=vp.getBoundingClientRect(), cx=r.width/2, cy=r.height/2, P=Math.max(900,1.3*Math.max(r.width,r.height));
   return new DOMMatrix().translate(cx,cy).multiply(new DOMMatrix([1,0,0,0, 0,1,0,0, 0,0,1,-1/P, 0,0,0,1])).scale(S,S,1).rotate(cam.tilt,0,0).rotate(0,0,cam.rot).translate(-cx,-cy); }
 function homog(M){ return [M.m11,M.m21,M.m41, M.m12,M.m22,M.m42, M.m14,M.m24,M.m44]; }
@@ -756,7 +759,7 @@ function hApply(h,x,y){ const w=h[6]*x+h[7]*y+h[8]; return {x:(h[0]*x+h[1]*y+h[2
 function camOn(){ return !!(cam.rot||cam.tilt); }
 function applyCam(){
   const stage=$('#stage'); document.body.classList.toggle('cam3d',!!cam.tilt); document.body.classList.toggle('camturned',camOn()); document.body.classList.toggle('camrot',!!cam.rot);
-  document.documentElement.style.setProperty('--vrot',cam.rot+'deg'); document.documentElement.style.setProperty('--vtilt',cam.tilt+'deg');
+  document.documentElement.style.setProperty('--vrot',cam.rot+'deg'); document.documentElement.style.setProperty('--vtilt',cam.tilt+'deg'); { const o=feetOff(), a=cam.rot*Math.PI/180; document.documentElement.style.setProperty('--ftx',(o*Math.sin(a)).toFixed(4)); document.documentElement.style.setProperty('--fty',(o*Math.cos(a)-.42).toFixed(4)); }
   const bt=$('#bTilt'); if(bt) bt.classList.toggle('on',!!cam.tilt); const bn=$('#bNorth svg'); if(bn) bn.style.transform=`rotate(${cam.rot}deg)`;
   if(typeof propsSoon==='function') propsSoon();
   if(!camOn()){ stage.style.transform=''; { const s2=$('#stage2'); if(s2) s2.style.transform=''; } cam.M=cam.H=cam.Hi=null; return; }
@@ -2705,7 +2708,7 @@ function followView(cv,d){ if(!d) return; const k=view.s/d.s; cv.style.transform
 function drawnAt(cv){ cv.style.transform=''; return {tx:view.tx,ty:view.ty,s:view.s}; }
 let envDrawnView=null, castDrawnView=null;
 function applyView(){
-  if(lassoSvg) lassoStroke();
+  if(lassoSvg) lassoStroke(); wallStroke();
   if(cam.tilt&&!inDoRender) draw3dSoon();
   const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=`translate(${view.tx}px,${view.ty}px) scale3d(${view.s},${view.s},${view.s})`; /* heights zoom with the map in 3D */ mapsLayer.style.transform=t; drawsLayer.style.transform=t; drawsTop.style.transform=t; if(fx.parentNode!==stage2) stage2.append(fx); fx.style.transform=t;
   followView(envCv,envDrawnView); followView(castCv,castDrawnView); viewMovedAt=performance.now(); startEnvLoop();
@@ -2840,12 +2843,12 @@ function mountAt(id,x,y){ // the smallest token under this one's center that can
 /* ---------------- Flying: t.alt is feet above the land under it, so it rises over hills with you, but stays level over ships and other objects.
    t.altB is how far above the land it took off from (a ship's deck, a table), in squares ---------------- */
 const FLY_MAX=300;
-function landUnder(t,x,y){ if(!terrList().length) return 0; const w=tokW(t), h=tokH(t); let z=-99; for(const [a,b] of [[.5,.5],[.5,.9],[.2,.6],[.8,.6],[.5,.15]]) z=Math.max(z,terrainZ(x+w*a,y+h*b)); return z; }
+function landUnder(t,x,y){ if(!terrList().length) return 0; const w=tokW(t), h=tokH(t); let z=-99; for(const [a,b] of [[.5,.5],[.5,.72],[.24,.5],[.76,.5],[.5,.28]]) z=Math.max(z,terrainZ(x+w*a,y+h*b)); return z; }
 function flyZ(id,t,d=0,at){ const c=t&&t.on&&d<6&&tokens.get(t.on); if(c) return flyZ(t.on,c,d+1); if(!(num(t&&t.alt)>0)) return null; const p=at||curPos(id,t); return landUnder(t,p.x,p.y)+num(t.altB)+clamp(num(t.alt),0,FLY_MAX)/5; } // riders are as high as what carries them
 function flyFt(id,t,d=0){ const c=t&&t.on&&d<6&&tokens.get(t.on); return c?flyFt(t.on,c,d+1):Math.round(num(t&&t.alt)); }
 function tokStand(id,t,x,y){ const g=(terrList().length||draws.size)?standAt(x,y,tokW(t),tokH(t)):{z:0,by:null}, f=flyZ(id,t,0,{x,y}), up=f!=null&&f>g.z+.02; return {g:g.z,z:up?f:g.z,by:up?null:g.by,up}; }
 function setAlt(id,ft){ const t=tokens.get(id); if(!t||!canEdit(t)) return; ft=clamp(Math.round(num(ft)/5)*5,0,FLY_MAX); const was=num(t.alt), nm=String(t.name||'Token').slice(0,24);
-  if(ft>0&&was<=0){ const g=standAt(num(t.x),num(t.y),tokW(t),tokH(t)).z-landUnder(t,num(t.x),num(t.y)); saveToken(id,{alt:ft,altB:Math.round(Math.max(0,g)*100)/100}); toast(`🪽 ${nm} takes off`); } else if(ft!==was){ saveToken(id,{alt:ft}); if(!ft) toast(`${nm} lands`); } }
+  if(ft>0&&was<=0){ const g=standAt(num(t.x),num(t.y),tokW(t),tokH(t)).z-landUnder(t,num(t.x),num(t.y)); saveToken(id,{alt:ft,altB:Math.round(Math.max(0,g)*100)/100}); toast(`🪽 ${nm} takes off`); } else if(ft!==was){ const st=tokW(t)<1?.5:1; saveToken(id,{alt:ft,...(!ft&&!t.on&&snapFor(t)&&!standAt(num(t.x),num(t.y),tokW(t),tokH(t)).by?{x:Math.round(num(t.x)/st)*st,y:Math.round(num(t.y)/st)*st}:{})}); if(!ft) toast(`${nm} lands`); } }
 function flyerAt(x,y){ let best=null; for(const [id,t] of tokens){ if(flyZ(id,t)==null||hiddenFromMe(t)||tokLook(t).includes('x')) continue; const p=curPos(id,t); if(x<p.x||x>p.x+tokW(t)||y<p.y||y>p.y+tokH(t)) continue; const s=tokStand(id,t,p.x,p.y); if(s.up&&(!best||s.z>best.z)) best={z:s.z,ft:flyFt(id,t)}; } return best; }
 function rulerDz(a,b){ const A=flyerAt(a.x,a.y), B=flyerAt(b.x,b.y); if(!A&&!B) return 0; const g=(F,p)=>F?F.z:deckAt(p.x,p.y).z; return Math.abs(g(A,a)-g(B,b)); } // only counts height when somebody is in the air
 function fillFly(u,t){ const box=u.fly; if(!box||box.contains(document.activeElement)&&document.activeElement.type==='range'&&box.dataset.hold) return; box.textContent=''; const id=u.id, can=canEdit(t), c=t.on&&tokens.get(t.on), ft=flyFt(id,t);
@@ -2865,10 +2868,11 @@ function wallGaps(x0,y0,x1,y1,th){ // where doors and archways open this stretch
   return gaps.sort((a,b)=>a[0]-b[0]); }
 const wallTh=d=>Math.max(.15,d.fill&&d.kind!=='line'?.25:num(d.w,.4));
 let blockC={k:'',l:[]};
-function blockers(){ const k=drawSeqN+'|'+draws.size+'|'+(amDM()?1:0); if(blockC.k===k) return blockC.l; const out=[], add=(x0,y0,x1,y1,half,lo,hi,door)=>{ if(Math.hypot(x1-x0,y1-y0)>.01) out.push({x0,y0,x1,y1,half,lo,hi,door}); };
+function blockers(){ const k=drawSeqN+'|'+draws.size+'|'+(amDM()?1:0)+'|'+wallKey(); if(blockC.k===k) return blockC.l; const out=[], add=(x0,y0,x1,y1,half,lo,hi,door)=>{ if(Math.hypot(x1-x0,y1-y0)>.01) out.push({x0,y0,x1,y1,half,lo,hi,door}); };
   for(const d of draws.values()){ if(d.hid&&!amDM()) continue;
     if(isWall(d)){ const th=wallTh(d), base=terrBase(d), hi=base+wallHOf(d); for(const [a,b,c,e] of wallSegs(d)){ const L=Math.hypot(c-a,e-b)||1, ux=(c-a)/L, uy=(e-b)/L, P=(p,q,lo)=>{ if(q-p>.01) add(a+ux*p,b+uy*p,a+ux*q,b+uy*q,th/2,lo,hi); }; let at=0; for(const [p,q,z] of wallGaps(a,b,c,e,th)){ if(q<=at) continue; P(at,p,-99); if(base+z<hi-.05) P(Math.max(at,p),q,base+z); at=q; } P(at,L,-99); } }
     else if(d.kind==='obj'&&d.obj==='door'&&!d.open){ const F=objFrame(d), h=.5*F.s; add(F.ax-F.rx*h,F.ay-F.ry*h,F.ax+F.rx*h,F.ay+F.ry*h,.05,-99,terrainZ(F.ax,F.ay)+1.7*F.s*objHk(d),d); } }
+  for(const m of maps.values()) if(m&&(m.wl||m.dr)&&okMap(m)){ const N=mapWalls(m); for(const w of N.walls) add(...w,.05,-99,2); N.doors.forEach(d=>{ if(!(d[4]&1)) add(d[0],d[1],d[2],d[3],.05,-99,2,{lock:!!(d[4]&2)}); }); } // walls inside map pictures
   blockC={k,l:out}; return out; }
 const segCross=(ax,ay,bx,by,s)=>{ const o=(px,py,qx,qy,x,y)=>(qx-px)*(y-py)-(qy-py)*(x-px), a=o(s.x0,s.y0,s.x1,s.y1,ax,ay), b=o(s.x0,s.y0,s.x1,s.y1,bx,by); return a*b<0&&o(ax,ay,bx,by,s.x0,s.y0)*o(ax,ay,bx,by,s.x1,s.y1)<=0; };
 function segNear(x,y,s){ const dx=s.x1-s.x0, dy=s.y1-s.y0, L=dx*dx+dy*dy, t=((x-s.x0)*dx+(y-s.y0)*dy)/L, k=clamp(t,0,1); return {d:Math.hypot(x-s.x0-dx*k,y-s.y0-dy*k),mid:t>0&&t<1}; }
@@ -2885,6 +2889,93 @@ function walkTo(id,t,from,to){ // follow the finger, but slide along walls inste
 function settle(id,t,x,y,st){ // the closest whole square it can really reach from where it is
   const w=tokW(t)/2, h=tokH(t)/2, z=feetZ(id,t,x,y), X=Math.round(x/st)*st, Y=Math.round(y/st)*st, L=[]; for(const i of [-st,0,st]) for(const j of [-st,0,st]) L.push([X+i,Y+j,Math.hypot(X+i-x,Y+j-y)]); L.sort((a,b)=>a[2]-b[2]);
   for(const q of L) if(!pathBlock(x+w,y+h,q[0]+w,q[1]+h,z)&&!blockers().some(s=>z<s.hi-.05&&z>=s.lo-.2&&segNear(q[0]+w,q[1]+h,s).d<.05)) return {x:q[0],y:q[1]}; return {x,y}; }
+/* ---------------- Walls and doors inside a map picture ----------------
+   They're kept on the map itself (wg: the size they were made at, wl: wall lines, dr: doors, in 1/20 squares from its corner), so they move, resize and copy with it. */
+const WU=20;
+function mapWalls(m){ const W=m&&Array.isArray(m.wl)?m.wl:[], D=m&&Array.isArray(m.dr)?m.dr:[], g=Array.isArray(m&&m.wg)?m.wg:[m&&m.w,m&&m.h], kx=num(m&&m.w)/(num(g[0])||1)/WU, ky=num(m&&m.h)/(num(g[1])||1)/WU, X=v=>num(m.x)+num(v)*kx, Y=v=>num(m.y)+num(v)*ky, walls=[], doors=[];
+  for(let i=0;i+3<W.length;i+=4) walls.push([X(W[i]),Y(W[i+1]),X(W[i+2]),Y(W[i+3])]); for(let i=0;i+4<D.length;i+=5) doors.push([X(D[i]),Y(D[i+1]),X(D[i+2]),Y(D[i+3]),num(D[i+4])|0]); return {walls,doors}; } // door state: 1 open, 2 locked
+const wallKey=()=>{ let k=''; for(const [id,m] of maps) if(m&&(m.wl||m.dr)&&okMap(m)) k+=id+[m.x,m.y,m.w,m.h,(m.wl||[]).length,num((m.wl||[])[1]),(m.dr||[]).join('.')].join(':')+';'; return k; };
+function doorSplit(w,doors){ // a wall line with the doors on it taken out
+  const [x0,y0,x1,y1]=w, L=Math.hypot(x1-x0,y1-y0); if(L<.01) return []; const ux=(x1-x0)/L, uy=(y1-y0)/L, cut=[]; for(const d of doors){ const f=(x,y)=>[(x-x0)*ux+(y-y0)*uy,Math.abs((y-y0)*ux-(x-x0)*uy)], a=f(d[0],d[1]), b=f(d[2],d[3]); if(a[1]>.2||b[1]>.2) continue; const p=Math.max(0,Math.min(a[0],b[0])), q=Math.min(L,Math.max(a[0],b[0])); if(q-p>.05) cut.push([p,q]); }
+  cut.sort((a,b)=>a[0]-b[0]); const out=[]; let at=0; const put=(p,q)=>{ if(q-p>.02) out.push([x0+ux*p,y0+uy*p,x0+ux*q,y0+uy*q]); }; for(const [p,q] of cut){ put(at,p); at=Math.max(at,q); } put(at,L); return out; }
+function mapDoorAt(c){ let best=null; for(const [id,m] of maps) if(okMap(m)&&m.dr) mapWalls(m).doors.forEach((d,i)=>{ const n=segNear(c.x,c.y,{x0:d[0],y0:d[1],x1:d[2],y1:d[3]}).d; if(n<.42&&(!best||n<best.n)&&(amDM()||!game.fog||!fogHidesSq((d[0]+d[2])/2,(d[1]+d[3])/2))) best={id,i,n,st:d[4]}; }); return best; }
+function toggleMapDoor(h){ if((h.st&2)&&!amDM()){ toast('🔒 That door is locked.'); return; } const m=maps.get(h.id), dr=m.dr.slice(), open=!(h.st&1); dr[h.i*5+4]=(h.st&2)|(open?1:0); maps.set(h.id,{...m,dr}); send({t:'mapdoor',id:h.id,i:h.i,open}); render(); draw3dSoon(); toast(open?'🚪 Opened the door':'🚪 Closed the door'); }
+// ---- finding them: every grid edge is looked at closely and scored by a tiny network trained on maps whose walls were known. It runs here, on this device
+let wallNet=null;
+async function loadWallNet(){ if(wallNet) return wallNet; const j=await (await fetch('/build/walls.json')).json(); return wallNet=j.map(l=>{ const b=atob(l.w), q=new Float32Array(b.length); for(let i=0;i<b.length;i++){ let v=b.charCodeAt(i); if(v>127) v-=256; q[i]=v*l.s; } return {a:l.n[0],b:l.n[1],w:q,c:Float32Array.from(l.b)}; }); }
+function netRun(net,x){ net.forEach((l,k)=>{ const y=Float32Array.from(l.c); for(let i=0;i<l.a;i++){ const v=x[i]; if(!v) continue; const o=i*l.b; for(let j=0;j<l.b;j++) y[j]+=v*l.w[o+j]; } if(k<net.length-1) for(let j=0;j<l.b;j++) if(y[j]<0) y[j]=0; x=y; }); const mx=Math.max(...x); let t=0; const p=Array.from(x,v=>{ const e=Math.exp(v-mx); t+=e; return e; }); return p.map(v=>v/t); }
+async function findWalls(id,say,geo){ const m=geo?{...maps.get(id),...geo}:maps.get(id), net=await loadWallNet(), img=await loadImg(imgUrl(m.img)), P=48, A=16, C=33, T=14, W=+m.w, H=+m.h, spx=(img.naturalWidth||img.width)/W, spy=(img.naturalHeight||img.height)/H, near=v=>Math.abs(v-Math.round(v))<.06?Math.round(v):Math.ceil(v);
+  const X0=near(+m.x), Y0=near(+m.y), nx=Math.floor(+m.x+W-X0+.06), ny=Math.floor(+m.y+H-Y0+.06), ox=X0-m.x, oy=Y0-m.y, out=[]; if(nx<2||ny<2||nx*ny>22500) return out;
+  const cv=document.createElement('canvas'); cv.width=cv.height=(T+2)*P; const g=cv.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; const t0s=performance.now();
+  const mid=document.createElement('canvas'), mg=mid.getContext('2d'); mg.imageSmoothingQuality='high'; let last=performance.now();
+  for(let ty=0;ty<=ny;ty+=T) for(let tx=0;tx<=nx;tx+=T){ const bx=ox+tx-1, by=oy+ty-1, n=T+2; g.clearRect(0,0,cv.width,cv.height); const sx0=Math.max(0,bx), sy0=Math.max(0,by), sx1=Math.min(W,bx+n), sy1=Math.min(H,by+n); if(sx1<=sx0||sy1<=sy0) continue;
+      const sw=(sx1-sx0)*spx, sh=(sy1-sy0)*spy, dw=(sx1-sx0)*P, dh=(sy1-sy0)*P; let src=img, ax=sx0*spx, ay=sy0*spy, aw=sw, ah=sh; if(aw>dw*2.2){ mid.width=Math.ceil(dw*2); mid.height=Math.ceil(dh*2); mg.imageSmoothingQuality='high'; mg.drawImage(img,ax,ay,aw,ah,0,0,mid.width,mid.height); src=mid; ax=ay=0; aw=mid.width; ah=mid.height; }
+      g.drawImage(src,ax,ay,aw,ah,(sx0-bx)*P,(sy0-by)*P,dw,dh); const px=g.getImageData(0,0,cv.width,cv.height).data, S=cv.width, lx=(sx0-bx)*P, hx=(sx1-bx)*P-1.01, ly=(sy0-by)*P, hy=(sy1-by)*P-1.01;
+      const E=[]; for(let y=ty;y<ty+T&&y<=ny;y++) for(let x=tx;x<tx+T&&x<=nx;x++){ if(x<nx) E.push([x,y,x+1,y]); if(y<ny) E.push([x,y,x,y+1]); if(x<nx&&y<ny){ E.push([x,y,x+1,y+1]); E.push([x+1,y,x,y+1]); } }
+      const L=new Float32Array(A*C), aa=new Float32Array(A*C), bb=new Float32Array(A*C), col=new Float32Array(A);
+      for(const e of E){ const dx=e[2]-e[0], dy=e[3]-e[1], l=Math.hypot(dx,dy), nX=-dy/l, nY=dx/l; let sl=0,sa=0,sb=0;
+        for(let i=0;i<A;i++) for(let j=0;j<C;j++){ const t=.07+.86*i/(A-1), o=-.5+j/(C-1); let X=(e[0]-tx+1+dx*t+nX*o)*P-.5, Y=(e[1]-ty+1+dy*t+nY*o)*P-.5; X=X<lx?lx:X>hx?hx:X; Y=Y<ly?ly:Y>hy?hy:Y; const xi=X|0, yi=Y|0, fx=X-xi, fy=Y-yi, k=(yi*S+xi)*4, a=(1-fx)*(1-fy), b=fx*(1-fy), c=(1-fx)*fy, d=fx*fy, q=S*4;
+          const R=px[k]*a+px[k+4]*b+px[k+q]*c+px[k+q+4]*d, G=px[k+1]*a+px[k+5]*b+px[k+q+1]*c+px[k+q+5]*d, B=px[k+2]*a+px[k+6]*b+px[k+q+2]*c+px[k+q+6]*d, z=i*C+j; sl+=L[z]=.299*R+.587*G+.114*B; sa+=aa[z]=R-G; sb+=bb[z]=B-(R+G)/2; }
+        const N=A*C, ml=sl/N, ma=sa/N, mb=sb/N; let v=0; for(let z=0;z<N;z++){ const q=L[z]-ml; v+=q*q; } if(v/N<4){ out.push({x0:e[0]+ox,y0:e[1]+oy,x1:e[2]+ox,y1:e[3]+oy,d:dx&&dy?1:0,w:0,r:0,k:0}); continue; } const sd=Math.sqrt(v/N)+6; for(let z=0;z<N;z++) L[z]=(L[z]-ml)/sd;
+        const F=new Float32Array(7*C); for(let j=0;j<C;j++){ let m1=0,g1=0,a1=0,b1=0; for(let i=0;i<A;i++){ const z=i*C+j; col[i]=L[z]; m1+=L[z]; if(j<C-1) g1+=Math.abs(L[z+1]-L[z]); a1+=aa[z]-ma; b1+=bb[z]-mb; } m1/=A; let q=0; for(let i=0;i<A;i++) q+=(col[i]-m1)**2; const st=Array.from(col).sort((a,b)=>a-b); F[j]=m1; F[C+j]=Math.sqrt(q/A); F[2*C+j]=g1/A; F[3*C+j]=a1/A/40; F[4*C+j]=b1/A/40; F[5*C+j]=st[3]; F[6*C+j]=st[12]; }
+        const G2=new Float32Array(7*C); for(let b=0;b<7;b++) for(let j=0;j<C;j++) G2[b*C+j]=F[b*C+C-1-j]; const p=netRun(net,F), q=netRun(net,G2); out.push({x0:e[0]+ox,y0:e[1]+oy,x1:e[2]+ox,y1:e[3]+oy,d:dx&&dy?1:0,w:1-(p[0]+q[0])/2,r:(p[2]+q[2])/2,k:(p[1]+q[1])/2}); }
+      if(performance.now()-last>60){ say&&say(Math.min(99,Math.round(((ty/T)*(Math.floor(nx/T)+1)+tx/T+1)/((Math.floor(nx/T)+1)*(Math.floor(ny/T)+1))*100))); await new Promise(r=>setTimeout(r,0)); last=performance.now(); } }
+  return out; }
+function wallPick(E,th){ // which edges count, given how sure we want to be: gaps in a straight run are closed, lone bits dropped
+  const K=(x,y)=>Math.round(x*20)+','+Math.round(y*20), at=new Map(), on=new Set(), add=(k,e)=>{ let a=at.get(k); if(!a) at.set(k,a=[]); a.push(e); }; for(const e of E){ add(K(e.x0,e.y0),e); add(K(e.x1,e.y1),e); if(e.w>(e.d?Math.max(.9,th):th)) on.add(e); }
+  const dir=e=>[e.x1-e.x0,e.y1-e.y0], same=(a,b)=>a!==b&&Math.abs(dir(a)[0]*dir(b)[1]-dir(a)[1]*dir(b)[0])<.01, touch=(e,k)=>(at.get(k)||[]).some(o=>on.has(o)&&same(e,o)); const more=[]; for(const e of E) if(!e.d&&!on.has(e)&&e.w>th*.3&&touch(e,K(e.x0,e.y0))&&touch(e,K(e.x1,e.y1))) more.push(e); more.forEach(e=>on.add(e));
+  for(const e of [...on]) if(e.d&&!((at.get(K(e.x0,e.y0))||[]).some(o=>o!==e&&on.has(o))&&(at.get(K(e.x1,e.y1))||[]).some(o=>o!==e&&on.has(o)))) on.delete(e);
+  const seen=new Set(); for(const e of [...on]){ if(seen.has(e)) continue; const q=[e], part=[]; seen.add(e); while(q.length){ const c=q.pop(); part.push(c); for(const k of [K(c.x0,c.y0),K(c.x1,c.y1)]) for(const o of at.get(k)||[]) if(on.has(o)&&!seen.has(o)){ seen.add(o); q.push(o); } } if(part.length<(th<.35?2:3)) part.forEach(o=>on.delete(o)); }
+  return on; }
+function joinSegs(L){ // unit pieces in a row become one line
+  const out=[], by=new Map(); for(const s of L){ let [a,b,c,d]=s; if(c<a||(c===a&&d<b)) [a,b,c,d]=[c,d,a,b]; const l=Math.hypot(c-a,d-b); if(l<.02) continue; const ux=(c-a)/l, uy=(d-b)/l, k=[Math.round(ux*200),Math.round(uy*200),Math.round((a*uy-b*ux)*40)].join(); let g=by.get(k); if(!g) by.set(k,g={ux,uy,l:[]}); g.l.push([a*ux+b*uy,c*ux+d*uy,a,b,c,d]); }
+  for(const g of by.values()){ g.l.sort((p,q)=>p[0]-q[0]); let c=null; for(const s of g.l){ if(c&&s[0]<=c[1]+.03){ if(s[1]>c[1]){ c[1]=s[1]; c[4]=s[4]; c[5]=s[5]; } } else { if(c) out.push(c.slice(2)); c=s.slice(); } } if(c) out.push(c.slice(2)); } return out; }
+// ---- checking and fixing them on the map
+let wallEd=null, wallDrag=null, wallSvg=null; const edKey=e=>[e.x0,e.y0,e.x1,e.y1].map(v=>Math.round(v*20)).join();
+function wallNow(){ const W=[], D=[]; if(wallEd.auto) for(const e of wallPick(wallEd.auto,wallEd.th)){ const k=edKey(e); if(wallEd.gone.has(k)) continue; (e.r>.4&&e.r>e.k&&!e.d?D:W).push(e.r>.4&&e.r>e.k&&!e.d?[e.x0,e.y0,e.x1,e.y1,0]:[e.x0,e.y0,e.x1,e.y1]); } return {walls:W.concat(wallEd.lines),doors:D.concat(wallEd.doors)}; }
+function wallPack(id,N){ const m=maps.get(id); if(!m) return; const q=v=>Math.round(v*WU), D=joinDoors(N.doors).slice(0,250), L=joinSegs(N.walls).flatMap(w=>doorSplit(w,D)).slice(0,1100); saveMap(id,{wg:[+m.w,+m.h],wl:L.flatMap(w=>w.map(q)),dr:D.flatMap(d=>[q(d[0]),q(d[1]),q(d[2]),q(d[3]),d[4]|0])}); draw3dSoon(); }
+function joinDoors(D){ const shut=joinSegs(D.filter(d=>!d[4])).map(d=>[...d,0]); return shut.concat(D.filter(d=>d[4])); }
+function wallEdOpen(id,auto){ const m=maps.get(id); if(!m) return; endCalib(); const R=mapWalls({...m,x:0,y:0}), unit=[]; if(!auto) for(const w of R.walls){ const dx=w[2]-w[0], dy=w[3]-w[1], n=Math.round(Math.max(Math.abs(dx),Math.abs(dy))); if(n>1&&(Math.abs(dx)<.02||Math.abs(dy)<.02||Math.abs(Math.abs(dx)-Math.abs(dy))<.02)) for(let i=0;i<n;i++) unit.push([w[0]+dx*i/n,w[1]+dy*i/n,w[0]+dx*(i+1)/n,w[1]+dy*(i+1)/n]); else unit.push(w); }
+  wallEd={id,auto:auto||null,th:.6,lines:auto?[]:unit,doors:auto?[]:R.doors,gone:new Set(),tool:auto?'pan':'wall',past:[]}; selMap=id; wallDraw(); fillMap(); if(mapUI&&mapUI.selBox.isConnected) mapUI.selBox.scrollIntoView({block:'start'}); }
+function wallEdEnd(save){ const w=wallEd; if(!w) return; if(save) wallPack(w.id,wallNow()); wallEd=wallDrag=null; wallDraw(); }
+function wallDraw(){ if(!wallEd){ if(wallSvg) wallSvg.remove(); wallSvg=null; return; } const m=maps.get(wallEd.id); if(!m) return; if(!wallSvg){ wallSvg=document.createElementNS('http://www.w3.org/2000/svg','svg'); wallSvg.setAttribute('class','wallsvg'); } if(wallSvg.parentNode!==drawsTop) drawsTop.append(wallSvg);
+  const c=game.cell, X=v=>((v+ +m.x)*c+game.offX).toFixed(1), Y=v=>((v+ +m.y)*c+game.offY).toFixed(1), N=wallNow(), path=L=>L.map(w=>`M${X(w[0])} ${Y(w[1])}L${X(w[2])} ${Y(w[3])}`).join(''); wallStroke(); let h=`<path d="${path(N.walls)}" style="stroke:#fff;stroke-width:calc(var(--lw)*1.9)"/><path d="${path(N.walls)}" style="stroke:#e5322d;stroke-width:var(--lw)"/><path d="${path(N.doors)}" style="stroke:#fff;stroke-width:calc(var(--lw)*2.6)"/><path d="${path(N.doors)}" style="stroke:#1a8cff;stroke-width:calc(var(--lw)*1.7)"/>`;
+  if(wallDrag&&wallDrag.b&&wallEd.tool!=='erase') h+=`<path d="${path([[wallDrag.a.x,wallDrag.a.y,wallDrag.b.x,wallDrag.b.y]])}" style="stroke:#ffd36a;stroke-width:calc(var(--lw)*1.7)"/>`; wallSvg.innerHTML=h; }
+function wallStroke(){ if(wallSvg) wallSvg.style.setProperty('--lw',(3.5/Math.max(.05,view.s*(cam.S||1))).toFixed(2)+'px'); }
+function wallPt(e){ const m=maps.get(wallEd.id), c=toCells(e.clientX,e.clientY), q=snap&&!altHeld?v=>Math.round(v*2)/2:v=>v; return {x:q(c.x)-m.x,y:q(c.y)-m.y,rx:c.x-m.x,ry:c.y-m.y}; }
+function wallErase(p){ let best=null, bd=.32; const chk=(w,f)=>{ const n=segNear(p.rx,p.ry,{x0:w[0],y0:w[1],x1:w[2],y1:w[3]}).d; if(n<bd){ bd=n; best=f; } }; if(wallEd.auto) for(const e of wallPick(wallEd.auto,wallEd.th)){ const k=edKey(e); if(!wallEd.gone.has(k)) chk([e.x0,e.y0,e.x1,e.y1],()=>wallEd.gone.add(k)); } wallEd.lines.forEach((w,i)=>chk(w,()=>wallEd.lines.splice(i,1))); wallEd.doors.forEach((w,i)=>chk(w,()=>wallEd.doors.splice(i,1))); if(best){ best(); wallDraw(); } }
+function wallPast(){ wallEd.past.push({lines:wallEd.lines.slice(),doors:wallEd.doors.slice(),gone:new Set(wallEd.gone)}); if(wallEd.past.length>40) wallEd.past.shift(); }
+function wallDown(e){ const p=wallPt(e); wallPast(); wallDrag={pid:e.pointerId,a:p,b:null}; if(wallEd.tool==='erase') wallErase(p); }
+function wallMove(e){ const p=wallPt(e); if(wallEd.tool==='erase') wallErase(p); else { wallDrag.b=p; wallDraw(); } }
+function wallUp(cancel){ const d=wallDrag; wallDrag=null; if(!d) return; if(!cancel&&d.b&&wallEd.tool!=='erase'&&Math.hypot(d.b.x-d.a.x,d.b.y-d.a.y)>.2){ const w=[d.a.x,d.a.y,d.b.x,d.b.y], L=Math.hypot(w[2]-w[0],w[3]-w[1]);
+    if(wallEd.tool==='door'){ wallEd.doors.push([...w,0]); if(wallEd.auto) for(const e of wallPick(wallEd.auto,wallEd.th)){ const mx=(e.x0+e.x1)/2, my=(e.y0+e.y1)/2; if(segNear(mx,my,{x0:w[0],y0:w[1],x1:w[2],y1:w[3]}).d<.1) wallEd.gone.add(edKey(e)); } }
+    else { const n=Math.round(L), whole=snap&&(w[0]===w[2]||w[1]===w[3])&&Math.abs(L-n)<.01&&n>1; if(whole) for(let i=0;i<n;i++) wallEd.lines.push([w[0]+(w[2]-w[0])*i/n,w[1]+(w[3]-w[1])*i/n,w[0]+(w[2]-w[0])*(i+1)/n,w[1]+(w[3]-w[1])*(i+1)/n]); else wallEd.lines.push(w); } } wallDraw(); fillMap(); }
+function wallMess(E){ // real walls run in lines; when the squares are the wrong size the 'walls' are a tangle of junctions
+  const on=[...wallPick(E,.6)].filter(e=>!e.d), deg=new Map(); let n=0; for(const e of on) for(const k of [[e.x0,e.y0],[e.x1,e.y1]]){ const q=k.map(v=>Math.round(v*20)).join(); deg.set(q,(deg.get(q)||0)+1); } for(const v of deg.values()) if(v>2) n++; return {n:on.length,mess:deg.size?n/deg.size:0}; }
+async function doubleSquares(id,E,say){ // floor tiles are often half a square, and the grid finder can lock onto them: see whether squares twice the size make better sense
+  const m=maps.get(id), a=wallMess(E); if(a.n<30||a.mess<.14||+m.w<16) return null; const W=m.w/2, H=m.h/2, ox=((Math.ceil(m.x-.001)-m.x)%1+1)%1, oy=((Math.ceil(m.y-.001)-m.y)%1+1)%1; let best=null, k=0;
+  for(const px of [0,1]) for(const py of [0,1]){ const x=Math.round(m.x+W/2)-(ox+px)/2, y=Math.round(m.y+H/2)-(oy+py)/2, g={x,y,w:W,h:H}, e=await findWalls(id,p=>say&&say(Math.round(k*25+p/4)),g), q=wallMess(e); k++; const sc=q.n*(1-q.mess*2); if(q.n>=6&&(!best||sc>best.sc)) best={sc,g,e,q}; }
+  return best&&best.q.mess<a.mess*.6?best:null; }
+async function autoWalls(id,review,fresh){ const m=maps.get(id); if(!m||m.kind!=='image') return; toast('🧱 Looking for walls in the picture…'); let E=[]; try{ E=await findWalls(id,p=>{ const b=document.getElementById('wallProg'); if(b) b.textContent=`Looking for walls… ${p}%`; }); }catch(e){ console.error(e); toast('Couldn’t read that picture for walls.'); return; } if(!maps.has(id)) return; if(fresh){ const b=await doubleSquares(id,E); if(b&&maps.has(id)){ const r3=v=>Math.round(v*1000)/1000; saveMap(id,{x:r3(b.g.x),y:r3(b.g.y),w:r3(b.g.w),h:r3(b.g.h)}); E=b.e; setTimeout(fit,60); } } const n=wallPick(E,.6).size;
+  if(n<6&&!review){ return; } if(n<6){ toast('No clear walls found in this picture. You can draw them in.'); wallEdOpen(id,E); return; } wallEdOpen(id,E); wallPack(id,wallNow()); if(mode!=='map'||!review) wallEdEnd(false); toast(`🧱 Found walls in “${plain(m.name,'the map')}”. They block characters now.`); }
+function wallCard(box){ const W=wallEd, N=wallNow(), tool=(k,l)=>[k,l]; box.className='calcard'; box.append(el('label',{class:'lab wallcard',style:'color:#8fdcff',text:'Walls and doors in this map'}),el('p',{class:'hint',style:'margin:0 0 10px;color:#cfeefa',text:'Red lines are walls, blue lines are doors. Players won’t see the lines, only the doors.'}));
+  if(W.auto){ const s=el('input',{type:'range',min:'0.05',max:'0.95',step:'0.05'}); s.value=1-W.th; s.addEventListener('input',()=>{ W.th=1-num(s.value,.4); wallDraw(); }); s.addEventListener('change',()=>fillMap()); box.append(el('div',{class:'sec'},[el('span',{class:'lab',text:'How much to find'}),s,el('div',{class:'row',style:'justify-content:space-between'},[el('span',{class:'hint',style:'margin:0',text:'Only the clearest'}),el('span',{class:'hint',style:'margin:0',text:'Everything'})])])); }
+  box.append(el('div',{class:'sec'},[segRow([['line','Wall'],['doors','Door'],['erase','Erase'],['pan','Move map']],{wall:'line',door:'doors'}[W.tool]||W.tool,k=>{ W.tool={line:'wall',doors:'door'}[k]||k; fillMap(); }),el('p',{class:'hint',style:'margin:8px 2px 0;color:#cfeefa',text:{wall:'Drag along a wall that was missed.',door:'Drag across a doorway.',erase:'Tap or drag over lines that shouldn’t be there.',pan:'Drag to look around. Pick Wall, Door or Erase to fix anything.'}[W.tool]})]),
+    el('div',{class:'row',style:'margin-bottom:8px'},[el('button',{class:'big gold',text:'✓ Save',onclick:()=>{ const n=joinSegs(N.walls).length+N.doors.length; wallEdEnd(true); fillMap(); toast(n?'🧱 Saved. These walls block characters now.':'Saved with no walls.'); }}),el('button',{class:'big',text:'↶ Undo',disabled:W.past.length?null:'disabled',onclick:()=>{ const b=W.past.pop(); if(b) Object.assign(W,b); wallDraw(); fillMap(); }}),el('button',{class:'big',text:'Cancel',onclick:()=>{ wallEdEnd(false); fillMap(); }})]),
+    N.walls.length||N.doors.length?el('button',{class:'big',style:'width:100%',text:'Remove all walls and doors',onclick:()=>{ wallPast(); W.auto=null; W.lines=[]; W.doors=[]; if(W.tool==='pan') W.tool='wall'; wallDraw(); fillMap(); }}):''); }
+// ---- map files that already know their walls (Dungeondraft, Dungeon Alchemist and others: .dd2vtt, .uvtt, .df2vtt)
+const isVtt=f=>/\.(dd2vtt|uvtt|df2vtt)$/i.test(f.name||'');
+async function addVtt(f){ let j; try{ j=JSON.parse(await f.text()); }catch(_){ return toast('That map file couldn’t be read.'); } const R=j&&j.resolution, sz=R&&R.map_size; if(!sz||!(sz.x>0)||!(sz.y>0)||typeof j.image!=='string') return toast('That map file has no picture in it.');
+  toast('Reading the map file…'); const b=atob(j.image.replace(/^data:[^,]*,/,'')), a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i); const type=a[0]===0x89?'image/png':a[0]===0xff?'image/jpeg':'image/webp', img=await upload(new File([a],'map.'+type.slice(6),{type}),4096); if(!img) return;
+  const o=R.map_origin||{x:0,y:0}, id=addMapPiece({kind:'image',img,name:cleanName(f.name)||'Map',w:num(sz.x),h:num(sz.y)}), walls=[], doors=[], P=p=>[num(p.x)-num(o.x),num(p.y)-num(o.y)];
+  for(const l of [...(Array.isArray(j.line_of_sight)?j.line_of_sight:[]),...(Array.isArray(j.objects_line_of_sight)?j.objects_line_of_sight:[])]){ if(!Array.isArray(l)||l.length<2) continue; const q=l.flatMap(P), t=simplify(q,.08); for(let i=0;i+3<t.length;i+=2) walls.push([t[i],t[i+1],t[i+2],t[i+3]]); }
+  for(const p of Array.isArray(j.portals)?j.portals:[]) if(Array.isArray(p.bounds)&&p.bounds.length>1) doors.push([...P(p.bounds[0]),...P(p.bounds[1]),p.closed===false?1:0]);
+  wallPack(id,{walls,doors}); if(mode!=='map') showMap(); else fillMap(); toast(walls.length?`Map added with its own ${walls.length} walls and ${doors.length} doors.`:'Map added. This file has no walls saved in it.'); }
+/* ---- the DM can turn walls off for themselves ---- */
+let dmGhost=!!ls.get('dmGhost',false); const passWalls=()=>amDM()&&dmGhost;
+function setGhost(v){ dmGhost=!!v; ls.set('dmGhost',dmGhost); }
+let wallToldAt=0;
+function tellWall(){ if(!amDM()||Date.now()-wallToldAt<6000) return; wallToldAt=Date.now(); const t=el('div',{class:'toast',style:'pointer-events:auto'},[document.createTextNode('🧱 A wall is in the way. '),el('button',{class:'chip',style:'margin-left:6px',text:'Let me pass walls',onclick:()=>{ setGhost(true); t.remove(); toast('You can move anything through walls now. Turn it off in Settings, Display.'); }})]); pushToast(t); }
 const rideWord=c=>/boat|ship|raft|canoe|wagon|cart|carriage|ship|vessel|skiff|barge/i.test(String(c&&c.name||''))?['boarded','got off']:['is riding','got off'];
 function initials(n){ n=String(n||'').trim(); if(!n) return '?'; const p=n.split(/\s+/); return (p.length>1?p[0][0]+p[1][0]:n.slice(0,2)).toUpperCase(); }
 let inDoRender=false;
@@ -2921,7 +3012,7 @@ function doRender0(){
     if(!e){ e=el('div',{class:'tok','data-id':id},[el('div',{class:'face'}),el('div',{class:'hp'},[el('i')]),el('div',{class:'badge'}),el('div',{class:'lbl'}),el('div',{class:'dist'}),el('div',{class:'fxw'}),el('div',{class:'vtag'}),el('div',{class:'rot',title:'Drag to turn it (snaps every 15°; hold Shift for free turning)',text:'⟳'}),el('div',{class:'rotdeg'})]); els.set(id,e); tokLayer.append(e); }
     const p=curPos(id,t), size=tokW(t), sz=size*c, szh=tokH(t)*c, rect=szh!==sz;
     const fit=rect?null:tokFit(t), fw=fit?fit.w*sz:sz, fh=fit?fit.h*sz:szh;
-    e.style.width=fw+'px'; e.style.height=fh+'px';
+    e.style.width=fw+'px'; e.style.height=fh+'px'; e.style.setProperty('--hh',fh+'px');
     e.style.left=(game.offX+p.x*c+(fit?fit.x*sz:0))+'px'; e.style.top=(game.offY+p.y*c+(fit?fit.y*sz:0))+'px';
     { const dk=tokStand(id,t,p.x,p.y); e.style.setProperty('--lift',(dk.z*c)+'px'); e.dataset.on=dk.by||''; e._g=dk.g; e._up=dk.up; }
     e.style.setProperty('--c',okColor(t.color)?t.color:'#7f8c8d'); e.style.setProperty('--u',Math.min(sz,szh)+'px');
@@ -2986,7 +3077,7 @@ vp.addEventListener('pointerdown',e=>{
     if(myRuler){ myRuler=null; fadeRuler('me',0); sendRuler(true); }
     if(castAim) castAim.down=false; if(lassoAct) lassoCancel();
     envPending=null; if(envStroke){ envStroke=null; envEnd(); } if(envSelDrag) envSelEnd(); if(drawAct) drawUp(true); if(envCircle){ envCircle.el.remove(); envCircle=null; }
-    fogPending=null; if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
+    fogPending=null; if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(wallDrag) wallUp(true); if(mapDrag){ mapDrag=null; render(); } }
   if(ptrs.size===1&&e.pointerType==='mouse'&&(e.button===1||spaceHeld||(e.button===2&&(mode==='env'||mode==='fog'||mode==='cast'||measuring||!(e.target.closest&&e.target.closest('.tok')))))){
     clearTimeout(lpTimer); gesture={type:'pan',pid:e.pointerId,sx:e.clientX,sy:e.clientY,tx:view.tx,ty:view.ty,moved:true}; document.body.classList.add('panning'); return; } // right-drag, middle-drag or Space+drag: move the map with any tool
   if(ptrs.size===1&&e.pointerType==='mouse'&&e.button===0&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!(e.target.closest&&e.target.closest('.rot'))){ // Shift + drag tips the camera with any tool; a plain Shift + click still picks tokens for a group
@@ -3026,13 +3117,14 @@ vp.addEventListener('pointerdown',e=>{
     startFogAction(e.pointerId,c);
     return;
   }
+  if(ptrs.size===1&&mode==='map'&&wallEd&&wallEd.tool!=='pan'){ gesture=null; clearTimeout(lpTimer); wallDown(e); return; }
   if(ptrs.size===1&&mode==='map'&&calib){
     const c=toCells(e.clientX,e.clientY); calibDrag={pid:e.pointerId,a:c}; calib.rect={a:c,b:c}; drawCalib(); gesture=null; return;
   }
   const rotEl=ptrs.size===1&&e.target.closest&&e.target.closest('.rot');
   if(rotEl){ const id=rotEl.closest('.tok').dataset.id, t=tokens.get(id); if(t&&canEdit(t)){ gesture=null; clearTimeout(lpTimer); rotDrag={id,pid:e.pointerId,a:num(t.rot),start:num(t.rot)}; render(); return; } }
   const tokEl=pickTok(e);
-  const mapEl=mode==='map'&&e.target.closest&&e.target.closest('.mapitem');
+  const mapEl=mode==='map'&&!wallEd&&e.target.closest&&e.target.closest('.mapitem');
   if(ptrs.size===1&&mapEl){
     const id=mapEl.dataset.mid, m=maps.get(id);
     if(m){
@@ -3079,6 +3171,7 @@ vp.addEventListener('pointermove',e=>{
   if(fogPending&&fogPending.pid===e.pointerId){ if(Math.hypot(e.clientX-fogPending.sx,e.clientY-fogPending.sy)<=6) return; const fp=fogPending; fogPending=null; startFogAction(fp.pid,fp.c); }
   if(fogStroke&&fogStroke.pid===e.pointerId){ const c=toCells(e.clientX,e.clientY); paintFog(fogStroke.last,c,fogStroke.v); fogStroke.last=c; return; }
   if(fogBoxDrag&&fogBoxDrag.pid===e.pointerId){ fogBoxDrag.b=toCells(e.clientX,e.clientY); placeBox(fogBoxDrag.el,boxCells(fogBoxDrag.a,fogBoxDrag.b)); return; }
+  if(wallDrag&&wallDrag.pid===e.pointerId){ wallMove(e); return; }
   if(calibDrag&&calibDrag.pid===e.pointerId){ calib.rect={a:calibDrag.a,b:toCells(e.clientX,e.clientY)}; drawCalib(); return; }
   if(mapDrag&&mapDrag.pid===e.pointerId){
     const dx=e.clientX-mapDrag.sx, dy=e.clientY-mapDrag.sy, k=view.s*game.cell, o=mapDrag.o;
@@ -3095,7 +3188,7 @@ vp.addEventListener('pointermove',e=>{
     if(!localDrag.moved&&Math.hypot(dx,dy)>6) localDrag.moved=true;
     if(localDrag.moved){
       const to={x:localDrag.ox+dx/(view.s*game.cell),y:localDrag.oy+dy/(view.s*game.cell)}, dt=tokens.get(localDrag.id);
-      if(amDM()||!dt||!blockers().length) Object.assign(localDrag,to); else { const q=walkTo(localDrag.id,dt,localDrag,to); localDrag.x=q.x; localDrag.y=q.y; const dr=q.hit&&q.hit.door; if(dr&&localDrag.told!==dr){ localDrag.told=dr; toast(dr.lock?'🔒 That door is locked.':'🚪 That door is closed. Tap it to open it.'); } }
+      if(passWalls()||!dt||!blockers().length) Object.assign(localDrag,to); else { const q=walkTo(localDrag.id,dt,localDrag,to); localDrag.x=q.x; localDrag.y=q.y; const dr=q.hit&&q.hit.door; if(dr&&localDrag.told!==dr){ localDrag.told=dr; toast(dr.lock?'🔒 That door is locked.':'🚪 That door is closed. Tap it to open it.'); } else if(q.hit&&!dr) tellWall(); }
       sendDrag(localDrag.id,localDrag.x,localDrag.y);
       render();
     }
@@ -3140,10 +3233,12 @@ function pointerEnd(e){
   if(fogPending&&fogPending.pid===e.pointerId){ const fp=fogPending; fogPending=null; if(e.type==='pointerup') select(fp.tokId); return; }
   if(fogStroke&&fogStroke.pid===e.pointerId){ fogStroke=null; fogEnd(); return; }
   if(fogBoxDrag&&fogBoxDrag.pid===e.pointerId){ const d=fogBoxDrag; fogBoxDrag=null; d.el.remove(); if(e.type==='pointerup'){ const [x0,y0,x1,y1]=boxCells(d.a,d.b); fogFill(x0,y0,x1,y1,d.v); } return; }
+  if(wallDrag&&wallDrag.pid===e.pointerId){ wallUp(e.type==='pointercancel'); return; }
   if(calibDrag&&calibDrag.pid===e.pointerId){ calibDrag=null; fillMap(); return; }
   if(!gesture) return;
   if(gesture.type==='tilt'&&gesture.pid===e.pointerId){ const g=gesture; gesture=null; if(!g.moved&&g.tok&&e.type==='pointerup'){ const t=tokens.get(g.tok); if(t&&canEdit(t)) toggleMulti(g.tok); else if(t) select(g.tok); } return; }
   if(gesture.type==='pan'&&gesture.pid===e.pointerId){
+    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')){ const h=mapDoorAt(toCells(e.clientX,e.clientY)); if(h){ gesture=null; toggleMapDoor(h); return; } }
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&envAny()&&selectEnvAt(toCells(e.clientX,e.clientY))){ paintMode='elements'; envTool='select'; select(null); showEnv(); gesture=null; return; }
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&draws.size){ const oc=toCells(e.clientX,e.clientY), oid=hitDraw(oc), od=oid&&draws.get(oid);
       if(od&&od.kind==='obj'&&(od.obj==='door'||od.obj==='chest')){ const what=od.name||(od.obj==='door'?'the door':'the chest');
@@ -3194,14 +3289,14 @@ function finishDrag(cancel){
   if(!d.moved){ if(cancel||d.held){ render(); return; } if(multi.size){ toggleMulti(d.id); return; } tapToken(d.id); render(); return; } // with a group going, a tap adds/removes
   if(cancel){ render(); return; }
   if(multi.size>1&&multi.has(d.id)){ // move the whole group by the same amount
-    let dx=d.x-d.ox, dy=d.y-d.oy; if(snapFor(tokens.get(d.id))){ dx=Math.round(dx); dy=Math.round(dy); }
+    let dx=d.x-d.ox, dy=d.y-d.oy; { const lt=tokens.get(d.id); if(snapFor(lt)){ const st=num(lt&&lt.size,1)<1?.5:1; dx=Math.round(d.x/st)*st-d.ox; dy=Math.round(d.y/st)*st-d.oy; } }
     let ids=[...multi].filter(id=>{ const t=tokens.get(id); return t&&canEdit(t)&&!(t.on&&multi.has(t.on)); });
-    if(!amDM()){ const n=ids.length; ids=ids.filter(id=>{ const t=tokens.get(id), x=num(t.x)+tokW(t)/2, y=num(t.y)+tokH(t)/2; return id===d.id?!pathBlock(d.x+tokW(t)/2,d.y+tokH(t)/2,x+dx,y+dy,feetZ(id,t,num(t.x),num(t.y))):!pathBlock(x,y,x+dx,y+dy,feetZ(id,t,num(t.x),num(t.y))); }); if(ids.length<n) toast('🧱 A wall or closed door stopped '+(n-ids.length===1?'one of them':n-ids.length+' of them')); }
+    if(!passWalls()){ const n=ids.length; ids=ids.filter(id=>{ const t=tokens.get(id), x=num(t.x)+tokW(t)/2, y=num(t.y)+tokH(t)/2; return id===d.id?!pathBlock(d.x+tokW(t)/2,d.y+tokH(t)/2,x+dx,y+dy,feetZ(id,t,num(t.x),num(t.y))):!pathBlock(x,y,x+dx,y+dy,feetZ(id,t,num(t.x),num(t.y))); }); if(ids.length<n) toast('🧱 A wall or closed door stopped '+(n-ids.length===1?'one of them':n-ids.length+' of them')); }
     grouped(()=>{ for(const id of ids){ const t=tokens.get(id); saveToken(id,{x:Math.round((num(t.x)+(id===d.id?0:0)+dx)*1000)/1000,y:Math.round((num(t.y)+dy)*1000)/1000}); } });
     render(); return;
   }
   let x=d.x,y=d.y;
-  if(snapFor(tokens.get(d.id))){ const t=tokens.get(d.id); const s=num(t&&t.size,1); if(s<1){ x=Math.round(x*2)/2; y=Math.round(y*2)/2; } else { x=Math.round(x); y=Math.round(y); } if(!amDM()&&t&&blockers().length) ({x,y}=settle(d.id,t,d.x,d.y,s<1?.5:1)); }
+  if(snapFor(tokens.get(d.id))){ const t=tokens.get(d.id); const s=num(t&&t.size,1); if(s<1){ x=Math.round(x*2)/2; y=Math.round(y*2)/2; } else { x=Math.round(x); y=Math.round(y); } if(!passWalls()&&t&&blockers().length) ({x,y}=settle(d.id,t,d.x,d.y,s<1?.5:1)); }
   x=Math.round(x*1000)/1000; y=Math.round(y*1000)/1000;
   const t=tokens.get(d.id), was=t&&t.on&&tokens.has(t.on)?t.on:null, now=t?mountAt(d.id,x,y):null, patch={x,y};
   if(now!==was) patch.on=now;
@@ -3375,6 +3470,7 @@ function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').cl
   sl.addEventListener('input',()=>{ const v=Math.round(num(sl.value,1)*100)/100; try{ localStorage.setItem('myGrid',String(v)); }catch(_){} say(v); drawGrid(); });
   pbody.append(meTabs('view'),el('p',{class:'hint',style:'margin:0 0 12px',text:'These only change what this device shows. Everyone else keeps their own.'}),
     el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
+    amDM()?el('div',{class:'sec',style:'margin-top:14px'},[el('label',{class:'tog'},[el('span',{},[el('b',{text:'Let me move things through walls'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Just you, the DM. Players are always stopped.'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=dmGhost; c.addEventListener('change',()=>setGhost(c.checked)); return c; })()])]):'',
     el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Camera angle'}),(()=>{ const row=el('div',{class:'chips'}), opts=[['Top view',TILT_TOP],['Normal',TILT_STD],['Low',TILT_MAX]], sl=el('input',{type:'range',id:'tiltRange',min:String(TILT_TOP),max:String(TILT_MAX),step:'1',style:'margin-top:10px'}); sl.value=cam.tilt;
       const mark=()=>[...row.children].forEach((b,i)=>b.classList.toggle('on',Math.abs(cam.tilt-opts[i][1])<1.5)); for(const [l,v] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setCam({tilt:v}); sl.value=v; mark(); }})); sl.addEventListener('input',()=>{ setCam({tilt:+sl.value}); mark(); }); sl.addEventListener('sync',mark); mark(); return el('div',{},[row,sl]); })(),el('p',{class:'hint',style:'margin:6px 0 0',text:'On a touch screen, slide two fingers up or down on the map. On a computer, hold Shift and drag up or down, or use the ↑ and ↓ keys. T is top view.'})]),
     el('p',{class:'hint',style:'margin:14px 0 0',text:'Plants, lighting, reflections, weather and spell effects are automatic. If this device starts to struggle, the map drops the heaviest extras by itself.'})); }
@@ -3474,12 +3570,13 @@ async function addMapFiles(files){
   for(const f of files){
     const local=URL.createObjectURL(f); const gr=await detectGridIn(local); URL.revokeObjectURL(local);
     const id=await upload(f,4096); if(!id) continue; const {w,h}=upload.last, name=cleanName(f.name)||'Uploaded map';
-    if(gr) addMapPiece({kind:'image',img:id,name,...gridFit(gr)}); else { const cw=Math.max(2,Math.round(w/U*10)/10); addMapPiece({kind:'image',img:id,name,w:cw,h:Math.round(cw*h/w*1000)/1000}); }
+    if(gr){ const nid=addMapPiece({kind:'image',img:id,name,...gridFit(gr)}); if(mode!=='map') showMap(); await autoWalls(nid,files.length===1,true); } else { const cw=Math.max(2,Math.round(w/U*10)/10); addMapPiece({kind:'image',img:id,name,w:cw,h:Math.round(cw*h/w*1000)/1000}); }
   }
   if(mode!=='map') showMap(); toast(files.length>1?`Added ${files.length} maps.`:'Map added. Drag the gold corner if its squares don’t line up.');
 }
 const dropAsk=$('#dropAsk');
 function askDropped(files,at,fromPicker){
+  { const v=files.find(isVtt); if(v){ if(amDM()&&roomCode) addVtt(v); else toast('Only the DM can add maps.'); return; } }
   files=files.filter(f=>/^image\//.test(f.type)).slice(0,40);
   if(!files.length) return toast('Only pictures can go on the map.');
   if(!roomCode) return;
@@ -4318,7 +4415,7 @@ function showMap(){
     const id=await upload(f,4096); if(!id) return; const {w,h}=upload.last;
     const name=cleanName(f.name)||'Uploaded map';
     if(gr){
-      addMapPiece({kind:'image',img:id,name,...gridFit(gr)});
+      const nid=addMapPiece({kind:'image',img:id,name,...gridFit(gr)}); setTimeout(()=>autoWalls(nid,true,true),60);
     } else {
       const cw=Math.max(2,Math.round(w/U*10)/10);
       addMapPiece({kind:'image',img:id,name,w:cw,h:Math.round(cw*h/w*1000)/1000});
@@ -4326,6 +4423,8 @@ function showMap(){
     toast(gr?`Found the map’s grid (${Math.round(gr.across)} × ${Math.round(gr.down)} squares) and lined it up.`:'No grid found in this picture. Drag the gold corner until its squares line up.');
   });
   const up=el('button',{class:'big gold',text:'⬆ Add a map from your device',style:'width:100%',onclick:()=>file.click()});
+  const vf=el('input',{type:'file',style:'display:none'}); vf.addEventListener('change',()=>{ const f=vf.files[0]; vf.value=''; if(!f) return; isVtt(f)?addVtt(f):toast('Pick a .dd2vtt, .uvtt or .df2vtt file.'); });
+  const upV=el('button',{class:'big',text:'Add a map file with walls (.dd2vtt, .uvtt)',style:'width:100%;margin-top:8px',onclick:()=>vf.click()});
   const gal=el('div',{class:'gal'});
   for(const k in PRESETS) gal.append(el('button',{class:'card',onclick:()=>placePreset(k)},[el('img',{src:presetThumb(k),alt:''}),el('span',{text:'+ '+PRESETS[k].label})]));
   const selBox=el('div'), list=el('div');
@@ -4336,7 +4435,7 @@ function showMap(){
   const alpha=rangeRow('Grid strength',0,1,0.05,()=>game.gridAlpha,live('gridAlpha'));
   pbody.append(
     el('div',{class:'sec'},[el('label',{text:'Ground everywhere'}),el('div',{class:'chips'},Object.entries(BASE_GROUNDS).map(([k,l])=>el('button',{class:'chip'+(baseGround()===k?' on':''),text:l,onclick:e=>{ saveGame({ground:k}); for(const b of e.currentTarget.parentNode.children) b.classList.toggle('on',b===e.currentTarget); draw3dSoon(); }}))),el('p',{class:'hint',text:'What the whole table is made of before you build on it. Everyone sees it. Uploaded map pictures show through it.'})]),
-    el('div',{class:'sec'},[el('label',{text:'Add a map'}),up,file,el('p',{class:'hint',text:'Any JPG or PNG battle map. Big images are shrunk automatically.'})]),
+    el('div',{class:'sec'},[el('label',{text:'Add a map'}),up,file,upV,vf,el('p',{class:'hint',text:'Any JPG or PNG battle map. Its walls are found for you, so they block characters. If your map app can export .dd2vtt or .uvtt, use that: its walls and doors come in exact.'})]),
     el('div',{class:'sec'},[el('label',{text:'Or add a ready-made map'}),gal]),
     selBox,
     el('div',{class:'sec'},[el('label',{text:'Maps on the table'}),list,el('p',{class:'hint',text:'While this panel is open you can drag maps around and drag the gold corner to resize. Close it to get back to playing.'})]),
@@ -4363,10 +4462,11 @@ function fillMap(){
   for(const [id,m] of arr) u.list.append(el('button',{class:'maprow'+(selMap===id?' on':''),onclick:()=>{ selMap=id; const c=game.cell; centerOn((+m.x+ +m.w/2)*c,(+m.y+ +m.h/2)*c); render(); fillMap(); }},
     [el('img',{src:mapSrc(m),alt:''}),el('span',{text:(m.locked?'🔒 ':'')+String(m.name||'Map').slice(0,40)})]));
   // selected map controls (don't rebuild while typing in it)
-  if(u.selBox.contains(document.activeElement)&&u.selBox.dataset.id===selMap) return;
+  if(!u.selBox.querySelector('.wallcard')===!wallEd&&u.selBox.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'&&u.selBox.dataset.id===selMap) return;
   u.selBox.textContent=''; u.selBox.className=''; u.selBox.dataset.id=selMap||'';
-  const m=selMap&&maps.get(selMap); if(!m){ endCalib(); return; }
-  if(calib&&calib.id!==selMap) endCalib();
+  const m=selMap&&maps.get(selMap); if(!m){ endCalib(); wallEdEnd(false); return; }
+  if(calib&&calib.id!==selMap) endCalib(); if(wallEd&&wallEd.id!==selMap) wallEdEnd(true);
+  if(wallEd){ wallCard(u.selBox); return; }
   if(calib){
     const ns=el('div',{class:'chips'});
     for(const n of [1,2,3,4,5,6,8]) ns.append(el('button',{class:'chip'+(calib.n===n?' on':''),text:n+'×'+n,onclick:()=>{ calib.n=n; drawCalib(); fillMap(); }}));
@@ -4405,6 +4505,9 @@ function fillMap(){
     }});
     kids.push(lineUp);
     kids.push(el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:'✎ Set grid by hand (draw a box)',onclick:()=>{ calib={id,n:4,rect:null}; fillMap(); toast('Drag a box over a 4 × 4 block of the map’s squares.'); }}));
+    const has=(m.wl||[]).length+(m.dr||[]).length>0, go=el('button',{class:'big'+(has?'':' gold'),id:'wallProg',style:'width:100%;margin-bottom:8px',text:has?'🧱 Find the walls again':'🧱 Find walls and doors',onclick:async()=>{ go.disabled=true; go.textContent='Looking for walls…'; await autoWalls(id,true); if(go.isConnected) fillMap(); }});
+    if(has) kids.push(el('button',{class:'big gold',style:'width:100%;margin-bottom:8px',text:'✎ Fix the walls and doors',onclick:()=>wallEdOpen(id)})); kids.push(go);
+    if(!has) kids.push(el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:'✎ Draw walls and doors by hand',onclick:()=>wallEdOpen(id)}));
   }
   kids.push(el('div',{class:'row',style:'margin-bottom:8px'},[
     el('button',{class:'big',text:'⬆ Front',onclick:()=>{saveMap(id,{z:Math.max(...zs)+1});fillMap();}}),
@@ -4553,7 +4656,7 @@ function drawCalib(){
   calibEl.style.backgroundSize=`${100/n}% ${100/n}%`;
   const sp=calibEl.firstChild; sp.textContent=`${n} × ${n}`; sp.style.fontSize=Math.max(12,14/view.s)+'px';
 }
-function endCalib(){ calib=null; calibDrag=null; drawCalib(); }
+function endCalib(){ if(wallEd&&(!mode||mode!=='map')) wallEdEnd(true); calib=null; calibDrag=null; drawCalib(); }
 function applyCalib(){
   const m=calib&&maps.get(calib.id); if(!m||!calib.rect) return;
   const {a,b}=calib.rect, rx=Math.min(a.x,b.x), ry=Math.min(a.y,b.y), rw=Math.abs(b.x-a.x), rh=Math.abs(b.y-a.y);
@@ -5817,7 +5920,7 @@ function drawObjTag(g,it,P){ const d=it.d; if(!d.name||(OBJS[d.obj]||{}).group==
   g.font='600 13px Inter,sans-serif'; g.textAlign='center'; g.textBaseline='top'; const tw=g.measureText(txt).width+10; g.fillStyle='rgba(15,12,18,.8)'; g.fillRect(b.x-tw/2,b.y+6,tw,18); g.fillStyle='#f1e7d6'; g.fillText(txt,b.x,b.y+9); }
 // what something stands on: deck height (squares) at a spot, and which drawing holds it up
 function standAt(x,y,w,h){ // where a piece stands: the highest deck under its middle, its feet or either side, so a piece on the edge steps up instead of sinking into the hull
-  let b=deckAt(x+w/2,y+h/2); for(const [fx,fy] of [[.5,.9],[.2,.6],[.8,.6],[.5,.15]]){ const d=deckAt(x+w*fx,y+h*fy); if(d.z>b.z) b=d; } return b; }
+  let b=deckAt(x+w/2,y+h/2); for(const [fx,fy] of [[.5,.72],[.24,.5],[.76,.5],[.5,.28]]){ const d=deckAt(x+w*fx,y+h*fy); if(d.z>b.z) b=d; } return b; }
 const HEADROOM=.85; // squares: anything whose underside is higher than this is overhead, and you walk under it
 function deckAt(x,y){ const tz=terrainZ(x,y); let best=tz, by=null;
   for(const [id,d] of draws){ if(d.hid&&!amDM()) continue;
@@ -5896,7 +5999,7 @@ function buildScatter(){
   for(const d of [...draws.values()].filter(d=>GROUND_TEX[d.tex]&&(!d.hid||amDM())).sort((a,b)=>num(a.at)-num(b.at))){ const pth=drawPath(d); g.fillStyle=g.strokeStyle=GC[d.tex]; g.lineCap=g.lineJoin='round'; if(drawIsFill(d)) g.fill(pth); else { g.lineWidth=d.w; g.stroke(pth); }
     if(g2){ const fl=d.tex==='cobble'||d.tex==='slabs'||d.tex==='planks'; if(fl) floors++; g2.globalCompositeOperation=fl?'source-over':'destination-out'; g2.lineCap=g2.lineJoin='round'; if(drawIsFill(d)) g2.fill(pth); else { g2.lineWidth=d.w; g2.stroke(pth); } } }
   let px; try{ px=g.getImageData(0,0,cv.width,cv.height).data; }catch(_){ scatter=[]; return; } // a picture from elsewhere can't be read
-  const W=cv.width, H=cv.height, cls=new Uint8Array(W*H); for(let i=0;i<W*H;i++) cls[i]=px[i*4+3]<128?0:groundClass(px[i*4],px[i*4+1],px[i*4+2]);
+  const W=cv.width, H=cv.height, cls=new Uint8Array(W*H); for(let i=0;i<W*H;i++) cls[i]=px[i*4+3]<128?0:groundClass(px[i*4],px[i*4+1],px[i*4+2]); if(maps.size) for(let i=0;i<W*H;i++) if(cls[i]===2||cls[i]===3||cls[i]===5){ if(topMapAt(x0+(i%W+.5)/R,y0+((i/W|0)+.5)/R)!=null) cls[i]=0; } // a picture already has its own details: no loose stones on its floors
   if(floors&&g2){ const q=g2.getImageData(0,0,W,H).data; for(let i=0;i<W*H;i++) if(q[i*4+3]>100) cls[i]=9; }
   scatterGrid={x0,y0,R,W,H,cls,cv};
   const at=(x,y)=>{ const ix=Math.floor((x-x0)*R), iy=Math.floor((y-y0)*R); return ix<0||iy<0||ix>=W||iy>=H?0:cls[iy*W+ix]; };
@@ -6027,7 +6130,7 @@ function g3WallRun(B,x0,y0,x1,y1,th,H,u){ const L=Math.hypot(x1-x0,y1-y0); if(L<
   if(!gaps.length) return g3Block(B,x0,y0,x1,y1,th,0,H,u); const put=(a,b,z0)=>{ if(b-a>.01&&H-z0>.01) g3Block(B,x0+ux*a,y0+uy*a,x0+ux*b,y0+uy*b,th,z0,H,u+a); }; let at=0;
   for(const [a,b,z] of gaps){ if(b<=at) continue; put(at,a,0); put(Math.max(at,a),b,z); at=b; } put(at,L,0); }
 // ---- build the standing world from the drawings
-function g3Key(){ let k=(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]||GROUND_TEX[d.tex]||d.tex==='terrain') k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
+function g3Key(){ let k=wallKey()+(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]||GROUND_TEX[d.tex]||d.tex==='terrain') k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
 function g3Clear(gr){ for(const c of [...gr.children]){ gr.remove(c); c.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isLight&&o.dispose) o.dispose(); const m=o.material; if(m&&m.userData&&m.userData.own){ if(m.map&&m.userData.ownMap) m.map.dispose(); m.dispose(); } }); } }
 function g3Build(){
   const {T,world}=G3; g3Clear(world); G3.fogList=[]; G3.walls=[]; G3.bills=[]; G3.tags=[]; G3.glows=[]; G3.natSpots={}; G3.objs=[]; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; const grow=(x,y)=>{ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); };
@@ -6047,6 +6150,7 @@ function g3Build(){
       grp.matrix.elements[14]+=terrainZ(F.ax,F.ay); grp.matrixWorldNeedsUpdate=true; G3.objs.push({id,d,grp,sail:!!grp.userData.sail,base:grp.matrix.clone(),F,tag,tagX:F.ax,tagY:tag?tag.userData.ay:0,boat,hullH:hull?hull.h:0}); }
     else if(STAMP_TEX[d.tex]){ const k=d.tex+(hid?'h':''), L=G3.natSpots[k]||(G3.natSpots[k]=[]); let n=0; for(const sp of (d.tex==='bushes'?bushSpots(d):stampSpots(d))){ L.push([sp[0],sp[1],sp[2],id,(hashStr(d.at+':'+n++)>>>0)%100003]); grow(sp[0],sp[1]); } }
   }
+  for(const m of maps.values()) if(m&&m.dr&&okMap(m)) for(const d of mapWalls(m).doors){ const L=Math.hypot(d[2]-d[0],d[3]-d[1]); if(L<.1) continue; const open=d[4]&1, a=Math.atan2(-(d[3]-d[1]),d[2]-d[0])+(open?1.45:0), g=g3ObjPart({t:'b',x:L/2,y:0,z:0,w:L,d:.13,h:.22,c:'#8a5a30',m:'wood',off:.3}), q=new T.Mesh(g,objMat('wood',d[4]&2?'#5a3420':'#9a6436')); q.position.set(d[0],-d[1],.01); q.rotation.z=a; q.castShadow=q.receiveShadow=true; world.add(q); G3.fogList.push({o:q,d:{kind:'line',tex:'ink',pts:[d[0],d[1],d[2],d[3]],w:.2,fill:false}}); }
   g3BuildNature();
   g3BuildWater();
   g3BuildTerrain(); if(scatter&&scatter.length&&terrList().length+(G3.terrN||0)){ g3BuildScatter(); } G3.terrN=terrList().length; for(const P of terrList()){ grow(P.box[0],P.box[1]); grow(P.box[2],P.box[3]); }
@@ -6101,7 +6205,7 @@ function g3Label(t,named){ const hpOn=num(t.maxHp)>0&&t.kind!=='object', txt=nam
   g.font='600 26px Inter,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; const tw=Math.min(250,g.measureText(txt).width+18);
   if(hpOn){ const p=clamp(num(t.hp)/num(t.maxHp),0,1); g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(28,2,200,9); g.fillStyle=p>.5?'#5fbf6a':p>.25?'#e3ae55':'#e0574f'; g.fillRect(28,2,200*p,9); }
   if(txt){ g.fillStyle='rgba(15,12,18,.82)'; g.fillRect(128-tw/2,18,tw,40); g.fillStyle='#f1e7d6'; g.fillText(txt,128,39); } return c; }
-function tokWet(t){ const x=num(t.x)+tokW(t)/2, y=num(t.y)+tokH(t)*.85, key=x+','+y+','+drawSeqN+','+draws.size; let c=tokWet.c||(tokWet.c=new Map()); if(c.get(t)&&c.get(t).k===key) return c.get(t).v; // is water the top surface under their feet?
+function tokWet(t){ const x=num(t.x)+tokW(t)/2, y=num(t.y)+tokH(t)*.6, key=x+','+y+','+drawSeqN+','+draws.size; let c=tokWet.c||(tokWet.c=new Map()); if(c.get(t)&&c.get(t).k===key) return c.get(t).v; // is water the top surface under their feet?
   let v=false, at=-1; const g=hctx(); g.setTransform(1,0,0,1,0,0); for(const d of draws.values()){ if(!GROUND_TEX[d.tex]||(d.hid&&!amDM())) continue; const b=drawBox(d), p=drawPad(d); if(x<b[0]-p||x>b[2]+p||y<b[1]-p||y>b[3]+p||num(d.at)<at) continue; const pth=drawPath(d); g.lineWidth=Math.max(d.w,.1); if((drawIsFill(d)&&g.isPointInPath(pth,x,y))||(!drawIsFill(d)&&g.isPointInStroke(pth,x,y))){ at=num(d.at); v=d.tex==='water'; } }
   if(c.size>600) c.clear(); c.set(t,{k:key,v}); return v; }
 /* What sits around a token: light, aura, glow, orbiting orbs, whose turn it is, condition icons, drag distance and the turning handle */
@@ -6139,7 +6243,7 @@ function g3TokExtras(id,t,e,m,M,o){ const T=G3.T, S=tokShared(), {c,now,calm}=o,
       sh.renderOrder=-.12; ring.renderOrder=-.11; wash.renderOrder=-.105; air.renderOrder=.1; for(const q of [sh,ring,air,wash]){ q.frustumCulled=false; X.add(q); } P.push({t:'fly',sh,ring,air,wash,ph:(hashStr(id)>>>0)%50}); }
     if(turn) disc(3,'#f3b94d',size*.72,1,false,-.1); if(grp) disc(4,'#f5cf86',size*.74,1,false,-.09);
   }
-  const p=m.geometry.attributes.position, mid=[0,1,2].map(k=>(p.getComponent(0,k)+p.getComponent(2,k))/2), gx=(o.L+o.w/2-game.offX)/c+o.ox, gy=(o.Tp+o.h/2-game.offY)/c+o.oy, fy=(o.Tp+o.h*.92-game.offY)/c+o.oy-size*.12, rz=VR()*Math.PI/180, rx=VT()*.9*Math.PI/180, ground=Math.max(0,o.z), spin=calm?0:now, me=pov&&id===pov.id; X.visible=true;
+  const p=m.geometry.attributes.position, mid=[0,1,2].map(k=>(p.getComponent(0,k)+p.getComponent(2,k))/2), gx=(o.L+o.w/2-game.offX)/c+o.ox, gy=(o.Tp+o.h/2-game.offY)/c+o.oy, fy=gy, rz=VR()*Math.PI/180, rx=VT()*.9*Math.PI/180, ground=Math.max(0,o.z), spin=calm?0:now, me=pov&&id===pov.id; X.visible=true;
   const V=[Math.sin(rz)*Math.sin(rx),-Math.cos(rz)*Math.sin(rx),Math.cos(rx)], face=q=>{ q.rotation.set(0,0,0); q.rotateZ(rz); q.rotateX(rx); };
   for(const A of X.userData.parts){
     if(A.t==='fly'){ const g=o.g+.07, up=Math.max(.05,ground-g), k=Math.min(1,up/14); A.sh.position.set(gx,-gy,g); A.sh.scale.setScalar(size*(1.25+k*.5)); A.sh.material.opacity=.7-.3*k; A.ring.position.set(gx,-gy,g+.01); A.ring.scale.setScalar(size); A.ring.material.opacity=.6; const hi=Math.min(1,up/20), len=Math.min(up*.92,.7+2.3*Math.sqrt(hi)), w=size*(.8+.45*hi), ua=A.air.material.uniforms, ug=A.wash.material.uniforms, dark=moodNow()==='night'?.6:0;
@@ -6183,7 +6287,7 @@ function g3Tokens0(){ const T=G3.T, seen=new Set(), c=game.cell, t0on=pov&&token
     const look=tokLook(t), now=performance.now()/1000, calm=CALM(), fogged=e.classList.contains('infog'), see=look.includes('x')?(calm?.1:.10+.06*Math.sin(now*2.4)):look.includes('i')?.4:look.includes('g')?.62:fogged?.55:1; if(look.includes('x')||look.includes('g')) G3.tokBusy=true;
     { const mt=m.material, at=.4*see; mt.opacity=see; mt.alphaTest=at; if(mt.depthWrite!==(see>.99)) mt.depthWrite=see>.99; m.castShadow=see>.99; }
     const bob=look.includes('g')&&!calm?(.05+.05*Math.sin(now*1.85))*h:0, prone=Array.isArray(t.conds)&&t.conds.includes('Prone'), turnA=((rotDrag&&rotDrag.id===id?rotDrag.a:num(t.rot))+(prone?90:0))*Math.PI/180;
-    const M=new DOMMatrix().translate(L+w/2,Tp+h*.92,lift+feet+bob-wade+(pov?0:Math.max(0,1-cam.tilt/25)*.32*c)).rotate(0,0,-VR()).rotate(-VT()*.9,0,0), pos=m.geometry.attributes.position;
+    const fo=feetOff()*h, va=VR()*Math.PI/180, M=new DOMMatrix().translate(L+w/2+fo*Math.sin(va),Tp+h/2+fo*Math.cos(va),lift+feet+bob-wade+(pov?0:Math.max(0,1-cam.tilt/25)*.32*c)).rotate(0,0,-VR()).rotate(-VT()*.9,0,0), pos=m.geometry.attributes.position;
     const off=G3.tokOff&&G3.tokOff.ids.has(id)?G3.tokOff:null, ox=off?off.dx:0, oy=off?off.dy:0;
     const corner=(lx,ly,i)=>{ const p=M.transformPoint(new DOMPoint(lx,ly,0)); pos.setXYZ(i,(p.x-game.offX)/c+ox,-(p.y-game.offY)/c-oy,p.z/c); };
     { const ca=Math.cos(turnA), sa=Math.sin(turnA), k=prone?.9:1, my=-h*.42, q=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>[(x*ca-y*sa)*k,(x*sa+y*ca)*k]), solid=turnA&&(isCut(t)||t.shape==='square'), dn=solid?Math.max(...q.map(p=>p[1]))-h/2:prone?-(h/2)*(1-k):0; q.forEach((p,i)=>corner(p[0],my+p[1]-dn,i)); } pos.needsUpdate=true; // turned or knocked over, its lowest edge still rests on the ground m.geometry.computeBoundingSphere();
@@ -6808,7 +6912,7 @@ function povEnter(id){ const t=tokens.get(id); if(!t) return; if(!g3Ready()) ret
 function povExit(){ if(!pov) return; removeEventListener('keydown',pov.key,true); pov=null; document.body.classList.remove('pov'); for(const i of ['povui','povbar','povx']){ const e=document.getElementById(i); if(e) e.remove(); } if(G3&&G3.canvas) G3.canvas.style.background=''; render(); draw3dSoon(); }
 function povCamera(camera,W,H){ const T=G3.T, t=tokens.get(pov.id); if(!t||hiddenFromMe(t)){ setTimeout(povExit,0); toast('That character left the map.'); return; }
   const d=remoteDrag.get(pov.id), px=d&&Number.isFinite(d.x)?d.x:num(t.x), py=d&&Number.isFinite(d.y)?d.y:num(t.y), w=tokW(t), h=tokH(t), z=tokStand(pov.id,t,px,py).z+Math.max(.35,h*.9), a=pov.yaw*Math.PI/180, p=pov.pitch*Math.PI/180;
-  const eye=new T.Vector3(px+w/2,-(py+h/2+Math.min(.35,h*.4)),z), dir=new T.Vector3(-Math.sin(a)*Math.cos(p),Math.cos(a)*Math.cos(p),Math.sin(p)); pov.eye=[eye.x,eye.y,eye.z];
+  const eye=new T.Vector3(px+w/2,-(py+h/2),z), dir=new T.Vector3(-Math.sin(a)*Math.cos(p),Math.cos(a)*Math.cos(p),Math.sin(p)); pov.eye=[eye.x,eye.y,eye.z];
   const V=new T.Matrix4().lookAt(eye,eye.clone().add(dir),new T.Vector3(0,0,1)); V.setPosition(eye); V.invert(); const f=1/Math.tan(pov.fov*Math.PI/360), n=.04, far=900, asp=W/H;
   camera.projectionMatrix.set(f/asp,0,0,0, 0,f,0,0, 0,0,-(far+n)/(far-n),-2*far*n/(far-n), 0,0,-1,0).multiply(V); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   const S=povSky(), hy=clamp(H/2+Math.tan(p)*f*H/2,-H*4,H*5); G3.canvas.style.background=`linear-gradient(to bottom,${S[0]} ${(hy-H*.9).toFixed(0)}px,${S[1]} ${hy.toFixed(0)}px,${S[1]} 100%)`; }

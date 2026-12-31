@@ -328,8 +328,22 @@ export async function handleMessage(store, sockets, ws, raw) {
         if (n >= MAX_MAPS) return deny(ws, "This table has too many maps. Remove some first.");
       }
       const data = { ...(cur || {}), ...m.patch };
-      if (JSON.stringify(data).length > 4000) return;
+      const ints = (a, n, k) => Array.isArray(a) ? a.slice(0, n - (n % k)).map((v) => Math.max(-20000, Math.min(20000, Math.round(Number(v) || 0)))) : undefined;
+      for (const [f, n, k] of [["wl", 4400, 4], ["dr", 1250, 5]]) if (f in data) { const v = ints(data[f], n, k); if (v && v.length) data[f] = v.slice(0, v.length - (v.length % k)); else delete data[f]; } // walls and doors inside the picture
+      const { wl, dr, ...rest } = data;
+      if (JSON.stringify(rest).length > 4000) return;
       await store.put(key, data);
+      broadcast(sockets, { t: "map", id: m.id, data }, ws);
+      return;
+    }
+    case "mapdoor": { // anyone at the table can open or close a door drawn in a map, unless it's locked
+      if (!okId(m.id) || !Number.isInteger(m.i) || m.i < 0) return;
+      const key = "map:" + m.id, cur = await store.get(key);
+      if (!cur || !Array.isArray(cur.dr) || m.i * 5 + 4 >= cur.dr.length) return;
+      const st = Number(cur.dr[m.i * 5 + 4]) || 0;
+      if ((st & 2) && !isDM(await getMeta(store), me)) { send(ws, { t: "map", id: m.id, data: cur }); return deny(ws, "That door is locked."); }
+      const dr = cur.dr.slice(); dr[m.i * 5 + 4] = (st & 2) | (m.open === true ? 1 : 0);
+      const data = { ...cur, dr }; await store.put(key, data);
       broadcast(sockets, { t: "map", id: m.id, data }, ws);
       return;
     }
