@@ -43,6 +43,7 @@ EXTRA = [
  dict(n='Synaptic Static', l=5, s='enchantment', t='action', rt='120 feet', r=120, m='save', sh='burst', z=20, sv='int', hf=1, dd='8d6', dt=['psychic'], c=['bard', 'sorcerer', 'warlock', 'wizard'], cp='VS', d='Psychic energy explodes at a point. Those who fail have muddled thoughts for a minute: they subtract 1d6 from attack rolls, ability checks and concentration saves.'),
  dict(n='Hound of Ill Omen', l=0, s='conjuration', t='bonus action', rt='120 feet', r=120, m='self', pt=3, hide=1, c=[], d='')]
 EXTRA = [e for e in EXTRA if not e.get('hide')]
+def plain(x): return re.sub(r'\*\*|(?<!\w)_(?=\S)|(?<=\S)_(?!\w)', '', x or '').strip()  # no markdown marks
 def dice(x): return re.sub(r'\s+', '', x or '')
 res = []
 for x in S:
@@ -93,7 +94,7 @@ for x in S:
     rounds = {'1 round': 1, '1 minute': 10, '10 minutes': 100, '1 hour': 600}.get(f['duration'], 0)
     o.update(m=mode, sh=sh, z=z or 0, sv=sv if mode == 'save' else '', hf=1 if mode == 'save' and re.search(r'half (?:as much|the|damage)', d) else 0, dd=dd if mode in ('atk', 'save', 'auto', 'heal') else '', dt=f['damage_types'], k=k, up=up, uk=uk, pl=pl, pk=pk,
              du=f['duration'], rd=rounds, cc=1 if f['concentration'] else 0, lv=LEAVE.get(f['name']), c=[c.split('_')[1] for c in f['classes']],
-             cp=''.join(a for a, b in (('V', f['verbal']), ('S', f['somatic']), ('M', f['material'])) if b), mt=f['material_specified'] if f['material_cost'] else None, d=d.strip(), h=(f['higher_level'] or '').strip())
+             cp=''.join(a for a, b in (('V', f['verbal']), ('S', f['somatic']), ('M', f['material'])) if b), mt=f['material_specified'] if f['material_cost'] else None, d=plain(d), h=plain(f['higher_level']))
     if mode == 'save' and not dd: o['dt'] = []
     o.update(FIX.get(f['name'], {}))
     if o['m'] in ('self', 'fx'): o['dd'] = ''; o['sv'] = ''; o['hf'] = 0; o['sh'] = None if o['m'] == 'self' else o['sh']

@@ -2055,7 +2055,7 @@ function drawCast(g,A,t,dt){
 }
 // ---- the rulebook: 339 spells from the SRD 5.2.1 (Creative Commons), plus a few we describe ourselves ----
 let BOOK=null, bookWait=null;
-function loadBook(){ if(BOOK) return Promise.resolve(BOOK); return bookWait||(bookWait=fetch('/spells.json?1').then(r=>{ if(!r.ok) throw new Error('book'); return r.json(); }).then(j=>{ BOOK={list:j.spells,credit:j.credit,by:new Map(j.spells.map(s=>[keyName(s.n),s]))}; if(mode==='cast'&&!castAim) fillCast(); return BOOK; }).catch(e=>{ bookWait=null; throw e; })); }
+function loadBook(){ if(BOOK) return Promise.resolve(BOOK); return bookWait||(bookWait=fetch('/spells.json?2').then(r=>{ if(!r.ok) throw new Error('book'); return r.json(); }).then(j=>{ BOOK={list:j.spells,credit:j.credit,by:new Map(j.spells.map(s=>[keyName(s.n),s]))}; if(mode==='cast'&&!castAim) fillCast(); return BOOK; }).catch(e=>{ bookWait=null; throw e; })); }
 const ALIAS={"bigby's hand":'arcane hand',"mordenkainen's sword":'arcane sword',"nystul's magic aura":"arcanist's magic aura"};
 function bookOf(name){ if(!BOOK) return null; let k=keyName(name); k=ALIAS[k]||k; return BOOK.by.get(k)||BOOK.by.get(k.replace(/^[a-z]+(?:'s|s') /,''))||BOOK.by.get(k.replace(/ of the$/,''))||null; } // "Bigby's …" and the like are listed without the wizard's name
 const SCHOOL_VIS={evocation:'force',enchantment:'psychic',necromancy:'necrotic',illusion:'psychic',abjuration:'radiant',conjuration:'force',transmutation:'radiant',divination:'force'}, LV_VIS={poison:'poison',fire:'fire',snow:'cold',ice:'cold',smoke:'necrotic'};
