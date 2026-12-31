@@ -29,6 +29,11 @@ Open the site, enter your name, and tap **Start a new table**. Use **Invite** to
 
 **DM and players.** Whoever starts a table is its DM. The DM controls the maps, fog and turn order and can move every token; players control only their own tokens (a token a player adds is theirs, and the DM can assign any token to a player). The DM can hand the DM role to another player once (Invite → Players & DM); that hand-off is permanent and can't be changed again. These rules are enforced by the server. Each browser gets its own player key (kept in that browser), so opening the table on a new device or browser joins as a new player — so the DM gets a secret **DM code** (Invite panel) to unlock DM on other devices or after losing it. Tables created before roles existed start with no DM and show a **Claim DM** button.
 
+## Casting spells
+
+The Cast tab shows only the spells on a character's sheet, by level, with slots left. `public/spells.json` is the rulebook (SRD 5.2.1, CC-BY-4.0, via open5e), built by `tools/build-spells.py`; a character's own changes live on its sheet as `o` on each spell. Casting sends `spell` to the table; `src/room.js` holds it as `spell:<id>` until every `spellroll` is in, applies the damage once, and broadcasts `spellgo`, which every screen plays (with a camera that follows leveled spells and critical hits). The DM can undo with `spellundo`. Card pictures in `public/spells` are the map's own effects.
+
 ## Third-party code
 
+- Spell rules: System Reference Document 5.2.1 by Wizards of the Coast LLC, [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
 - [three.js](https://threejs.org) r170 (MIT license, see `public/vendor/three.LICENSE`) powers the 3D view.

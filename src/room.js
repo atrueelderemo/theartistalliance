@@ -100,6 +100,64 @@ function cleanBankItem(t) {
   };
 }
 
+// ---- spells being cast: who has to roll, and what happens when the last roll is in ----
+const SPELL_MODES = new Set(["atk", "save", "auto", "heal", "fx", "area", "self"]);
+const DICE = /^[0-9dD+\- ]{0,40}$/;
+const MAX_SPELLS = 10; // the last few are kept so the DM can take one back
+const abil = (sheet) => (isObj(sheet) ? sheet : {});
+const onToggles = (sheet) => (Array.isArray(abil(sheet).toggles) ? sheet.toggles.filter((g) => isObj(g) && g.on) : []);
+function armorOf(tok, sheet) { // null = nobody has said, so the DM decides whether it hits
+  const raw = isObj(sheet) && sheet.ac != null && sheet.ac !== "" ? sheet.ac : tok.ac;
+  if (raw == null || raw === "" || !Number.isFinite(Number(raw))) return null;
+  return Number(raw) + (isObj(sheet) ? onToggles(sheet).reduce((n, g) => n + (Number(g.ac) || 0), 0) : 0);
+}
+function resists(sheet, types) { // only when it resists every kind of damage in the spell
+  if (!isObj(sheet) || !types.length) return false;
+  const text = [sheet.resist, ...onToggles(sheet).map((g) => g.resist)].filter(Boolean).join(", ").toLowerCase();
+  return types.every((t) => new RegExp("\\b" + t + "\\b").test(text));
+}
+function spellWaits(c) { // what's still missing before the spell can go off
+  const wait = [], hitKind = c.m === "atk" ? "hit" : c.m === "save" ? "save" : null;
+  c.tg.forEach((_, i) => {
+    const r = c.r[i];
+    if (hitKind && (!r || r.ok == null)) { wait.push([hitKind, i]); if (hitKind === "hit") return; }
+    if ((c.m === "atk" || c.m === "auto") && c.dd && (c.m === "auto" || (r && r.ok)) && !(c.dmg[i] >= 0)) wait.push(["dmg", i]);
+  });
+  if ((c.m === "save" || c.m === "heal") && c.dd && c.tg.length && !(c.dmg.all >= 0)) wait.push(["dmg", "all"]);
+  return wait;
+}
+async function resolveSpell(store, c) { // work out what it did, change hit points once, and remember how to undo it
+  const res = [], undo = {}, sheets = {};
+  for (let i = 0; i < c.tg.length; i++) {
+    const id = c.tg[i], tok = await store.get("tok:" + id); if (!tok) continue;
+    const sheet = id in sheets ? sheets[id] : (sheets[id] = (await store.get("sheet:" + id)) || null), r = c.r[i] || {};
+    const row = { i, tok: id, ok: r.ok == null ? null : !!r.ok, crit: !!r.crit, total: r.total ?? null, dmg: 0 };
+    let n = c.m === "save" || c.m === "heal" ? Number(c.dmg.all) || 0 : Number(c.dmg[i]) || 0;
+    if (c.m === "atk" && !r.ok) n = 0;
+    if (c.m === "save" && r.ok) n = c.hf ? Math.floor(n / 2) : 0;
+    const hasHp = tok.hp != null && tok.hp !== "" && Number.isFinite(Number(tok.hp)), hp = Number(tok.hp) || 0, max = Number(tok.maxHp) || 0;
+    if (n > 0 && c.m === "heal") {
+      const to = max > 0 ? Math.max(hp, Math.min(max, hp + n)) : hp + n; row.heal = true; row.dmg = hasHp ? to - hp : n;
+      if (hasHp) { (undo[id] = undo[id] || { hp: 0, temp: 0 }).hp += to - hp; tok.hp = to; await store.put("tok:" + id, tok); }
+    } else if (n > 0) {
+      if (resists(sheet, c.dt)) { n = Math.floor(n / 2); row.res = true; }
+      row.dmg = n; let left = n;
+      const u = undo[id] = undo[id] || { hp: 0, temp: 0 };
+      if (sheet && Number(sheet.temp) > 0) { const t = Math.min(Number(sheet.temp), left); left -= t; sheet.temp = Number(sheet.temp) - t; u.temp += t; await store.put("sheet:" + id, sheet); row.temp = sheet.temp; }
+      if (hasHp) { const to = Math.max(Math.min(0, hp), hp - left); u.hp += to - hp; row.down = hp > 0 && to <= 0; tok.hp = to; await store.put("tok:" + id, tok); }
+    }
+    row.hp = hasHp ? tok.hp : null;
+    res.push(row);
+  }
+  c.done = true; c.res = res; c.undo = undo; return res;
+}
+async function trySpell(store, sockets, c) {
+  if (c.done) return;
+  if (spellWaits(c).length) { await store.put("spell:" + c.id, c); return; }
+  await resolveSpell(store, c); await store.put("spell:" + c.id, c);
+  const { undo, ...pubc } = c; broadcast(sockets, { t: "spellgo", c: pubc });
+}
+
 async function snapshot(store) {
   const tokens = {};
   for (const [k, v] of await store.list("tok:")) tokens[k.slice(4)] = v;
@@ -186,6 +244,7 @@ export async function handleMessage(store, sockets, ws, raw) {
       snap.meta = pub(meta);
       const bank = (await store.get("bank:" + me.pid)) || [];
       send(ws, { t: "state", you: me.id, pid: me.pid, ...snap, bank, peers: peersOf(sockets), ...(isDM(meta, me) ? { dmCode: meta.dmCode } : {}) });
+      for (const c of (await store.list("spell:")).values()) if (c && !c.done) send(ws, { t: "spell", c });
       broadcast(sockets, { t: "meta", meta: pub(meta) }, ws);
       sendPeers(sockets);
       return "info";
@@ -533,6 +592,73 @@ export async function handleMessage(store, sockets, ws, raw) {
         o: { x: m.o.x, y: m.o.y }, a: { x: m.a.x, y: m.a.y }, n: clean(m.n, 40) || "a spell", by: clean(m.by, 30) || me.name, color: me.color }, ws);
       return;
     }
+    case "spell": { // someone casts a spell with real rules: it waits here until every roll is in
+      const pt = (p) => isObj(p) && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5;
+      if (!okId(m.id) || !okId(m.cid) || !SPELL_MODES.has(m.m) || !CAST_DMG.has(m.d) || !pt(m.o) || !pt(m.a) || (m.s && !CAST_SHAPES.has(m.s))) return;
+      if (await store.get("spell:" + m.id)) return;
+      const caster = await store.get("tok:" + m.cid), meta = await getMeta(store); if (!caster) return;
+      const fail = (msg) => { deny(ws, msg); send(ws, { t: "spelldrop", id: m.id, back: true }); };
+      if (!owns(caster, me.pid) && !isDM(meta, me)) return fail("That isn't your character.");
+      { const g = (await store.get("game")) || {}, turnTok = g.turn ? await store.get("tok:" + g.turn) : null;
+        if (turnTok && !isDM(meta, me) && !owns(turnTok, me.pid) && m.rx !== true) return fail("You can cast on your turn."); }
+      const tg = []; for (const id of (Array.isArray(m.tg) ? m.tg : []).slice(0, 40)) if (okId(id) && (await store.get("tok:" + id))) tg.push(id);
+      const int = (v, d, lo, hi) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+      const c = { id: m.id, cid: m.cid, pid: me.pid, by: clean(m.by, 30) || me.name, n: clean(m.n, 40) || "a spell", lvl: int(m.lvl, 0, 0, 9), slot: int(m.slot, 0, 0, 9), m: m.m, s: m.s || "",
+        d: m.d, z: int(m.z, 0, 0, 300), ts: numOr(m.ts, 1, 0.25, 20), o: { x: m.o.x, y: m.o.y }, a: { x: m.a.x, y: m.a.y }, tg, ab: ["str", "dex", "con", "int", "wis", "cha"].includes(m.ab) ? m.ab : "dex", hf: !!m.hf,
+        dc: int(m.dc, 13, 1, 40), ak: int(m.ak, 0, -20, 40), dd: DICE.test(m.dd || "") ? clean(m.dd, 40) : "", dt: (Array.isArray(m.dt) ? m.dt : []).map((x) => clean(x, 12).toLowerCase()).filter((x) => /^[a-z]+$/.test(x)).slice(0, 7),
+        lv: ENV_TYPES.has(m.lv) ? m.lv : "", rd: int(m.rd, 0, 0, 1000), cc: !!m.cc, cam: !!m.cam, ov: (Array.isArray(m.ov) ? m.ov : []).map((x) => clean(x, 90)).filter(Boolean).slice(0, 4), r: {}, dmg: {}, at: Date.now() };
+      const old = [...(await store.list("spell:")).entries()].sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+      for (const [k, v] of old.slice(0, Math.max(0, old.length - MAX_SPELLS + 1))) { await store.delete(k); if (!v.done) broadcast(sockets, { t: "spelldrop", id: v.id }); }
+      for (const [k, v] of old) if (!v.done && Date.now() - (v.at || 0) > 3600e3) { await store.delete(k); broadcast(sockets, { t: "spelldrop", id: v.id }); }
+      if (spellWaits(c).length) broadcast(sockets, { t: "spell", c });
+      await trySpell(store, sockets, c);
+      return;
+    }
+    case "spellroll": { // one roll for a spell that's waiting: k = hit | save | dmg, i = which target (or "all" for damage)
+      if (!okId(m.id) || !["hit", "save", "dmg"].includes(m.k)) return;
+      const c = await store.get("spell:" + m.id); if (!c || c.done) return;
+      const meta = await getMeta(store), dm = isDM(meta, me), mine = c.pid === me.pid;
+      if (m.k === "dmg") {
+        if (!mine && !dm) return;
+        const key = m.i === "all" ? "all" : Number(m.i), n = Math.round(Number(m.total));
+        if (key !== "all" && !(Number.isInteger(key) && key >= 0 && key < c.tg.length)) return;
+        if (!Number.isFinite(n)) return; c.dmg[key] = Math.max(0, Math.min(9999, n));
+      } else {
+        const i = Number(m.i); if (!Number.isInteger(i) || i < 0 || i >= c.tg.length || (m.k === "hit") !== (c.m === "atk")) return;
+        const tok = await store.get("tok:" + c.tg[i]), sheet = await store.get("sheet:" + c.tg[i]);
+        const dmHere = sockets().some((s) => s.info && s.info.joined && meta.dm.includes(s.info.pid));
+        const players = tok ? [tok.owner, ...(Array.isArray(tok.owners) ? tok.owners : [])].filter((p) => okPid(p) && !meta.dm.includes(p)) : [];
+        if (!dm && !(m.k === "hit" ? mine : owns(tok, me.pid) || (mine && !dmHere && !players.length))) return;
+        const total = Math.round(Number(m.total)), nat = Math.round(Number(m.nat)), r = { by: me.name };
+        if (typeof m.ok === "boolean") { if (!dm && !(mine && !dmHere)) return; r.ok = m.ok; r.said = true; if (Number.isFinite(total)) r.total = total; }
+        else {
+          if (!Number.isFinite(total)) return;
+          r.total = Math.max(-20, Math.min(99, total)); if (nat >= 1 && nat <= 20) r.nat = nat;
+          if (m.k === "save") r.ok = r.total >= c.dc;
+          else { const ac = tok ? armorOf(tok, sheet) : null; r.crit = nat === 20; r.ok = nat === 20 ? true : nat === 1 ? false : ac == null ? null : r.total >= ac; }
+        }
+        const was = c.r[i]; c.r[i] = r; if (m.k === "hit" && was && !!was.crit !== !!r.crit) delete c.dmg[i];
+      }
+      if (spellWaits(c).length) broadcast(sockets, { t: "spell", c });
+      await trySpell(store, sockets, c);
+      return;
+    }
+    case "spelldrop": { // called off before it went off
+      if (!okId(m.id)) return; const c = await store.get("spell:" + m.id); if (!c || c.done) return;
+      if (c.pid !== me.pid && !isDM(await getMeta(store), me)) return;
+      await store.delete("spell:" + m.id); broadcast(sockets, { t: "spelldrop", id: m.id, back: true, by: me.name });
+      return;
+    }
+    case "spellundo": { // the DM takes back what a spell did to hit points
+      if (!okId(m.id)) return; const c = await store.get("spell:" + m.id); if (!c || !c.done || !isObj(c.undo)) return;
+      if (!isDM(await getMeta(store), me)) return deny(ws, "Only the DM can take that back.");
+      for (const [id, u] of Object.entries(c.undo)) {
+        const tok = await store.get("tok:" + id); if (tok && u.hp && Number.isFinite(Number(tok.hp))) { tok.hp = Number(tok.hp) - u.hp; await store.put("tok:" + id, tok); broadcast(sockets, { t: "tok", id, data: tok }); }
+        if (u.temp) { const sh = await store.get("sheet:" + id); if (sh) { sh.temp = (Number(sh.temp) || 0) + u.temp; await store.put("sheet:" + id, sh); broadcast(sockets, { t: "sheet", id, data: sh }); } }
+      }
+      await store.delete("spell:" + m.id); broadcast(sockets, { t: "spellundone", id: m.id, n: c.n });
+      return;
+    }
     case "ruler": {
       // someone's measuring: show everyone else their ruler (nothing is stored)
       const rid_ = typeof m.id === "string" && /^[A-Za-z0-9]{1,24}$/.test(m.id) ? m.id : undefined; // a locked ruler has its own id
@@ -581,7 +707,7 @@ export async function restoreTable(store, imgs, key, data, sockets) {
     if (!okId(id) || !isObj(im) || !/^image\/(png|jpeg|webp|gif)$/.test(im.type) || typeof im.data !== "string") continue;
     if (!(await imgs.get(id))) await imgs.put(id, im.type, unb64(im.data));
   }
-  for (const prefix of ["tok:", "map:", "fog:", "env:", "draw:", "sheet:"]) for (const k of (await store.list(prefix)).keys()) await store.delete(k);
+  for (const prefix of ["tok:", "map:", "fog:", "env:", "draw:", "sheet:", "spell:"]) for (const k of (await store.list(prefix)).keys()) await store.delete(k);
   { let k = 0; for (const [id, d] of Object.entries(isObj(data.draws) ? data.draws : {})) { const c = okId(id) && cleanDraw(d, isObj(d) && typeof d.by === "string" ? d.by : null); if (c && k++ < MAX_DRAWS) await store.put("draw:" + id, c); } }
   for (const [id, sh] of Object.entries(isObj(data.sheets) ? data.sheets : {})) if (okId(id) && isObj(data.tokens[id]) && isObj(sh) && JSON.stringify(sh).length <= 28000) await store.put("sheet:" + id, sh);
   let n = 0;

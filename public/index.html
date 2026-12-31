@@ -649,6 +649,47 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 #roomname{font-size:12px;color:var(--gold2);font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ro{z-index:25;top:64px;left:50%;transform:translateX(-50%);background:#3a2a14;border:1px solid #7a5a24;color:var(--gold2);padding:7px 14px;
   border-radius:10px;font-size:13px;display:none;max-width:calc(100vw - 24px);text-align:center}
+/* ---- the Cast tab ---- */
+#pbody:has(>.cbot){padding:0;overflow:hidden;display:flex;flex-direction:column;flex:1;min-height:0}
+.ctop{flex:none;padding:10px 12px 8px;border-bottom:1px solid var(--line)} .cbot{flex:1;min-height:0;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch}
+.crow{display:flex;align-items:center;gap:8px} .crow .nm,.cfi .nm,.srow2 .nm,.ced .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left}
+.cico{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:0;cursor:pointer} .cico.gold{color:var(--gold2)} .cico:disabled{opacity:.45}
+.cpicr{flex:none;border-radius:50%;background:#2a2430 center/cover;border:2px solid var(--pc);display:inline-flex;align-items:center;justify-content:center;font:700 13px Cinzel,serif;color:var(--pc)}
+.cwho{flex:1;min-width:0;display:flex;align-items:center;gap:9px;min-height:46px;padding:3px 11px 3px 4px;border-radius:24px;border:1px solid var(--line);background:#110e13;color:var(--text);cursor:pointer} .cwho:disabled{opacity:1;cursor:default} .cwho b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .cwho small{font-size:12px;color:#b8afa4} .cdn{display:flex;color:var(--mute)}
+.cpts{flex:none;min-width:70px;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;border:1px solid #6b5590;background:#241c30;color:#d9c4ff;cursor:pointer;padding:0 8px} .cpts b{font-size:14.5px} .cpts small{font-size:11.5px;color:#c3b3dd}
+.cwhos{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;max-height:190px;overflow:auto} .cw{display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 8px 4px 5px;border-radius:11px;border:1px solid var(--line);background:#16131a;color:var(--text);font:600 13px Inter,sans-serif;cursor:pointer;min-width:0} .cw span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .cw.on{border-color:var(--gold);color:var(--gold2)}
+.ccn{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#c9c0b4} .ccn span{flex:1} .ccn b{color:#d9c4ff} .clock{margin:8px 2px 0;font-size:13px;line-height:1.4;color:#e8b98a}
+.ctabs{display:flex;gap:3px;margin-top:9px;padding:4px;border-radius:14px;background:#110e13;overflow-x:auto;scrollbar-width:none} .ctabs::-webkit-scrollbar{display:none} .ctab{flex:1 0 50px;height:48px;padding:0 3px;border:0;border-radius:10px;background:none;color:#c4bbaf;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;white-space:nowrap} .ctab b{font-size:12.5px} .ctab small{font-size:11px;font-weight:600} .ctab.on{background:var(--gold);color:#1a1205}
+.ccards{display:grid;grid-template-columns:1fr 1fr;gap:9px} .ccw{position:relative;min-width:0;display:flex} .ccard{flex:1;min-width:0;display:flex;flex-direction:column;padding:0;border-radius:13px;border:1px solid var(--line);background:var(--panel2);color:var(--text);overflow:hidden;text-align:left;cursor:pointer;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:pan-y} .ccard:active{border-color:var(--gold)}
+.cart{display:block;width:100%;height:84px;object-fit:cover;background:#16131a;pointer-events:none} .cinfo{display:flex;flex-direction:column;gap:3px;padding:8px 10px 10px} .cinfo b{font-size:14px;line-height:1.2} .cinfo small{font-size:12.2px;line-height:1.3;color:#c4bbaf} .cinfo .ef{font-weight:600} .cinfo .hr{color:var(--gold2)}
+.cinf{position:absolute;right:0;top:0;width:44px;height:44px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 3px rgba(0,0,0,.7))}
+.cfoot{margin:12px 2px 0;font-size:12.5px;line-height:1.45;color:#b3aa9f} .ccredit{margin:16px 2px 4px;font-size:11.5px;line-height:1.5;color:#9a9288}
+.cback{display:flex;align-items:center;gap:9px} .cback .in{flex:1;min-width:0;margin:0} .ct{flex:1;min-width:0;font:700 17px Cinzel,serif;color:var(--gold2);overflow:hidden;text-overflow:ellipsis}
+.cbig{display:block;width:100%;height:112px;object-fit:cover;border-radius:12px;background:#16131a} .cfacts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0;font-size:13.5px;line-height:1.4} .cfacts dt{color:#b3aa9f} .cfacts dd{margin:0}
+.ctext{margin:0 0 10px;font-size:14px;line-height:1.55;color:#ddd5c9} .cnote{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#2a2113} .cnote b{color:var(--gold2);font-size:13px} .cnote p{margin:4px 0 0;font-size:14px;line-height:1.45}
+.cact{flex:none;padding:10px 12px 12px;border-top:1px solid var(--line)} .cact .big{width:100%} .cact.two{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.ced{display:flex;align-items:center;gap:10px;min-height:46px;margin-top:9px} .ced b{font-size:14.5px} .ced small,.cchk small{font-size:12px;color:var(--gold2)} .ced select.sin{max-width:176px;height:44px} .ced input.sin{height:44px;max-width:176px} .cchk{cursor:pointer} .cchk input{width:22px;height:22px;accent-color:var(--gold)}
+.cstep{display:flex;align-items:center;gap:4px} .cstep button{width:44px;height:44px;border-radius:11px;border:1px solid var(--line);background:#2f2a33;color:var(--text);font-size:20px;padding:0;cursor:pointer} .cstep button:disabled{opacity:.35} .cstep b{min-width:76px;text-align:center} .cstep b.ch{color:var(--gold2)} .cedn{display:block;margin:14px 0 4px} .cedn b{font-size:14.5px} .cedn textarea{width:100%;box-sizing:border-box;margin-top:7px}
+.cfr{display:flex;align-items:center;gap:6px;padding:4px 0} .cfi{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:56px;padding:3px;border:0;border-radius:11px;background:none;color:var(--text);cursor:pointer} .cfi b{font-size:14px} .cfi small{font-size:12.2px;color:#b8afa4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .cth{flex:none;width:66px;height:48px;object-fit:cover;border-radius:9px;background:#16131a} .cadd{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--gold2);padding:0;cursor:pointer} .cadd.on{background:#20301f;border-color:#3f6a3c;color:#a9ec84}
+.cpn{display:flex;align-items:baseline;gap:8px} .cpn b{font:700 32px Cinzel,serif;color:#d9c4ff} .cpn span{color:#c4bbaf;font-size:14.5px} .cpips{display:flex;gap:4px;margin:8px 0 4px} .cpips i{flex:1;height:11px;border-radius:6px;background:#3a343f} .cpips i.on{background:#a98be0} .cbot h4{margin:16px 0 8px;font-size:14.5px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:7px} .cgrid button{min-height:56px;border-radius:12px;border:1px solid #6b5590;background:#241c30;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:0 4px} .cgrid b{font-size:14.5px} .cgrid small{font-size:11.8px;color:#d0b9fa} .cgrid button:disabled{border-color:var(--line);background:#1d1a20;color:#9a9198;cursor:default} .cgrid button:disabled small{color:#9a9198}
+.cpet{margin-top:16px;padding:13px;border-radius:14px;background:#211d24} .cpet .nm small{font-size:12.5px;color:#c4bbaf} .cpet .cost{color:#d9c4ff;font-size:14.5px} .cpet .big{width:100%;margin-top:10px}
+/* aiming */
+#aimbar{display:none;position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:72;width:min(780px,calc(100vw - 16px));flex-direction:column;align-items:center;gap:8px;pointer-events:none} body.aiming #aimbar{display:flex} #aimbar>*{pointer-events:auto} body.aiming :is(#people,#bPov,#bMine,#camctl,#toasts){display:none!important}
+.asay{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;pointer-events:none!important} .asay>*{pointer-events:auto;border-radius:11px;background:rgba(24,21,26,.95);border:1px solid var(--line);color:var(--text);font:600 13.5px Inter,sans-serif;padding:0 12px;min-height:38px;display:inline-flex;align-items:center;gap:7px} .cdist.far{border-color:#c4554b;color:#ffb0a8} .cneed{color:var(--gold2)} .cname{cursor:pointer;border-color:#a5602a;color:#ffd0a8} .cname i{font-style:normal;color:#b3aa9f;font-size:16px} .cname.out{text-decoration:line-through;color:#a59c92;border-color:var(--line)}
+.abox{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:10px;border-radius:18px;background:rgba(24,21,26,.98);border:1px solid var(--line);box-shadow:0 14px 44px rgba(0,0,0,.5)} .aart{flex:none;width:80px;height:56px;object-fit:cover;border-radius:10px} .anm{flex:0 1 170px;min-width:96px;display:flex;flex-direction:column;gap:3px} .anm b{font:700 16px Cinzel,serif;color:var(--gold2);line-height:1.15} .anm small{font-size:12.5px;color:#c4bbaf} .agap{flex:1}
+.aslots{flex:1;min-width:0;display:flex;gap:3px;padding:4px;border-radius:13px;background:#110e13;overflow-x:auto;scrollbar-width:none} .aslots button{flex:1 0 74px;min-height:48px;border:0;border-radius:10px;background:none;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 6px;cursor:pointer;white-space:nowrap} .aslots b{font-size:13px} .aslots small{font-size:11.5px;font-weight:600;color:#c4bbaf} .aslots .on{background:var(--gold);color:#1a1205} .aslots .on small{color:#1a1205} .aslots .none:not(.on){color:#9a9198}
+.acast{flex:none;min-width:92px;min-height:52px} .acast:disabled{opacity:.45} #castwarn{width:min(400px,calc(100vw - 20px));box-sizing:border-box;border-color:#a5602a} #castwarn h3{color:#ffc79a;margin-top:2px} #castwarn p{margin-bottom:8px;font-size:14px;color:#ddd5c9} .cany{border-color:#a5602a!important;color:#ffc79a!important;background:#2c2019!important}
+@media (max-width:720px){ #panel:has(.cbot){max-height:62vh} #panel.mini:has(.cbot){max-height:56px} .cart{height:66px} .abox{flex-wrap:wrap;gap:9px} .aslots{order:5;flex-basis:100%} .anm{flex:1} .agap{display:none} .aart{width:62px;height:46px} }
+@media (min-width:721px) and (max-height:640px){ .cart{height:62px} }
+@media (max-width:720px){ body:has(#panel.open .cbot) #toasts{bottom:auto;top:64px} }
+/* rolling for a spell */
+.scast{max-height:min(66vh,560px);overflow:auto} .srow2{display:flex;align-items:center;gap:8px;min-height:50px;margin-top:6px;padding:5px 0;border-top:1px solid #2c2730} .srow2 .nm b{font-size:14.5px} .srow2 .nm small{font-size:12.5px;color:#c4bbaf} .srow2 .nm small.ok{color:#a9ec84} .srow2 .nm small.no{color:#ff9d95} .srl{width:54px!important;height:44px;text-align:center;font-size:17px!important;font-weight:700} .sbn{width:42px!important;height:36px;text-align:center;font-size:13px!important;color:#c4bbaf} .srow2 .dv{font-size:18px} .sov{color:#ffc79a!important;margin-top:6px!important} .sft{margin-top:8px!important;text-align:center;font-size:12.5px!important}
+#castnotes{position:fixed;left:12px;bottom:70px;z-index:69;display:flex;flex-direction:column;gap:8px;width:min(330px,calc(100vw - 24px));pointer-events:none} #castnotes .askcard p{color:var(--text)}
+.cfloat{position:fixed;left:0;top:0;z-index:81;pointer-events:none;font:700 25px Cinzel,serif;color:#ff8d84;text-shadow:0 2px 3px #000,0 0 9px rgba(0,0,0,.85);will-change:transform,opacity} .cfloat.crit{font-size:36px;color:#ffd36a} .cfloat.heal{color:#a9ec84} .cfloat.soft{font-size:20px;color:#efe8dc}
+/* the camera that follows a spell */
+#cineui{position:fixed;inset:0;z-index:80} #cineskip{position:absolute;right:calc(16px + env(safe-area-inset-right));top:calc(16px + env(safe-area-inset-top));min-width:84px;background:rgba(24,21,26,.85)} #cinecap{position:absolute;left:12px;right:12px;bottom:calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:9px} #cinecap b{font:700 24px Cinzel,serif;color:var(--gold2);text-shadow:0 2px 10px #000} #cinecap div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px} #cinecap span{background:rgba(24,21,26,.94);border:1px solid var(--line);border-radius:11px;padding:8px 13px;font-size:14px;font-weight:600} #cinecap i{font-style:normal;color:#ff8d84;margin-left:4px} #cinecap i.s{color:var(--gold2)} body.cine :is(#askdock,#castnotes,#panel){display:none!important}
+body.cine .cfloat{font-size:31px} body.cine .cfloat.crit{font-size:44px} body.cine .cfloat.soft{font-size:25px}
 </style>
 </head>
 <body>
@@ -875,7 +916,7 @@ function onMsg(m){
       maps.clear(); for(const id in (m.maps||{})) maps.set(id,{...m.maps[id]});
       for(const mm of env.values()) mm.clear();
       for(const type in (m.env||{})) if(env.has(type)) for(const k in m.env[type]) if(/^[0-9a-f]{64}$/.test(m.env[type][k])) env.get(type).set(k,fromHex(m.env[type][k]));
-      sheets.clear(); for(const id in (m.sheets||{})) if(m.sheets[id]&&typeof m.sheets[id]==='object') sheets.set(id,m.sheets[id]);
+      waiting.clear(); renderAskDock(); sheets.clear(); for(const id in (m.sheets||{})) if(m.sheets[id]&&typeof m.sheets[id]==='object') sheets.set(id,m.sheets[id]);
       draws.clear(); for(const id in (m.draws||{})){ const d=m.draws[id]; if(d&&TEX[d.tex]&&Array.isArray(d.pts)){ draws.set(id,d); bumpDraw(id); } }
       envVer++; envChanged();
       fog.clear(); for(const k in (m.fog||{})) if(/^[0-9a-f]{64}$/.test(m.fog[k])) fog.set(k,fromHex(m.fog[k]));
@@ -889,17 +930,21 @@ function onMsg(m){
       if(selected&&!tokens.has(selected)) select(null);
       if(selMap&&!maps.has(selMap)) selMap=null;
       migrateLegacyMap(); try{ showOldPresets(); }catch(e){ console.error(e); }
-      setTimeout(()=>{ try{ pullSheets(); pullLooks(); cleanupAllCarried(); }catch(e){} },400);
+      setTimeout(()=>{ try{ pullSheets(); pullLooks(); cleanupAllCarried(); }catch(e){} },400); setTimeout(()=>loadBook().catch(()=>{}),2500);
       lastTurn=game.turn; lastCall=game.rollCall; applyRole(); upgradeFog(); render(); refreshPanels(); renderPeople(); updateStatus(); saveTableVisit(); setTimeout(checkGate,0);
       if(!everConnected){ everConnected=true; fitted=false; setTimeout(fit,30); }
       break;
     }
     case 'tok': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ const was=tokens.get(m.id);
       if(was&&!amDM()&&tokVis(was)==='hidden'&&tokVis(m.data)!=='hidden'&&m.data.kind!=='object') revealed.push(String(m.data.name||'Something').slice(0,24)), queueReveal();
-      tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); $('#bMine').style.display=[...tokens.values()].some(isMine)?'':'none'; render(); if(mode==='token') fillToken(); if(mode==='turns') fillTurns(); } break;
+      if(landSeen.has(m.id)) landSeen.set(m.id,true); tokens.set(m.id,{...m.data}); remoteDrag.delete(m.id); $('#bMine').style.display=[...tokens.values()].some(isMine)?'':'none'; render(); if(mode==='token') fillToken(); if(mode==='turns') fillTurns(); } break;
     case 'sheet': if(okId(m.id)){ if(m.data&&typeof m.data==='object') sheets.set(m.id,m.data); else sheets.delete(m.id); if(sheetId===m.id&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#sheetwrap'))) renderSheet(); refreshTokStats(m.id); } break;
     case 'ask': if(okId(m.id)&&Array.isArray(m.toks)) onAsk(m); break;
     case 'askres': if(okId(m.id)) onAskRes(m); break;
+    case 'spell': onSpell(m.c); break;
+    case 'spellgo': onSpellGo(m.c); break;
+    case 'spelldrop': if(okId(m.id)) onSpellDrop(m); break;
+    case 'spellundone': toast(`The DM took back what ${String(m.n||'the spell').slice(0,40).replace(/</g,'&lt;')} did.`); break;
     case 'tokdel': tokens.delete(m.id); sheets.delete(m.id); if(sheetId===m.id) closeSheet(); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
     case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); setTimeout(wxApplySafe,0); upgradeFog(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); if(mode==='cast'&&!castAim) fillCast(); announceTurn(); announceCall(); break; }
     case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); showOldPresets(); render(); if(mode==='map') fillMap(); } break;
@@ -1875,8 +1920,8 @@ function geomBox(g){
   const w=g.shape==='cone'?g.L/2:0.5, xs=[g.s.x,g.e.x], ys=[g.s.y,g.e.y];
   return [Math.min(...xs)-w,Math.min(...ys)-w,Math.max(...xs)+w,Math.max(...ys)+w];
 }
-function leaveElement(g,dmg){
-  const type=DMG[dmg]&&DMG[dmg].env; if(!type) return; const [x0,y0,x1,y1]=geomBox(g);
+function leaveElement(g,dmg,kind){
+  const type=kind||DMG[dmg]&&DMG[dmg].env; if(!type||!env.has(type)) return; const [x0,y0,x1,y1]=geomBox(g);
   envBegin();
   for(let y=Math.floor(y0*FOGR);y<=Math.ceil(y1*FOGR);y++) for(let x=Math.floor(x0*FOGR);x<=Math.ceil(x1*FOGR);x++) if(inGeom(g,(x+.5)/FOGR,(y+.5)/FOGR)) envSet(type,x,y,1);
   envEnd(); envChanged(); queueEnvSend();
@@ -1908,14 +1953,14 @@ function puff(x,y,dmg,n,speed,size,life,dir){ // particles in board px
     castParts.push(p);
   }
 }
-function playCast(m,mine,leave){
+function playCast(m,mine,leave,fly){
   if(!SHAPES[m.s]||!DMG[m.d]) return;
   const g=castGeom(m.s,m.o,m.a,num(m.z,0),num(m.ts,1));
   const travel=(m.s==='ray'||m.s==='burst')?clamp(g.d*0.035,0.16,0.55):0;
   if(m.d==='lightning'&&m.s==='ray') g.d=0; // lightning arrives at once
-  const T=m.d==='lightning'?0.05:travel;
-  castAnims.push({g,s:m.s,d:m.d,c:DMG[m.d].c,t0:performance.now(),T,dur:T+(m.s==='ray'?0.7:1.5),hit:false,leave:mine&&leave,bolts:null,bt:0});
-  startCastLoop();
+  const T=m.d==='lightning'?0.05:travel?(fly??travel):0;
+  castAnims.push({g,s:m.s,d:m.d,c:DMG[m.d].c,t0:performance.now(),T,dur:T+(m.s==='ray'?0.7:1.5),hit:false,leave:mine&&leave,bolts:null,bt:0}); const A=castAnims[castAnims.length-1];
+  startCastLoop(); return A;
 }
 function startCastLoop(){ if(!castRaf) castRaf=requestAnimationFrame(castFrame); }
 function castFrame(now){
@@ -1952,12 +1997,11 @@ function geomPath(g,G){ // outline of an area in board px
   const a=SQ(G.s.x+nx*w0,G.s.y+ny*w0), b=SQ(G.e.x+nx*w1,G.e.y+ny*w1), cc=SQ(G.e.x-nx*w1,G.e.y-ny*w1), d=SQ(G.s.x-nx*w0,G.s.y-ny*w0);
   g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(cc.x,cc.y); g.lineTo(d.x,d.y); g.closePath();
 }
-function drawCastPreview(g,P){
-  const G=P.g, c=P.c, lw=2/view.s; g.save();
-  if(G.shape==='ray'){ const o=SQ(G.o.x,G.o.y), a=SQ(G.a.x,G.a.y); g.setLineDash([8/view.s,6/view.s]); g.strokeStyle=hexA(c,.9); g.lineWidth=lw; g.beginPath(); g.moveTo(o.x,o.y); g.lineTo(a.x,a.y); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(a.x,a.y,game.cell*.3,0,Math.PI*2); g.stroke(); }
-  else { geomPath(g,G); g.fillStyle=hexA(c,.2); g.fill(); g.setLineDash([8/view.s,6/view.s]); g.strokeStyle=hexA(c,.95); g.lineWidth=lw; g.stroke(); }
-  const at=G.shape==='ray'||G.shape==='burst'?G.a:G.shape==='self'?G.c:G.e, p=SQ(at.x,at.y), ft=G.shape==='ray'||G.shape==='burst'?`${Math.round(Math.hypot(at.x-G.o.x,at.y-G.o.y)*5)} ft away`:'';
-  if(ft){ g.font=`700 ${14/view.s}px system-ui,sans-serif`; g.textAlign='center'; g.lineWidth=4/view.s; g.strokeStyle='rgba(0,0,0,.75)'; g.strokeText(ft,p.x,p.y-game.cell*.55); g.fillStyle='#fff'; g.fillText(ft,p.x,p.y-game.cell*.55); }
+function drawCastPreview(g,P){ // how far it reaches, the area it fills, and a line to everyone picked
+  const G=P.g, c=P.c, lw=2.5/view.s; g.save(); g.lineCap='round';
+  if(P.R){ const o=SQ(P.o.x,P.o.y), r=P.R*game.cell; g.setLineDash([3/view.s,9/view.s]); g.strokeStyle='rgba(255,255,255,.6)'; g.lineWidth=lw; g.beginPath(); if(mRule==='exact') g.arc(o.x,o.y,r,0,Math.PI*2); else g.rect(o.x-r,o.y-r,r*2,r*2); g.stroke(); }
+  if(G){ geomPath(g,G); g.fillStyle=hexA(c,.28); g.fill(); g.setLineDash([]); g.strokeStyle=hexA(c,.95); g.lineWidth=lw*1.3; g.stroke(); }
+  for(const q of G&&G.shape==='burst'?[{x:G.a.x,y:G.a.y,z:.4}]:P.to||[]){ const o=SQ(P.o.x,P.o.y), a=SQ(q.x,q.y); if(Math.hypot(a.x-o.x,a.y-o.y)>2){ g.setLineDash([2/view.s,9/view.s]); g.strokeStyle=hexA(c,.95); g.lineWidth=lw*1.4; g.beginPath(); g.moveTo(o.x,o.y); g.lineTo(a.x,a.y); g.stroke(); } g.setLineDash([]); g.lineWidth=lw*1.6; g.strokeStyle=c; g.beginPath(); g.arc(a.x,a.y,game.cell*Math.max(.18,q.z*.62),0,Math.PI*2); g.stroke(); }
   g.restore();
 }
 function drawCast(g,A,t,dt){
@@ -2009,95 +2053,370 @@ function drawCast(g,A,t,dt){
   }
   g.restore();
 }
+// ---- the rulebook: 339 spells from the SRD 5.2.1 (Creative Commons), plus a few we describe ourselves ----
+let BOOK=null, bookWait=null;
+function loadBook(){ if(BOOK) return Promise.resolve(BOOK); return bookWait||(bookWait=fetch('/spells.json?1').then(r=>{ if(!r.ok) throw new Error('book'); return r.json(); }).then(j=>{ BOOK={list:j.spells,credit:j.credit,by:new Map(j.spells.map(s=>[keyName(s.n),s]))}; if(mode==='cast'&&!castAim) fillCast(); return BOOK; }).catch(e=>{ bookWait=null; throw e; })); }
+const ALIAS={"bigby's hand":'arcane hand',"mordenkainen's sword":'arcane sword',"nystul's magic aura":"arcanist's magic aura"};
+function bookOf(name){ if(!BOOK) return null; let k=keyName(name); k=ALIAS[k]||k; return BOOK.by.get(k)||BOOK.by.get(k.replace(/^[a-z]+(?:'s|s') /,''))||BOOK.by.get(k.replace(/ of the$/,''))||null; } // "Bigby's …" and the like are listed without the wizard's name
+const SCHOOL_VIS={evocation:'force',enchantment:'psychic',necromancy:'necrotic',illusion:'psychic',abjuration:'radiant',conjuration:'force',transmutation:'radiant',divination:'force'}, LV_VIS={poison:'poison',fire:'fire',snow:'cold',ice:'cold',smoke:'necrotic'};
+const AREA={burst:'blast',line:'line',cone:'cone',self:'around you'}, HOW=[['atk','Attack roll'],['str','STR save'],['dex','DEX save'],['con','CON save'],['int','INT save'],['wis','WIS save'],['cha','CHA save'],['auto','No roll, just damage'],['heal','Heals'],['fx','Effect on someone'],['area','Fills an area'],['self','Nothing on the map']];
+function libDef(sp){ // a spell made in the library before the rulebook existed
+  const c=castOf(sp), f=spellFx(sp), info=saveInfoOf(sp.name), a=c&&c.shape!=='ray';
+  return {n:sp.name,l:num(sp.level,0),m:c?(c.shape==='ray'?'atk':info?'save':'area'):f?'fx':'self',sh:a?c.shape:null,z:a?c.size:0,r:a&&c.shape!=='burst'?0:null,sv:info?info[0]:'',hf:info&&info[1]?1:0,dd:info?info[1]:'',dt:c?[c.dmg]:[],k:1,rd:num(sp.rounds,0),cc:sp.conc?1:0,lv:c&&c.leave?DMG[c.dmg].env:null,ch:spellCharges(sp),fx:sp.fx,d:''}; }
+function spellDef(e){ // the book's numbers with this character's own changes on top
+  const b=bookOf(e.n), l=b?null:findSpellDef(e.n), base=b||(l?libDef(l):null), o=e.o&&typeof e.o==='object'?e.o:{};
+  const d={m:'self',r:null,k:1,rd:0,z:0,dd:'',sv:'',...(base||{}),...o,n:String(e.n||'Spell'),l:clamp(num(e.lvl,base?base.l:0),0,9)}; if(!Array.isArray(d.dt)) d.dt=[]; d.book=base;
+  d.changed=base?Object.keys(o).filter(k=>k!=='note'&&JSON.stringify(o[k]??null)!==JSON.stringify(base[k]??(k==='dt'?[]:null))):[];
+  d.vis=d.dt.find(t=>DMG[t])||(d.n==='Fog Cloud'?'cold':LV_VIS[d.lv])||(d.m==='heal'?'radiant':d.dt.length?'force':SCHOOL_VIS[d.s])||'force'; return d; }
+const areaOf=d=>d.sh&&d.m!=='fx'&&d.m!=='self'&&d.m!=='heal';
+const addDice=(mine,hit,book)=>{ const P=x=>/(\d+)d(\d+)/.exec(x||''), a=P(mine), b=P(hit), c=P(book); return a&&b&&c&&a[2]===b[2]?mine.replace(a[0],`${+a[1]+(+b[1])-(+c[1])}d${a[2]}`):mine; };
+const byLevel=(tbl,L)=>{ let v=null, at=-1; for(const k in tbl||{}) if(L>=+k&&+k>at){ at=+k; v=tbl[k]; } return v; };
+function diceAt(d,slot,cid){ let x=String(d.dd||'').replace(/\s/g,''); if(!x) return ''; const s=sheetOf(cid), hit=d.l===0?byLevel(d.pl,s?num(s.level,1):1):(d.up||{})[slot], bk=d.book&&d.book.dd;
+  if(hit) x=x===bk?hit:addDice(x,hit,bk); if(s&&/plus your spellcasting ability modifier/i.test(d.d||'')){ const m=abMod(s,s.spellAb||'cha'); if(m) x+=sgn(m); } return x; }
+function countAt(d,slot,cid){ const s=sheetOf(cid), hit=d.l===0?byLevel(d.pk,s?num(s.level,1):1):(d.uk||{})[slot], k=num(d.k,1), bk=num(d.book&&d.book.k,1); return clamp(hit?hit+k-bk:k,1,20); }
+const dtText=d=>d.dt.length>2?'':d.dt.join(' or ');
+const ftText=r=>r==null?'Any distance':r===0?'Self':r===5?'Touch':r>=5280?`${Math.round(r/5280)} mile${r>=7920?'s':''}`:r+' ft';
+function rangeLine(d){ if(areaOf(d)){ const z=d.z+' ft '; return d.sh==='burst'?`${ftText(d.r)}, ${z}blast`:d.sh==='self'?`${z}around you`:z+d.sh; } if(d.m==='fx'&&d.sh==='self') return `${d.z} ft around you`; return ftText(d.r); }
+function effectLine(d,slot,cid){ const s=sheetOf(cid), dd=diceAt(d,slot,cid), dm=dd?`${dd} ${dtText(d)}`.trim():'';
+  if(d.m==='atk') return `${s?sgn(spellAtk(s)):'Attack'}${dm?', '+dm:''}`; if(d.m==='save') return `${String(d.sv||'dex').toUpperCase()} save${dm?', '+dm:''}`; if(d.m==='auto') return dm||'Hits by itself'; if(d.m==='heal') return `Heals ${dd}`;
+  return d.cc?'Concentration':d.rd?(SPELL_DUR.find(x=>x[0]===d.rd)||[0,'A while'])[1]:d.t==='reaction'?'Reaction':d.t==='bonus action'?'Bonus action':'See its rules'; }
+const SPELL_ART={fire:['burst','ray','cone','line'],cold:['burst','ray','cone','self'],lightning:['burst','ray','cone','line'],thunder:['burst','ray','self'],poison:['burst','ray','cone'],acid:['burst','ray'],radiant:['burst','ray','cone','self'],necrotic:['burst','ray','self'],force:['burst','ray','self'],psychic:['burst','ray','cone','self']};
+function spellArt(d){ const L=SPELL_ART[d.vis]||['burst'], want=areaOf(d)?d.sh:['atk','save','auto'].includes(d.m)?'ray':'self'; return `/spells/${d.vis}-${L.includes(want)?want:want==='self'?'burst':L.includes('ray')&&want!=='line'?'burst':'ray'}.webp`; }
+
 // ---- the Cast panel ----
-let castFrom=null, castAim=null; // castAim: {sp, c, aim, down, tok}
-// During a fight players cast only on their own turn; the DM can always cast.
+let castFrom=null, castAim=null, castView='cards', castPick=null, castTab=null, castWho=false, findQ='', findL='', findMine=true, editE=null; // castAim: {cid,row,d,slot,c,aim,tg,off,down,tok}
+// During a fight players cast only on their own turn; the DM can always cast, and so can anyone with a reaction.
 function inFight(){ return !!(game.turn&&tokens.has(game.turn)); }
 function castLock(){
   if(amDM()||!inFight()) return null; const t=tokens.get(game.turn); if(isMine(t)) return null;
   return hiddenFromMe(t)?'Wait for your turn to cast.':`Wait for your turn to cast — it’s ${String(t.name||'someone').slice(0,24)}’s turn.`;
 }
 function casterId(){
-  if(!amDM()&&inFight()&&isMine(tokens.get(game.turn))) return game.turn; // your turn: it comes out of that token
+  if(!amDM()&&inFight()&&isMine(tokens.get(game.turn))&&!(castFrom&&tokens.get(castFrom)&&isMine(tokens.get(castFrom)))) return game.turn;
   if(castFrom&&tokens.has(castFrom)&&(amDM()||isMine(tokens.get(castFrom)))) return castFrom;
-  const mine=[...tokens.entries()].filter(([,t])=>isMine(t)); const pc=mine.find(([,t])=>t.kind==='pc');
-  return (pc||mine[0]||[])[0]||null;
+  if(amDM()&&inFight()) return game.turn;
+  const mine=[...tokens.entries()].filter(([,t])=>isMine(t)&&t.kind!=='object'); const pc=mine.find(([,t])=>t.kind==='pc');
+  if(!mine.length&&amDM()){ const L=[...tokens.entries()].filter(([,t])=>t.kind!=='object'); return (L.find(([,t])=>t.kind!=='pc')||L[0]||[])[0]||null; } return (pc||mine[0]||[])[0]||null;
 }
 // A token is size squares wide and th squares tall (th unset = square)
 function tokW(t){ return clamp(num(t&&t.size,1),0.25,20); }
 function tokH(t){ return t&&t.th!=null&&t.th!==''?clamp(num(t.th,1),0.25,20):tokW(t); }
 function tokCenter(id){ const t=tokens.get(id), p=curPos(id,t), z=tokW(t); return {x:p.x+z/2,y:p.y+tokH(t)/2,z:Math.max(z,tokH(t))}; }
-function showCast(){ castAim=null; castPreview=null; select(null); openPanel('cast','Cast a spell'); fillCast(); }
+let castTurn=null;
+function showCast(view){ aimOff(); { const t=selected&&tokens.get(selected); if(t&&t.kind!=='object'&&(amDM()||isMine(t))){ castFrom=selected; castTurn=game.turn; } } if(castTurn!==game.turn){ castTurn=game.turn; if(inFight()&&(amDM()||isMine(tokens.get(game.turn)))&&castFrom!==game.turn) castFrom=game.turn; } castView=typeof view==='string'?view:'cards'; castWho=false; editE=null; select(null); openPanel('cast','Cast'); loadBook().catch(()=>{}); fillCast(); }
+// One list for a character: its sheet's spells, or your library's when it has no sheet or no spells written on it yet
+function spellRows(cid){ const s=sheetOf(cid); if(s&&s.spells.length) return s.spells.map((e,i)=>({e,i,cid,sheet:true}));
+  return spells().map(l=>({e:{n:l.data.name,lvl:num(l.data.level,0),o:l.data.o},lib:l,cid})); }
+const slotsOf=(s,L)=>{ const x=(s&&s.slots&&s.slots[L])||[0,0], ex=num(s&&s.xs&&s.xs[L],0), max=clamp(num(x[0],0),0,20); return {max,used:clamp(num(x[1],0),0,max),left:Math.max(0,max-num(x[1],0)),extra:ex}; };
+const tracksSlots=s=>!!s&&[1,2,3,4,5,6,7,8,9].some(L=>num((s.slots[L]||[])[0],0)>0);
+const isSorc=r=>/sorcer(y|er)/i.test(r.n||'')&&/point/i.test(r.n||'');
+const sorcOf=s=>{ if(!s) return null; const i=s.res.findIndex(isSorc); if(i<0) return null; const r=s.res[i], max=clamp(num(r.max,1),1,30); return {i,max,left:clamp(max-num(r.used,0),0,max)}; };
+const ORDS=L=>L?ORD(L):'Cantrip';
+const SVGI=(p,z=20)=>`<svg aria-hidden="true" width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const IC={pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',back:'<path d="M15 5l-7 7 7 7"/>',down:'<path d="M6 9l6 6 6-6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 13l4.5 4.5L19 7"/>',die:'<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 7l5 8H7zM12 2v5M3 7l4 8M21 7l-4 8M12 22l-5-7M12 22l5-7"/>'};
+const icoBtn=(i,label,on,cls='')=>el('button',{class:'cico '+cls,'aria-label':label,title:label,html:SVGI(IC[i]),onclick:on});
+function tokPic(t,z){ const p=el('span',{class:'cpicr',style:`width:${z}px;height:${z}px`}); p.style.setProperty('--pc',okColor(t.color)?t.color:'#e3ae55'); if(okId(t.img)) p.style.backgroundImage=`url("${imgUrl(t.img)}")`; else p.textContent=String(t.name||'?').slice(0,2).toUpperCase(); return p; }
+function artImg(d,cls='cart'){ return el('img',{class:cls,src:spellArt(d),alt:'',loading:'lazy',draggable:'false'}); }
+
 function fillCast(){
-  if(mode!=='cast') return; pbody.textContent='';
-  if(!account){ pbody.append(el('p',{class:'hint',text:'Your spells live in your account library. Sign in to cast them from your character.'}),el('button',{class:'big gold',style:'width:100%',text:'Sign in',onclick:showAccount})); return; }
-  if(castAim){
-    const c=castAim.c, nm=String(castAim.sp.name||'Spell');
-    pbody.append(el('div',{class:'ownerbox'},[el('div',{style:'font-weight:700;font-size:17px',text:spellIcon(castAim.sp)+' '+nm}),
-      el('p',{class:'hint',style:'margin:4px 0 0',text:c?'Tap or drag on the map to aim, then let go to cast. Two fingers still move the map.':'Tap the token to put it on — yours or a friend’s.'})]),
-      el('button',{class:'big',style:'width:100%',text:'Cancel',onclick:()=>{ castAim=null; castPreview=null; fillCast(); }}));
-    return;
-  }
-  const cid=casterId(), list=[...tokens.entries()].filter(([,t])=>amDM()||isMine(t)).slice(0,40), lock=castLock();
-  if(lock) pbody.append(el('div',{class:'ownerbox',style:'margin-bottom:12px'},[el('b',{text:'⏳ Not your turn'}),el('p',{class:'hint',style:'margin:4px 0 0',text:lock+' The Cast buttons come back when it is.'})]));
-  else if(!amDM()&&inFight()&&cid===game.turn) pbody.append(el('div',{class:'ownerbox',style:'margin-bottom:12px'},[el('b',{text:`⚔ Your turn — ${String(tokens.get(cid).name||'').slice(0,24)}`}),el('p',{class:'hint',style:'margin:4px 0 0',text:'Pick a spell to cast. End your turn from the Initiative tab or the bar at the top.'})]));
-  if(!list.length){
-    pbody.append(el('p',{class:'hint',text:'Put your character on the map first — spells come out of it.'}),el('button',{class:'big gold',style:'width:100%;margin-bottom:12px',text:'Choose your character',onclick:()=>{ closePanel(); showGate('char',true); }}));
-  } else if(!(!amDM()&&inFight()&&cid===game.turn)) {
-    const row=el('div',{class:'chips'});
-    for(const [id,t] of list) row.append(el('button',{class:'chip'+(id===cid?' on':''),text:String(t.name||'Token').slice(0,20),onclick:()=>{ castFrom=id; fillCast(); }}));
-    pbody.append(el('div',{class:'sec'},[el('label',{text:amDM()?'Who’s casting':'Casting from'}),row]));
-  }
-  const sp=spells();
-  const rows=el('div');
-  for(const s of sp){
-    const dot=el('div',{class:'bpic',style:'width:40px;height:40px;font-size:18px',text:spellIcon(s.data)}); dot.style.setProperty('--c',hexA(spellColor(s.data),.9));
-    rows.append(el('div',{class:'bankrow'},[dot,el('div',{class:'nm'},[el('b',{text:String(s.data.name).slice(0,40)}),el('small',{text:spellSummary(s.data)})]),
-      el('button',{text:(()=>{ const ch=spellCharges(s.data), f=ch&&cid&&chargeFx(cid,s.data); return f?`Throw (${f.n} left)`:'Cast'; })(),disabled:lock?'disabled':null,onclick:()=>startAim(s.data)})]));
-  }
-  pbody.append(el('div',{class:'sec'},[el('label',{text:'Your spells'}),sp.length?rows:el('p',{class:'hint',text:'No spells yet.'})]));
-  const have=new Set(sp.map(s=>String(s.data.name))), missing=ATTACK_SPELLS.filter(s=>!have.has(s.name));
-  if(missing.length) pbody.append(el('button',{class:'big',style:'width:100%;margin-bottom:10px',text:missing.length===1?`☄️ Add ${missing[0].name}`:`⚡ Add ${missing.length} ready-made attack spells (${missing.slice(0,2).map(s=>s.name).join(', ')}…)`,onclick:async e=>{ e.target.disabled=true; for(const s of missing){ try{ await libPut('spell','s'+rid(),s); }catch(err){ toast(err.message); break; } } fillCast(); }}));
-  pbody.append(el('button',{class:'big',style:'width:100%',text:'Make or change spells',onclick:()=>{ libTab='spells'; showLibrary(); }}));
+  if(mode!=='cast'||castAim) return; const keep=pbody.querySelector('.cbot'), top=keep?keep.scrollTop:0, foc=document.activeElement&&document.activeElement.id==='cfind';
+  pbody.textContent=''; ptitle.textContent={cards:'Cast',find:'Add a spell',points:'Sorcery points',rules:'Spell rules',edit:'Change a spell'}[castView]||'Cast';
+  const cid=casterId(), t=cid&&tokens.get(cid);
+  if(!t){ pbody.append(el('p',{class:'hint',text:'Put your character on the map first — spells come out of it.'}),el('button',{class:'big gold',style:'width:100%;margin-bottom:12px',text:'Choose your character',onclick:()=>{ closePanel(); showGate('char',true); }})); return; }
+  if(!BOOK) loadBook().catch(()=>{ if(mode==='cast'&&!castAim&&!pbody.querySelector('.cretry')) pbody.prepend(el('button',{class:'big cretry',style:'width:100%;margin-bottom:10px',text:'The rulebook didn’t load — try again',onclick:()=>fillCast()})); });
+  const V={cards:castCards,find:castFind,edit:castEdit,rules:castRules,points:castPoints}[castView]||castCards; V(cid,t,sheetOf(cid));
+  const b=pbody.querySelector('.cbot'); if(b) b.scrollTop=top; if(foc){ const i=$('#cfind'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } }
 }
-function startAim(sp){
-  const lk=castLock(); if(lk) return toast(lk);
-  const c=castOf(sp), cid=casterId();
-  if(!c&&!spellFx(sp)) return toast('This spell has no shape or token effect yet — edit it in your library.');
-  if(c&&!cid) return toast('Pick who’s casting first.');
-  if(spellCharges(sp)&&!chargeFx(cid,sp)){ // first cast: the charges appear around you
-    castSpell(cid,sp); const o=tokCenter(cid);
-    playCast({s:'self',d:c.dmg,z:5,ts:o.z,o:{x:o.x,y:o.y},a:{x:o.x,y:o.y}},false,false);
-    sendLive({t:'cast',s:'self',d:c.dmg,z:5,ts:o.z,o:{x:o.x,y:o.y},a:{x:o.x,y:o.y},n:String(sp.name||'a spell').slice(0,40),by:String(tokens.get(cid).name||'').slice(0,30)});
-    fillCast(); return;
-  }
-  castAim={sp,c,aim:null,down:false,tok:null};
-  if(c&&c.shape==='self'){ const o=tokCenter(cid); castAim.aim={x:o.x,y:o.y}; fireCast(); return; }
-  fillCast();
+function castBack(kids=[]){ return el('div',{class:'cback'},[icoBtn('back','Back to your spells',()=>{ castView='cards'; editE=null; fillCast(); }),...kids]); }
+function castCards(cid,t,s){
+  const rows=spellRows(cid), lock=castLock(), pts=sorcOf(s), can=canEditSheet(t), list=[...tokens.entries()].filter(([,x])=>(amDM()||isMine(x))&&x.kind!=='object').slice(0,60);
+  const top=el('div',{class:'ctop'}), who=el('button',{class:'cwho',disabled:list.length<2?'disabled':null,'aria-expanded':String(castWho),onclick:()=>{ castWho=!castWho; fillCast(); }},[tokPic(t,38),el('span',{class:'nm'},[el('b',{text:String(t.name||'Character').slice(0,26)}),el('small',{text:s?`DC ${spellDC(s)}, attack ${sgn(spellAtk(s))}`:'No sheet yet'})]),list.length>1?el('span',{class:'cdn',html:SVGI(IC.down,16)}):'']);
+  top.append(el('div',{class:'crow'},[who,pts?el('button',{class:'cpts','aria-label':`Sorcery points: ${pts.left} of ${pts.max}`,onclick:()=>{ castView='points'; fillCast(); }},[el('b',{text:`${pts.left} of ${pts.max}`}),el('small',{text:'points'})]):'',icoBtn('plus','Add a spell',()=>{ castView='find'; findQ=''; fillCast(); })]));
+  if(castWho) top.append(el('div',{class:'cwhos'},list.map(([id,x])=>el('button',{class:'cw'+(id===cid?' on':''),onclick:()=>{ castFrom=id; castWho=false; castTab=null; fillCast(); }},[tokPic(x,30),el('span',{text:String(x.name||'Token').slice(0,22)})]))));
+  if(t.cn&&t.cn.n) top.append(el('div',{class:'ccn'},[el('span',{},['Concentrating on ',el('b',{text:String(t.cn.n).slice(0,30)})]),el('button',{class:'chip mini',text:'End it',onclick:()=>{ endConc(cid); fillCast(); }})]));
+  if(lock) top.append(el('p',{class:'clock',text:lock+' Reactions still work.'}));
+  const tabs=new Map(); for(const r of rows){ const k=r.e.src?'src:'+r.e.src:String(clamp(num(r.e.lvl,0),0,9)); if(!tabs.has(k)) tabs.set(k,[]); tabs.get(k).push(r); }
+  if(s) for(let L=1;L<=9;L++) if((slotsOf(s,L).max||slotsOf(s,L).extra)&&!tabs.has(String(L))) tabs.set(String(L),[]);
+  const keys=[...tabs.keys()].sort((a,b)=>(a.startsWith('src')?100:+a)-(b.startsWith('src')?100:+b));
+  if(!keys.includes(castTab)) castTab=keys.filter(k=>!k.startsWith('src')&&tabs.get(k).length&&(k==='0'||!tracksSlots(s)||slotsOf(s,k).left)).pop()||keys[0]||null;
+  if(keys.length) top.append(el('div',{class:'ctabs',role:'group','aria-label':'Spell levels'},keys.map(k=>{ let nm,left='';
+    if(k.startsWith('src')){ const e=tabs.get(k)[0].e, r=s&&s.res.find(x=>x.n===e.res); nm=String(e.src).split(' ')[0].slice(0,8); left=r?`${clamp(num(r.max,1),1,30)-num(r.used,0)} left`:''; }
+    else { nm=k==='0'?'Cantrip':ORD(+k); left=k==='0'?'free':tracksSlots(s)?`${slotsOf(s,k).left} left`:''; }
+    return el('button',{class:'ctab'+(k===castTab?' on':''),'aria-pressed':String(k===castTab),onclick:()=>{ castTab=k; fillCast(); const b=pbody.querySelector('.cbot'); if(b) b.scrollTop=0; }},[el('b',{text:nm}),left?el('small',{text:left}):'']); })));
+  const bot=el('div',{class:'cbot'}), show=tabs.get(castTab)||[];
+  if(show.length) bot.append(el('div',{class:'ccards'},show.map(r=>spellCard(r,cid))));
+  else bot.append(el('p',{class:'hint',style:'margin:4px 2px 12px',text:keys.length?'No spells at this level yet.':`${String(t.name||'This character').slice(0,24)} has no spells yet. Add the ones they know and they’ll show here.`}),el('button',{class:'big'+(keys.length?'':' gold'),style:'width:100%',text:'Add spells',onclick:()=>{ castView='find'; findQ=''; findL=castTab&&!castTab.startsWith('src')?castTab:''; fillCast(); }}));
+  if(show.length) bot.append(el('p',{class:'cfoot',text:castTab.startsWith('src')?'These spend its charges, not your slots.':'Tap a spell to aim it. Hold it to read or change its rules.'}));
+  if(s&&!can&&amDM()) bot.append(el('p',{class:'cfoot',text:'This is a player’s sheet, so their slots won’t change when you cast for them.'}));
+  pbody.append(top,bot);
 }
-function aimAt(cx,cy){
-  if(!castAim||!castAim.c) return; const cid=casterId(); if(!cid) return;
-  const o=tokCenter(cid); let a=toCells(cx,cy);
-  if(castAim.c.shape==='ray'){ const hit=document.elementFromPoint(cx,cy), te=hit&&hit.closest&&hit.closest('.tok'); if(te&&tokens.has(te.dataset.id)&&te.dataset.id!==cid){ const q=tokCenter(te.dataset.id); a={x:q.x,y:q.y}; } }
-  else if(castAim.c.shape==='burst'&&snap) a={x:Math.round(a.x),y:Math.round(a.y)};
-  castAim.aim=a; castPreview={g:castGeom(castAim.c.shape,o,a,castAim.c.size,o.z),c:DMG[castAim.c.dmg].c}; startCastLoop();
+function chargesOn(cid,d){ if(!d.ch) return null; const t=tokens.get(cid), nm=d.n.slice(0,30); return t?cleanFx(t.fx).find(f=>f.spell&&f.name===nm&&f.k==='orbs')||null:null; }
+function spellCard(r,cid){
+  const d=spellDef(r.e), slot=d.l, ch=chargesOn(cid,d); let held=false, ht=0;
+  const rules=()=>{ castPick=r; castView='rules'; fillCast(); };
+  const b=el('button',{class:'ccard',onclick:()=>{ if(held){ held=false; return; } openAim(cid,r); }},[artImg(d),el('span',{class:'cinfo'},[el('b',{text:d.n}),el('small',{text:rangeLine(d)}),el('small',{class:'ef',style:`color:${tintOf(d.vis)}`,text:ch?`${num(ch.n,1)} left to throw`:(r.e.src?`${num(r.e.cost,1)} charge${num(r.e.cost,1)===1?'':'s'}, `:'')+effectLine(d,slot,cid)}),d.changed.length||r.e.o&&r.e.o.note?el('small',{class:'hr',text:'House rule'}):''])]);
+  b.addEventListener('pointerdown',()=>{ held=false; ht=setTimeout(()=>{ held=true; rules(); },480); }); for(const ev of ['pointerup','pointercancel','pointerleave','pointermove']) b.addEventListener(ev,e=>{ if(ev!=='pointermove'||Math.hypot(e.movementX||0,e.movementY||0)>4) clearTimeout(ht); });
+  b.addEventListener('contextmenu',e=>{ e.preventDefault(); clearTimeout(ht); held=false; rules(); });
+  return el('div',{class:'ccw'},[b,el('button',{class:'cinf','aria-label':`Rules for ${d.n}`,html:SVGI(IC.info,18),onclick:rules})]);
 }
-function fireCast(){
-  const ca=castAim, cid=casterId(); if(!ca||!ca.c||!cid||!ca.aim) return;
-  const lk=castLock(); if(lk){ castAim=null; castPreview=null; startCastLoop(); fillCast(); return toast(lk); }
-  const t=tokens.get(cid), o=tokCenter(cid);
-  const m={t:'cast',s:ca.c.shape,d:ca.c.dmg,z:ca.c.size,ts:o.z,o:{x:o.x,y:o.y},a:{x:ca.aim.x,y:ca.aim.y},n:String(ca.sp.name||'a spell').slice(0,40),by:String(t.name||myName||'').slice(0,30)};
-  playCast(m,true,ca.c.leave); sendLive(m); try{ offerSaves(m,ca.sp,cid); }catch(e){ console.warn(e); }
-  if(spellCharges(ca.sp)){ const f=chargeFx(cid,ca.sp); if(f){ const rest=cleanFx(t.fx).filter(g=>g.id?g.id!==f.id:g!==f); const left=num(f.n,1)-1;
-    saveToken(cid,{fx:left>0?[...rest,{...f,n:left}]:rest}); if(left<=0) toast(`That was the last of ${String(ca.sp.name).slice(0,30)}.`); } }
-  castAim=null; castPreview=null; fillCast();
+const tintOf=v=>({fire:'#ffab6b',cold:'#a9defb',lightning:'#bcd0ff',thunder:'#dfd4ff',poison:'#a9ec84',acid:'#d5f071',radiant:'#ffe27a',necrotic:'#d0adff',force:'#a9c4ff',psychic:'#ff9fe2'}[v]||'#f5cf86');
+// ---- a spell's rules ----
+function castRules(cid,t,s){ const r=castPick; if(!r) { castView='cards'; return castCards(cid,t,s); } const d=spellDef(r.e), b=d.book||{}, can=r.lib||canEditSheet(t);
+  const fact=(k,v)=>v?[el('dt',{text:k}),el('dd',{text:v})]:[], cap=x=>x?x[0].toUpperCase()+x.slice(1):'';
+  const bot=el('div',{class:'cbot'},[artImg(d,'cbig'),el('dl',{class:'cfacts'},[...fact('Kind',`${d.l?ORD(d.l)+' level':'Cantrip'}${d.s?', '+d.s:''}`),...fact('Takes',cap(String(d.t||'').replace(/^(\d+)([a-z])/,'$1 $2'))),...fact('Range',d.changed.includes('r')||!b.rt?rangeLine(d):b.rt+(areaOf(d)&&d.sh==='burst'?`, ${d.z} ft blast`:'')),...fact('Does',effectLine(d,d.l,cid)),...fact('Lasts',(d.cc?'Concentration, ':'')+(d.changed.includes('rd')||!b.du?(SPELL_DUR.find(x=>x[0]===d.rd)||[0,''])[1]:b.du==='instantaneous'?'Over in an instant':b.du)),...fact('Needs',[String(b.cp||'').split('').join(', '),b.mt].filter(Boolean).join(' — '))]),
+    d.note?el('div',{class:'cnote'},[el('b',{text:'Our house rule'}),el('p',{text:d.note})]):'',
+    ...String(b.d||'').split(/\n+/).filter(Boolean).map(p=>el('p',{class:'ctext',text:p})),b.h?el('p',{class:'ctext'},[el('b',{text:d.l?'With a bigger slot: ':'As you level up: '}),b.h]):'',
+    !b.d?el('p',{class:'hint',text:BOOK?'This one isn’t in the free rules. Tap Change it to set what it does.':'Loading the rulebook…'}):'',
+    b.d&&!b.x&&BOOK?el('p',{class:'ccredit',text:BOOK.credit}):'']);
+  pbody.append(el('div',{class:'ctop'},[castBack([el('b',{class:'ct',text:d.n}),can?el('button',{class:'chip',text:'Change it',onclick:()=>{ castView='edit'; editE=null; fillCast(); }}):''])]),bot,el('div',{class:'cact'},[el('button',{class:'big gold',text:'Cast',onclick:()=>openAim(cid,r)})]));
 }
-function castBuff(id){
-  const ca=castAim; if(!ca||!tokens.has(id)) return;
-  castSpell(id,ca.sp); const f=spellFx(ca.sp); const q=tokCenter(id), p=SQ(q.x,q.y);
-  if(f){ for(let i=0;i<24;i++){ const an=Math.random()*Math.PI*2; castParts.push({x:p.x,y:p.y,vx:Math.cos(an)*game.cell*1.6,vy:Math.sin(an)*game.cell*1.6,age:0,life:.6,size:game.cell*.18,c:f.c,dmg:'radiant'}); } startCastLoop(); }
-  castAim=null; fillCast();
+// ---- your own copy: change what it does for you ----
+function saveRow(r,e){ if(r.sheet){ const s=sheetOf(r.cid); if(s) sedit(r.cid,s,n=>{ if(n.spells[r.i]) n.spells[r.i]=e; }); r.e=e; return Promise.resolve(); }
+  if(r.lib) return libPut('spell',r.lib.id,{...r.lib.data,name:e.n,level:e.lvl,o:e.o}).then(()=>{ r.e=e; }); return Promise.resolve(); }
+function castEdit(cid,t,s){ const r=castPick; if(!r){ castView='cards'; return castCards(cid,t,s); }
+  if(!editE) editE=JSON.parse(JSON.stringify(r.e)); const E=editE; E.o=E.o&&typeof E.o==='object'?E.o:{}; const d=spellDef(E), b=d.book, own=!b;
+  const set=(k,v)=>{ if(b&&JSON.stringify(v)===JSON.stringify(b[k]??(k==='dt'?[]:null))) delete E.o[k]; else E.o[k]=v; fillCast(); };
+  const line=(label,ctl,k,say)=>el('div',{class:'ced'},[el('div',{class:'nm'},[el('b',{text:label}),b&&k&&d.changed.includes(k)?el('small',{text:`The book says ${say}`}):'']),ctl]);
+  const step=(label,v,txt,dn,up,k,say)=>line(label,el('div',{class:'cstep'},[el('button',{'aria-label':'Less '+label.toLowerCase(),text:'−',disabled:dn==null?'disabled':null,onclick:dn}),el('b',{class:b&&d.changed.includes(k)?'ch':'',text:txt}),el('button',{'aria-label':'More '+label.toLowerCase(),text:'+',onclick:up})]),k,say);
+  const pick=(opts,v,on,label)=>{ const x=el('select',{class:'sin','aria-label':label,onchange:e=>on(e.target.value)}); for(const [k,l] of opts){ const o=el('option',{value:k,text:l}); if(String(k)===String(v??'')) o.selected=true; x.append(o); } return x; };
+  const how=d.m==='save'?d.sv||'dex':d.m, bhow=b?(b.m==='save'?b.sv||'dex':b.m):'', howSay=(HOW.find(h=>h[0]===bhow)||[,''])[1], rs=v=>v==null?60:v, kids=[artImg(d,'cbig')];
+  if(own) kids.push(line('Name',el('input',{class:'sin',maxlength:'40',value:d.n,'aria-label':'Spell name',onchange:e=>{ E.n=e.target.value.trim()||'New spell'; fillCast(); }})),line('Level',pick([0,1,2,3,4,5,6,7,8,9].map(L=>[L,ORDS(L)]),d.l,v=>{ E.lvl=+v; fillCast(); },'Level')));
+  const single=!areaOf(d), rset=v=>set('r',v);
+  kids.push(line('They roll',pick(HOW,how,v=>{ const sv=['str','dex','con','int','wis','cha'].includes(v); if(sv){ E.o.m='save'; E.o.sv=v; } else { E.o.m=v; delete E.o.sv; } if(b&&E.o.m===b.m) delete E.o.m; if(b&&E.o.sv===b.sv) delete E.o.sv; if(v==='area'&&!d.sh){ E.o.sh='burst'; E.o.z=E.o.z||20; if(d.r==null) E.o.r=60; } fillCast(); },'What is rolled')));
+  if(b&&(d.changed.includes('m')||d.changed.includes('sv'))) kids[kids.length-1].querySelector('.nm').append(el('small',{text:`The book says ${howSay}`}));
+  if(d.m!=='self') kids.push(step('Range',d.r,ftText(d.r),d.r===0?null:()=>rset(d.r==null?120:d.r<=5?(d.r===5?0:0):d.r-(d.r>150?50:d.r>60?10:5)),()=>rset(d.r==null?null:d.r+(d.r>=150?50:d.r>=60?10:5)),'r',b?ftText(b.r):''));
+  if(['save','area'].includes(d.m)) kids.push(line('Hits',pick([['','One creature or more'],['burst','Everyone in a blast'],['cone','Everyone in a cone'],['line','Everyone in a line'],['self','Everyone around you']],d.sh||'',v=>{ set('sh',v||null); if(v&&!d.z) set('z',v==='line'?60:v==='cone'?15:v==='self'?10:20); },'Who it hits'),'sh',b?(b.sh?'a '+AREA[b.sh]:'one creature'):''));
+  if(areaOf(d)) kids.push(step('Size',d.z,d.z+' ft',d.z<=5?null:()=>set('z',d.z-(d.z>40?10:5)),()=>set('z',Math.min(300,d.z+(d.z>=40?10:5))),'z',b?`${b.z||0} ft`:'')); else if(d.m!=='self') kids.push(step('Targets',d.k,String(d.k),d.k<=1?null:()=>set('k',d.k-1),()=>set('k',Math.min(20,d.k+1)),'k',b?String(b.k||1):''));
+  if(['atk','save','auto','heal'].includes(d.m)){ kids.push(line(d.m==='heal'?'Heals':'Damage',el('input',{class:'sin',style:'width:112px;text-align:center',placeholder:'like 8d6',value:d.dd||'','aria-label':'Dice',onchange:e=>{ const v=e.target.value.replace(/\s/g,''); if(v&&!/^\d{0,3}(d\d{1,3})?([+-]\d{1,3}(d\d{1,3})?)*$/i.test(v)) return toast('Write dice like 8d6 or 2d8+3.'); set('dd',v.toLowerCase()); }}),'dd',b?(b.dd||'none'):''));
+    if(d.m!=='heal') kids.push(line('Kind',pick([['',d.dt.length>1?'Any of its kinds':'Not set'],...[...Object.keys(DMG),'bludgeoning','piercing','slashing'].map(k=>[k,k[0].toUpperCase()+k.slice(1)])],d.dt.length===1?d.dt[0]:'',v=>set('dt',v?[v]:b?b.dt||[]:[]),'Damage kind'),'dt',b?(b.dt||[]).join(' or ')||'none':'')); }
+  const chk=(k,label)=>{ const c=el('input',{type:'checkbox'}); c.checked=!!d[k]; c.addEventListener('change',()=>set(k,c.checked?1:b&&b[k]==null?null:0)); return el('label',{class:'ced cchk'},[el('span',{class:'nm'},[el('b',{text:label}),b&&!!d[k]!==!!b[k]?el('small',{text:`The book says ${b[k]?'yes':'no'}`}):'']),c]); };
+  if(d.m==='save'&&d.dd) kids.push(chk('hf','Half damage on a save')); kids.push(chk('cc','Needs concentration'));
+  kids.push(line('Lasts',pick(SPELL_DUR.map(x=>x[0]===0?[0,'No set time']:x),d.rd,v=>set('rd',+v),'How long it lasts'),'rd',b?b.du:''));
+  kids.push(el('label',{class:'cedn'},[el('b',{text:'Our house rule'}),el('textarea',{class:'sin area',rows:'2',maxlength:'400',placeholder:'Anything the table agreed on',onchange:e=>{ const v=e.target.value.trim(); if(v) E.o.note=v; else delete E.o.note; }},[d.note||''])]));
+  kids.push(el('p',{class:'cfoot',text:'This only changes this character’s copy.'}));
+  if(r.i>=0||r.lib) kids.push((()=>{ let arm=false; const x=el('button',{class:'chip',text:'Take it off my list',onclick:async()=>{ if(!arm){ arm=true; x.textContent='Tap again to take it off'; setTimeout(()=>{ arm=false; x.textContent='Take it off my list'; },2600); return; } if(r.sheet) sedit(cid,sheetOf(cid),n=>n.spells.splice(r.i,1)); else try{ await libDel(r.lib.id); }catch(e){ return toast(e.message); } castPick=null; editE=null; castView='cards'; fillCast(); }}); return x; })());
+  pbody.append(el('div',{class:'ctop'},[castBack([el('b',{class:'ct',text:own?'Your spell':'My '+d.n})])]),el('div',{class:'cbot'},kids),el('div',{class:'cact two'},[b?el('button',{class:'big',text:'Reset to book',onclick:()=>{ const n=E.o.note; E.o={}; if(n) E.o.note=n; fillCast(); }}):el('button',{class:'big',text:'Cancel',onclick:()=>{ editE=null; castView='rules'; fillCast(); }}),
+    el('button',{class:'big gold',text:'Save',onclick:async()=>{ document.activeElement&&document.activeElement.blur(); const e=JSON.parse(JSON.stringify(E)); if(!Object.keys(e.o).length) delete e.o; try{ await saveRow(r,e); toast(`Saved ${e.n.replace(/</g,'&lt;')}.`); editE=null; castView='cards'; castTab=e.src?'src:'+e.src:String(clamp(num(e.lvl,0),0,9)); fillCast(); }catch(x){ toast(x.message); } }})]));
 }
+// ---- finding spells to add ----
+async function addSpell(cid,e){ const t=tokens.get(cid), s=sheetOf(cid);
+  if(s&&canEditSheet(t)){ sedit(cid,s,n=>n.spells.push(e)); const n=sheetOf(cid); return {e,i:n.spells.length-1,cid,sheet:true}; }
+  if(s) { toast('Only its player can change that sheet.'); return null; }
+  if(!account){ toast('Sign in, or give this character a sheet, to keep spells.'); return null; }
+  const id='s'+rid(), b=bookOf(e.n), d=spellDef(e); await libPut('spell',id,{name:e.n,level:e.lvl,fx:{k:'none'},rounds:d.rd||0,conc:!!d.cc,cast:areaOf(d)?{shape:d.sh,dmg:d.vis,size:d.z}:{shape:'ray',dmg:d.vis},...(e.o?{o:e.o}:{})}); return {e,lib:library.find(i=>i.id===id),cid}; }
+function castFind(cid,t,s){
+  const cls=String(s&&s.cls||'').toLowerCase(), my=['bard','cleric','druid','paladin','ranger','sorcerer','warlock','wizard'].find(c=>cls.includes(c)), have=new Set(spellRows(cid).map(r=>keyName(r.e.n)));
+  const inp=el('input',{id:'cfind',class:'in',type:'search',placeholder:'Find a spell','aria-label':'Find a spell',autocomplete:'off'}); inp.value=findQ; inp.addEventListener('input',()=>{ findQ=inp.value; list(); });
+  const lv=el('select',{class:'sin','aria-label':'Level',onchange:e=>{ findL=e.target.value; list(); }},[['','Every level'],...[0,1,2,3,4,5,6,7,8,9].map(L=>[String(L),L?ORD(L)+' level':'Cantrips'])].map(([k,l])=>{ const o=el('option',{value:k,text:l}); if(k===findL) o.selected=true; return o; }));
+  const bot=el('div',{class:'cbot'}), filt=el('div',{class:'crow',style:'margin-top:8px'},[lv]);
+  if(my) filt.append(el('button',{class:'chip'+(findMine?' on':''),'aria-pressed':String(findMine),text:`Only ${my} spells`,onclick:()=>{ findMine=!findMine; fillCast(); }}));
+  const list=()=>{ bot.textContent=''; const q0=keyName(findQ), q=Object.keys(ALIAS).filter(a=>q0.length>3&&a.startsWith(q0)).map(a=>ALIAS[a])[0]||(q0.replace(/^[a-z]+(?:'s|s') /,'')||q0), own=s?spells().filter(l=>!bookOf(l.data.name)&&!have.has(keyName(l.data.name))).map(l=>({n:l.data.name,l:num(l.data.level,0),own:l})):[];
+    const all=[...own,...(BOOK?BOOK.list:[])].filter(b=>(!q||keyName(b.n).includes(q)||keyName(b.n).includes(q0))&&(findL===''||b.l===+findL)), mineL=all.filter(b=>b.own||!my||!findMine||(b.c||[]).includes(my)), L=(q&&!mineL.length?all:mineL).sort((a,b)=>(q?keyName(b.n).startsWith(q)-keyName(a.n).startsWith(q):0)||a.l-b.l||a.n.localeCompare(b.n));
+    if(!BOOK) bot.append(el('p',{class:'hint',text:'Opening the rulebook…'}));
+    if(q&&!mineL.length&&all.length) bot.append(el('p',{class:'hint',style:'margin:0 2px 8px',text:`Not on the ${my} list, but here’s what matches.`}));
+    for(const b of L.slice(0,80)){ const e={n:b.n,lvl:b.l}, d=spellDef(e), got=have.has(keyName(b.n));
+      const btn=el('button',{class:'cadd'+(got?' on':''),'aria-label':(got?'Already on your list: ':'Add ')+b.n,html:SVGI(got?IC.check:IC.plus,20),onclick:async()=>{ if(have.has(keyName(b.n))) return; btn.disabled=true; try{ if(await addSpell(cid,e)){ have.add(keyName(b.n)); btn.classList.add('on'); btn.innerHTML=SVGI(IC.check,20); castTab=String(b.l); } }catch(x){ toast(x.message); } btn.disabled=false; }});
+      bot.append(el('div',{class:'cfr'},[el('button',{class:'cfi',onclick:()=>{ castPick={e,cid,i:-1}; castView='rules'; fillCast(); }},[artImg(d,'cth'),el('span',{class:'nm'},[el('b',{text:b.n}),el('small',{text:`${ORDS(b.l)}, ${rangeLine(d).toLowerCase()}`}),el('small',{style:`color:${tintOf(d.vis)}`,text:effectLine(d,d.l,cid)})])]),btn])); }
+    if(L.length>80) bot.append(el('p',{class:'cfoot',text:`${L.length-80} more. Type a name to narrow it down.`}));
+    if(BOOK&&!L.length) bot.append(el('p',{class:'hint',text:'No spell in the rulebook matches.'}));
+    bot.append(el('button',{class:'big',style:'width:100%;margin-top:10px',text:findQ.trim()?`Make “${findQ.trim().slice(0,24)}” yourself`:'Make your own spell',onclick:async()=>{ const e={n:(findQ.trim()||'New spell').slice(0,40),lvl:findL===''?1:+findL,o:{m:'atk',r:60,dd:'1d8',dt:['force'],k:1}}; try{ const r=await addSpell(cid,e); if(r){ castPick=r; editE=null; castView='edit'; fillCast(); } }catch(x){ toast(x.message); } }}),el('p',{class:'ccredit',text:'Not in the list? Wizards only shares some spells for free. Make it yourself with the numbers from your book.'})); };
+  pbody.append(el('div',{class:'ctop'},[castBack([inp]),filt]),bot); list();
+}
+// ---- sorcery points ----
+const SLOT_COST={1:2,2:3,3:5,4:6,5:7}, SLOT_MIN={1:2,2:3,3:5,4:7,5:9};
+const allyCost=a=>a.pts!=null&&a.pts!==''?Math.max(0,num(a.pts,0)):/\bhound\b|\bdog\b/i.test(a.n||'')?3:0;
+function spendPts(n,k){ const i=n.res.findIndex(isSorc); if(i>=0) n.res[i].used=clamp(num(n.res[i].used,0)+k,0,clamp(num(n.res[i].max,1),1,30)); }
+function addSlot(n,L){ const c=n.slots[L]||[0,0]; if(num(c[1],0)>0) c[1]=num(c[1],0)-1; else { c[0]=num(c[0],0)+1; n.xs=n.xs&&typeof n.xs==='object'?n.xs:{}; n.xs[L]=num(n.xs[L],0)+1; } n.slots[L]=c; } // slots made from points past your usual number go away on a long rest
+function castPoints(cid,t,s){ const p=sorcOf(s); if(!p){ castView='cards'; return castCards(cid,t,s); } const can=canEditSheet(t), lvl=num(s.level,1), top=Math.max(1,...[1,2,3,4,5].filter(L=>slotsOf(s,L).max)), Ls=[1,2,3,4,5].filter(L=>L<=top);
+  const bot=el('div',{class:'cbot'},[el('div',{class:'cpn'},[el('b',{text:String(p.left)}),el('span',{text:`of ${p.max} left`})]),el('div',{class:'cpips'},Array.from({length:p.max},(_,i)=>el('i',{class:i<p.left?'on':''}))),
+    el('h4',{text:'Make a spell slot'}),el('div',{class:'cgrid'},Ls.map(L=>el('button',{disabled:!can||p.left<SLOT_COST[L]||lvl<SLOT_MIN[L]?'disabled':null,onclick:()=>{ sedit(cid,s,n=>{ spendPts(n,SLOT_COST[L]); addSlot(n,L); }); toast(`Made a ${ORD(L)}-level slot for ${SLOT_COST[L]} points.`); fillCast(); }},[el('b',{text:ORD(L)}),el('small',{text:`${SLOT_COST[L]} pts`})]))),
+    el('h4',{text:'Turn a slot into points'}),el('div',{class:'cgrid'},Ls.map(L=>{ const x=slotsOf(s,L); return el('button',{disabled:!can||!x.left||p.left+L>p.max?'disabled':null,onclick:()=>{ sedit(cid,s,n=>{ const c=n.slots[L]; c[1]=num(c[1],0)+1; spendPts(n,-L); }); toast(`Turned a ${ORD(L)}-level slot into ${L} point${L>1?'s':''}.`); fillCast(); }},[el('b',{text:ORD(L)}),el('small',{text:`+${L}, ${x.left} left`})]); })),
+    el('p',{class:'cfoot',style:'margin-top:6px',text:`You can’t go over ${p.max} points. Slots you make are gone after a long rest.`})]);
+  const pets=s.allies.filter(a=>allyCost(a)&&!a.carried); if(!pets.length&&/shadow/i.test(s.sub||'')) pets.push({id:'hound',n:'Hound of Ill Omen',fresh:1});
+  for(const a of pets){ const on=[...tokens.entries()].find(([,x])=>x.follow===cid&&x.ally===a.id), c=allyCost(a);
+    bot.append(el('div',{class:'cpet'},[el('div',{class:'crow'},[el('span',{class:'cpicr',style:'width:44px;height:44px;--pc:#6b5590',text:String(a.n).slice(0,2).toUpperCase()}),el('span',{class:'nm'},[el('b',{text:a.n}),el('small',{text:on?'On the map now':'Then tap who it hunts'})]),el('b',{class:'cost',text:c+' pts'})]),
+      on?el('button',{class:'big',text:'Send it away',onclick:()=>{ deleteToken(on[0]); setTimeout(fillCast,60); }}):el('button',{class:'big gold',disabled:can?null:'disabled',text:'Summon',onclick:()=>openSummon(cid,a)})])); }
+  pbody.append(el('div',{class:'ctop'},[castBack([el('b',{class:'ct',text:String(t.name||'').slice(0,26)})])]),bot);
+}
+function freshHound(s){ return {id:'a'+rid(),n:'Hound of Ill Omen',icon:'🐺',ac:'14',hp:'37',speed:'50 ft',size:1,pts:3,hit:'+5',dmg:'2d6+3 piercing',note:`Uses the dire wolf’s numbers, but Medium. Starts with ${Math.floor(num(s.level,1)/2)} extra temporary hit points. It hunts one creature: it always knows where it is, and moves through others as if they were hard ground to cross. The hunted creature has disadvantage on saves against your spells while the hound is within 5 feet of it. Check it against your book and change anything that’s different.`}; }
+function openSummon(cid,a){ const s=sheetOf(cid); if(!s) return; if(a.fresh){ const h=freshHound(s); sedit(cid,s,n=>n.allies.push(h)); a=h; } aimStart({cid,row:{e:{n:'Summon '+a.n,lvl:0},cid},d:{n:a.n,l:0,m:'summon',r:120,k:1,dt:[],vis:'necrotic',z:0,sh:null},slot:0,ally:a}); }
+
+// ---- aiming: the panel gets out of the way and a strip along the bottom takes over ----
+const aimBar=el('div',{id:'aimbar'}); document.body.append(aimBar);
+function openAim(cid,row){ const t=tokens.get(cid); if(!t) return; if(!BOOK) return void loadBook().then(()=>openAim(cid,row)).catch(()=>toast('The rulebook didn’t load. Check your connection and try again.')); const d=spellDef(row.e); if(!isMine(t)&&!amDM()) return; if(d.t!=='reaction'){ const lk=castLock(); if(lk) return toast(lk); }
+  const s=sheetOf(cid), ch=chargesOn(cid,d); let slot=d.l; if(d.l&&!row.e.src&&!ch&&tracksSlots(s)) for(let L=d.l;L<=9;L++) if(slotsOf(s,L).left){ slot=L; break; }
+  aimStart({cid,row,d,slot,ch}); }
+function aimStart(A){ if(sheetId) closeSheet(); castFrom=A.cid; if(mode!=='cast'){ select(null); openPanel('cast','Cast'); } const d=A.d, load=d.ch&&!A.ch; // load: the first cast only puts the charges on you
+  castAim={off:new Set(),tg:[],aim:null,down:false,tok:null,load,...A}; const C=castAim, o=tokCenter(C.cid);
+  if(!load&&areaOf(d)){ if(d.sh==='self') C.aim={x:o.x,y:o.y}; else C.c={shape:d.sh,size:d.z}; } else if(load||d.m==='self'||(d.m==='fx'&&d.r===0)) C.selfOnly=true, C.tg=d.m==='fx'?[C.cid]:[];
+  else if(d.m==='atk'&&d.sh) C.aim=null;
+  panel.classList.remove('open'); document.body.classList.add('aiming'); aimDraw(); fillAim(); }
+function aimOff(){ if(!castAim) return; castAim=null; castPreview=null; startCastLoop(); document.body.classList.remove('aiming'); aimBar.textContent=''; }
+function aimCancel(){ const A=castAim; aimOff(); if(mode==='cast'){ if(A&&A.ally) castView='points'; else castView='cards'; openPanel('cast','Cast'); fillCast(); } }
+const tokMid=id=>{ const t=tokens.get(id), c=tokCenter(id), p=curPos(id,t); return {...c,h:tokStand(id,t,p.x,p.y).z}; };
+function feetTo(cid,p,tid){ // nearest edge to nearest edge, counting height, by the table's 5-foot squares
+  const o=tokMid(cid), half=Math.max(0,(o.z-1)/2), th=tid?Math.max(0,(tokMid(tid).z-1)/2):0, dz=tid?Math.abs(tokMid(tid).h-o.h):0;
+  return rulerFeet({x:0,y:0},{x:Math.max(0,Math.abs(p.x-o.x)-half-th),y:Math.max(0,Math.abs(p.y-o.y)-half-th)},mRule,dz); }
+function tokIn(g,id){ const t=tokens.get(id), p=curPos(id,t), w=Math.max(1,Math.round(tokW(t))), h=Math.max(1,Math.round(tokH(t))); if(tokW(t)<1) return inGeom(g,p.x+tokW(t)/2,p.y+tokH(t)/2); for(let i=0;i<w;i++) for(let j=0;j<h;j++) if(inGeom(g,p.x+i+.5,p.y+j+.5)) return true; return false; }
+function areaTargets(){ const A=castAim; if(!A||!A.aim||!areaOf(A.d)) return []; const o=tokCenter(A.cid), g=castGeom(A.d.sh,o,A.aim,A.d.z,o.z), L=[]; for(const [id,t] of tokens){ if(t.kind==='object'||(id===A.cid&&A.d.sh!=='burst')) continue; if(tokIn(g,id)) L.push(id); } return L.slice(0,40); }
+function aimTargets(){ const A=castAim; return areaOf(A.d)&&!A.load?areaTargets().filter(id=>!A.off.has(id)):A.tg.filter(id=>tokens.has(id)); }
+function aimDraw(){ const A=castAim; if(!A) return; const o=tokCenter(A.cid), col=DMG[A.d.vis].c, R=!A.selfOnly&&A.d.r&&A.d.r<2000?A.d.r/5+o.z/2:0; castPreview={o,c:col,R,g:A.aim&&areaOf(A.d)&&!A.load?castGeom(A.d.sh,o,A.aim,A.d.z,o.z):null,to:areaOf(A.d)?[]:A.tg.filter(id=>tokens.has(id)).map(tokCenter)}; startCastLoop(); }
+function aimAt(cx,cy){ const A=castAim; if(!A||!A.c) return; let a=toCells(cx,cy); if(A.c.shape==='burst'&&snap) a={x:Math.round(a.x),y:Math.round(a.y)}; if(A.aim&&Math.hypot(A.aim.x-a.x,A.aim.y-a.y)<.02) return; A.aim=a; aimDraw(); const now=performance.now(); if(!A.lt||now-A.lt>70){ A.lt=now; fillAim(); } }
+function aimTap(id){ const A=castAim, t=tokens.get(id); if(!A||A.c||A.selfOnly||!t||hiddenFromMe(t)) return; const k=A.d.m==='summon'?1:countAt(A.d,A.slot,A.cid), rays=A.d.m==='atk'||A.d.m==='auto';
+  if(k===1) A.tg=[id]; else if(!rays&&A.tg.includes(id)) A.tg=A.tg.filter(x=>x!==id); else if(A.tg.length<k) A.tg.push(id); else return toast(`That’s all ${k}. Tap a name below to take one back.`); aimDraw(); fillAim(); }
+function fillAim(){ const A=castAim; if(!A) return; const d=A.d, s=sheetOf(A.cid), tg=aimTargets(), area=areaOf(d)&&!A.load, k=d.m==='summon'?1:countAt(d,A.slot,A.cid), src=A.row.e.src, free=!d.l||src||A.ch||d.m==='summon'; aimBar.textContent='';
+  const say=[]; let far=false; // the line above the strip: how far, and who gets hit
+  if(!A.selfOnly&&d.r!=null&&d.r>0){ const ds=area?(A.aim?[feetTo(A.cid,A.aim)]:[]):tg.map(id=>feetTo(A.cid,tokCenter(id),id)); if(ds.length){ const m=Math.max(...ds), f=Math.max(5,Math.ceil(m/5)*5); far=m-2.5>d.r; say.push(el('span',{class:'cdist'+(far?' far':''),text:`${f} ft of ${ftText(d.r)==='Touch'?'5 ft':ftText(d.r)}`})); } }
+  const names=new Map(); for(const id of area?areaTargets():tg) names.set(id,(names.get(id)||0)+1); let hid=0;
+  for(const [id,n] of names){ const t=tokens.get(id); if(hiddenFromMe(t)){ hid++; continue; } const out=A.off.has(id); say.push(el('button',{class:'cname'+(out?' out':''),'aria-label':(out?'Hit ':'Leave out ')+t.name,onclick:()=>{ if(area){ out?A.off.delete(id):A.off.add(id); } else { A.tg.splice(A.tg.lastIndexOf(id),1); } aimDraw(); fillAim(); }},[String(t.name||'?').slice(0,18)+(n>1?` ×${n}`:''),el('i',{text:out?'+':'×'})])); }
+  const need=A.load?`Puts ${d.ch+2*Math.max(0,A.slot-d.l)} on you, ready to throw`:A.selfOnly?(d.m==='fx'?'On yourself':'No need to aim'):area?(A.aim?(names.size?'':'Nobody is in it yet'):'Drag on the map to aim'):tg.length<k?(k>1?`Tap who it’s for: ${tg.length} of ${k}`:d.m==='summon'?'Tap who it hunts':'Tap who it’s for'):'';
+  if(need) say.unshift(el('span',{class:'cneed',text:need}));
+  const row=el('div',{class:'asay'},say);
+  const slots=[]; if(!free){ const from=d.l, tr=tracksSlots(s); for(let L=from;L<=9;L++){ const x=slotsOf(s,L); if(tr?(x.max||L===from):L<=Math.min(9,from+2)&&(L===from||d.up||d.uk)) slots.push([L,tr?x.left:null]); } }
+  const seg=slots.length>1||slots.length&&slots[0][1]!=null?el('div',{class:'aslots',role:'group','aria-label':'Which slot'},slots.map(([L,left])=>{ const dd=diceAt(d,L,A.cid), kk=countAt(d,L,A.cid); return el('button',{class:(L===A.slot?'on':'')+(left===0?' none':''),'aria-pressed':String(L===A.slot),onclick:()=>{ A.slot=L; const m=countAt(d,L,A.cid); if(A.tg.length>m) A.tg.length=m; aimDraw(); fillAim(); }},[el('b',{text:ORD(L)+(dd?` ${dd}${kk>1?` ×${kk}`:''}`:kk>1?` ×${kk}`:' slot')}),left!=null?el('small',{text:left+' left'}):'']); })):null;
+  const sub=d.m==='summon'?`${allyCost(A.ally)} sorcery points`:src?`${num(A.row.e.cost,1)} charge${num(A.row.e.cost,1)===1?'':'s'} from ${src}`:A.ch?`${num(A.ch.n,1)} left to throw`:(d.m==='save'?`${String(d.sv).toUpperCase()} save, DC ${s?spellDC(s):13}`:effectLine(d,A.slot,A.cid));
+  const ready=A.selfOnly||d.m==='summon'||(area?!!A.aim:tg.length>0);
+  aimBar.append(row,el('div',{class:'abox'},[artImg(d,'aart'),el('div',{class:'anm'},[el('b',{text:d.n}),el('small',{text:sub})]),seg||el('span',{class:'agap'}),el('button',{class:'big gold acast',disabled:ready?null:'disabled',text:d.m==='summon'?'Summon':A.ch?'Throw':'Cast',onclick:()=>castGo()}),icoBtn('x','Cancel',aimCancel)])); }
+function fireCast(){ fillAim(); } // letting go of the map keeps the aim; the Cast button sends it
+function castBuff(id){ aimTap(id); }
+
+// ---- casting: check the rules, warn, and let them go ahead anyway ----
+function castGo(ok){ const A=castAim; if(!A) return; const d=A.d, cid=A.cid, t=tokens.get(cid), s=sheetOf(cid), can=canEditSheet(t), tg=aimTargets(), warn=[], ov=[]; if(!t) return aimCancel(); if(!connected) return toast('You’re offline. Wait for the map to reconnect.');
+  const src=A.row.e.src, pts=sorcOf(s), summon=d.m==='summon', area=areaOf(d)&&!A.load; let extra=null;
+  if(!A.selfOnly&&d.r!=null&&d.r>0){ const L=area?[[feetTo(cid,A.aim),'That spot']]:tg.map(id=>[feetTo(cid,tokCenter(id),id),String(tokens.get(id).name||'That').slice(0,20)]), f=L.sort((a,b)=>b[0]-a[0])[0]; if(f&&f[0]-2.5>d.r) warn.push(['Too far away',`${d.n} reaches ${d.r===5?'5 ft':ftText(d.r)}. ${f[1]} is ${Math.ceil(f[0]/5)*5} ft away.`]); }
+  if(!A.selfOnly&&!summon&&d.sh!=='self'){ const o=tokMid(cid), L=area?(A.d.sh==='burst'?[A.aim]:[]):tg.filter(id=>id!==cid).map(tokCenter); if(L.some(p=>pathBlock(o.x,o.y,p.x,p.y,o.h+.9))) warn.push(['Something’s in the way','A wall or closed door stands between you and it.']); }
+  const cost=summon?allyCost(A.ally):0, slotTracked=d.l&&!src&&!A.ch&&!summon&&tracksSlots(s)&&can;
+  if(summon&&pts&&pts.left<cost) warn.push(['Not enough sorcery points',`It costs ${cost}. You have ${pts.left}.`]);
+  if(src&&A.row.e.res&&s){ const r=s.res.find(x=>x.n===A.row.e.res), c=num(A.row.e.cost,1), left=r?clamp(num(r.max,1),1,30)-num(r.used,0):null; if(left!=null&&left<c) warn.push(['Not enough charges',`It takes ${c}. ${src} has ${left}.`]); }
+  if(slotTracked&&!slotsOf(s,A.slot).left){ const c=SLOT_COST[A.slot]; if(pts&&c&&pts.left>=c&&num(s.level,1)>=SLOT_MIN[A.slot]){ warn.push([`No ${ORD(A.slot)}-level slots left`,`You can make one with ${c} sorcery points. You have ${pts.left}.`]); extra=[`Use ${c} points`,()=>{ sedit(cid,s,n=>{ spendPts(n,c); addSlot(n,A.slot); }); castGo(true); }]; } else warn.push([`No ${ORD(A.slot)}-level slots left`,'Pick another slot, or cast it anyway without spending one.']); }
+  if(d.cc&&!A.ch&&t.cn&&t.cn.n&&t.cn.n!==d.n) warn.push(['Already concentrating',`Casting ${d.n} ends ${String(t.cn.n).slice(0,30)}.`]);
+  if(warn.length&&!ok) return castWarn(warn,extra);
+  for(const w of warn) if(w[0]!=='Already concentrating'&&!(extra&&/slots left/.test(w[0]))) ov.push(w[0]);
+  if(summon){ const a=A.ally, h=tg[0]&&tokens.get(tg[0]); aimOff(); if(pts) sedit(cid,sheetOf(cid),n=>spendPts(n,cost)); closePanel(); placeAlly(cid,a,tg[0]?besideTok(tg[0]):null,h?String(h.name||'').slice(0,24):''); return; }
+  // pay for it
+  const id='s'+rid(), pay={cid,n:d.n}; const s2=sheetOf(cid);
+  if(src&&A.row.e.res&&s2&&can){ const ri=s2.res.findIndex(x=>x.n===A.row.e.res), c=num(A.row.e.cost,1); if(ri>=0){ const left=clamp(num(s2.res[ri].max,1),1,30)-num(s2.res[ri].used,0), use=Math.min(c,left); sedit(cid,s2,n=>{ n.res[ri].used=num(n.res[ri].used,0)+use; }); pay.res=A.row.e.res; pay.use=use; if(use>0&&left===use) pay.last=src; } }
+  else if(slotTracked&&slotsOf(s2,A.slot).left){ sedit(cid,s2,n=>{ const c=n.slots[A.slot]||[0,0]; c[1]=num(c[1],0)+1; n.slots[A.slot]=c; }); pay.slot=A.slot; }
+  const o=tokCenter(cid), nm=tokVis(t)==='hidden'?'Something':String(t.name||myName||'').slice(0,30);
+  if(A.load){ const n=clamp(d.ch+2*Math.max(0,A.slot-d.l),1,8); if(d.cc) setConc(cid,d); saveToken(cid,{fx:[...cleanFx(tokens.get(cid).fx).filter(f=>!(f.spell&&f.name===d.n.slice(0,30))),{k:'orbs',c:tintOf(d.vis)==='#ffab6b'?'#ff7a1a':DMG[d.vis].c,name:d.n.slice(0,30),spell:1,n,left:d.rd||0,...(d.cc?{conc:1}:{}),by:cid}].slice(-8)}); playCast({s:'self',d:d.vis,z:5,ts:o.z,o,a:o},false,false); sendLive({t:'cast',s:'self',d:d.vis,z:5,ts:o.z,o:{x:o.x,y:o.y},a:{x:o.x,y:o.y},n:d.n.slice(0,40),by:nm}); aimOff(); castView='cards'; openPanel('cast','Cast'); fillCast(); return; }
+  if(A.ch){ const f=chargesOn(cid,d); if(f){ const left=num(f.n,1)-1, rest=cleanFx(t.fx).filter(g=>g.id?g.id!==f.id:g!==f); saveToken(cid,{fx:left>0?[...rest,{...f,n:left}]:rest}); pay.orb=1; } }
+  const ray=['atk','save','auto'].includes(d.m)&&!area, p0=area?A.aim:tg.length?tokCenter(tg[0]):o, dd=diceAt(d,A.slot,cid);
+  mySpells.set(id,{pay,d,A:{cid,cc:!!d.cc&&!A.ch}});
+  sendLive({t:'spell',id,cid,by:nm,n:d.n.slice(0,40),lvl:d.l,slot:d.l?A.slot:0,m:d.m,s:area?d.sh:ray?'ray':'',d:d.vis,z:area?d.z:0,ts:o.z,o:{x:o.x,y:o.y},a:{x:p0.x,y:p0.y},tg:d.m==='area'||d.m==='self'?[]:tg,ab:d.sv||'dex',hf:!!d.hf,dc:s?spellDC(s):13,ak:s?spellAtk(s):0,dd,dt:d.dt,lv:d.lv||'',rd:d.rd||0,cc:!!d.cc&&!A.ch,cam:d.l>=1&&(area||ray),rx:d.t==='reaction',ov});
+  if(pay.last) setTimeout(()=>{ const r2=rollDice({sides:20,label:`${String(pay.last).slice(0,16)} last charge`}); if(r2.total===1) toast(`💀 The ${String(pay.last).replace(/</g,'&lt;')} blackens and crumbles into cinders.`); },900);
+  aimOff(); closePanel(); }
+function castWarn(list,extra){ const old=$('#castwarn'); if(old) old.remove(); const conc=list.length===1&&list[0][0]==='Already concentrating';
+  const box=el('div',{id:'castwarn',class:'askcard',role:'alertdialog','aria-label':list[0][0]},[...list.flatMap(([h,p])=>[el('h3',{text:h}),el('p',{text:p})]),el('div',{class:'cact two',style:'padding:12px 0 0;border:0'},[el('button',{class:'big',text:'Go back',onclick:()=>box.remove()}),extra&&list.length===1?el('button',{class:'big gold',text:extra[0],onclick:()=>{ box.remove(); extra[1](); }}):el('button',{class:'big cany',text:conc?'End it and cast':'Cast anyway',onclick:()=>{ box.remove(); castGo(true); }})]),extra&&list.length===1?el('button',{class:'chip',style:'margin-top:8px',text:'Cast without spending anything',onclick:()=>{ box.remove(); castGo(true); }}):'']);
+  aimBar.prepend(box); }
+function besideTok(id){ const t=tokens.get(id), p=curPos(id,t), w=Math.ceil(tokW(t)), h=Math.ceil(tokH(t)), spots=[]; for(let x=-1;x<=w;x++) for(let y=-1;y<=h;y++) if(x<0||y<0||x>=w||y>=h) spots.push([Math.round(p.x)+x,Math.round(p.y)+y]); const free=([x,y])=>![...tokens.values()].some(o=>o.kind!=='object'&&x+1>num(o.x)+.05&&x<num(o.x)+tokW(o)-.05&&y+1>num(o.y)+.05&&y<num(o.y)+tokH(o)-.05)&&!pathBlock(p.x+tokW(t)/2,p.y+tokH(t)/2,x+.5,y+.5,terrainZ(p.x,p.y)); const q=spots.find(free)||spots[0]; return {x:q[0],y:q[1]}; }
+// ---- concentration ----
+function setConc(cid,d){ const t=tokens.get(cid); if(!t) return; if(t.cn&&t.cn.n) endConc(cid,true); saveToken(cid,{cn:{n:String(d.n).slice(0,40),left:num(d.rd,0)}}); }
+function endConc(cid,quiet){ const t=tokens.get(cid); if(!t||!t.cn) return; const nm=String(t.cn.n).slice(0,30); for(const [id,x] of tokens){ const fx=cleanFx(x.fx), keep=fx.filter(f=>!(f.conc&&f.name===nm&&(!f.by||f.by===cid))); if(keep.length!==fx.length) saveToken(id,{fx:keep}); } saveToken(cid,{cn:null}); if(!quiet) toast(`${nm.replace(/</g,'&lt;')} ends.`); }
+
+// ---- everyone's rolls for a spell that's been cast ----
+const mySpells=new Map(), waiting=new Map(), autoRoll=new Set();
+const dmHere=()=>amDM()||peers.some(p=>(meta.dm||[]).includes(p.pid));
+function onSpell(c){ if(!c||!okId(c.id)||!Array.isArray(c.tg)) return; const isNew=!waiting.has(c.id); waiting.set(c.id,c); if(isNew&&c.pid!==myPid) toast(`${String(c.by||'Someone').replace(/</g,'&lt;').slice(0,30)} casts ${String(c.n).replace(/</g,'&lt;')}`); renderAskDock(); if(autoRoll.has(c.id)) rollMine(c); }
+function onSpellDrop(m){ const c=waiting.get(m.id), mine=mySpells.get(m.id); waiting.delete(m.id); autoRoll.delete(m.id); if(mine){ mySpells.delete(m.id); if(m.back) refund(mine.pay); } if(c) toast(`${String(c.n).replace(/</g,'&lt;')} was called off.`); renderAskDock(); }
+function refund(p){ const t=tokens.get(p.cid), s=sheetOf(p.cid); if(p.orb&&t){ /* the thrown one comes back */ const f=cleanFx(t.fx).find(x=>x.spell&&x.name===p.n.slice(0,30)&&x.k==='orbs'); if(f) saveToken(p.cid,{fx:cleanFx(t.fx).map(x=>x===f||x.id&&x.id===f.id?{...x,n:Math.min(8,num(x.n,1)+1)}:x)}); }
+  if(!s||!canEditSheet(t)) return; if(p.slot) sedit(p.cid,s,n=>{ const c=n.slots[p.slot]; if(c) c[1]=Math.max(0,num(c[1],0)-1); }); if(p.res) sedit(p.cid,s,n=>{ const r=n.res.find(x=>x.n===p.res); if(r) r.used=Math.max(0,num(r.used,0)-p.use); }); }
+const spellNeeds=(c,i)=>{ const r=c.r[i], each=c.m==='atk'||c.m==='auto'; if(c.m==='atk'&&(!r||r.ok==null)) return r?'say':'hit'; if(c.m==='save'&&(!r||r.ok==null)) return 'save'; if(each&&c.dd&&(c.m==='auto'||r&&r.ok)&&!(c.dmg[i]>=0)) return 'dmg'; return null; };
+function mineToRoll(c,i){ const t=tokens.get(c.tg[i]); if(c.m!=='save') return c.pid===myPid; return !!t&&(playerOwnedTok(t)?isMine(t):amDM()||c.pid===myPid&&!dmHere()); }
+function mayRoll(c,i){ return amDM()||mineToRoll(c,i); }
+const bonusOf=(t,ab)=>num((ls.get('monsaves',{})||{})[keyName(t.name)+':'+ab],0);
+function setBonus(t,ab,v){ const m=ls.get('monsaves',{})||{}; m[keyName(t.name)+':'+ab]=clamp(Math.round(num(v,0)),-10,20); const k=Object.keys(m); if(k.length>200) delete m[k[0]]; ls.set('monsaves',m); }
+const sendRoll=(c,o)=>sendLive({t:'spellroll',id:c.id,...o});
+function rollOne(c,i,what){ const t=tokens.get(c.tg[i]), nm=String(t&&t.name||'').slice(0,12), sp=String(c.n).slice(0,16);
+  if(what==='save'){ const s=sheetOf(c.tg[i]), md=s?saveMod(s,c.ab):bonusOf(t,c.ab), r=rollDice({sides:20,mod:md,mode:s?rollModeFor(s,c.ab):'normal',label:`${nm} · ${c.ab.toUpperCase()} save`}); sendRoll(c,{k:'save',i,total:r.total,nat:r.total-md}); }
+  else if(what==='hit'){ const r=rollDice({sides:20,mod:c.ak,label:`${sp} to hit`}); sendRoll(c,{k:'hit',i,total:r.total,nat:r.total-c.ak}); }
+  else if(what==='dmg'){ sendRoll(c,{k:'dmg',i,total:rollExpr(c.dd,`${sp} ${c.m==='heal'?'healing':'damage'}`,i!=='all'&&c.r[i]&&c.r[i].crit)}); } }
+function rollExpr(x,label,crit){ let tot=0, flat=0; const dice=[]; for(const p of String(x).replace(/\s/g,'').match(/[+-]?[^+-]+/g)||[]){ const m=/^([+-]?)(\d*)d(\d+)$/i.exec(p); if(m) dice.push([m[1]==='-'?-1:1,clamp((+m[2]||1)*(crit?2:1),1,40),+m[3]]); else flat+=num(p,0); }
+  if(!dice.length) return Math.max(0,flat); dice.forEach(([sg,n,sd],i)=>{ tot+=sg*rollDice({sides:sd,count:n,mod:i?0:flat,label:label.slice(0,30)}).total; }); return Math.max(0,tot); }
+const rolledFor=new Set(); // so one roll is never sent twice while the answer is on its way
+function rollMine(c){ autoRoll.add(c.id); const go=(i,w)=>{ const k=c.id+':'+i+':'+w; if(rolledFor.has(k)) return; rolledFor.add(k); rollOne(c,i,w); }; c.tg.forEach((_,i)=>{ const w=spellNeeds(c,i); if(w&&w!=='say'&&mineToRoll(c,i)) go(i,w); }); if((c.m==='save'||c.m==='heal')&&c.dd&&!(c.dmg.all>=0)&&c.pid===myPid) go('all','dmg'); }
+function spellDockCard(c){ const caster=c.pid===myPid, dm=amDM(), many=c.tg.length>1; if(!caster&&!dm&&!c.tg.some((_,i)=>mayRoll(c,i))) return null;
+  const card=el('div',{class:'askcard scast'}), slot=c.slot>c.lvl?` with a ${ORD(c.slot)}-level slot`:'';
+  card.append(el('h3',{text:c.n}),el('p',{},[`${c.by} casts it${slot}. `,...(c.m==='save'?['Each makes a ',el('b',{text:`${AB_NAME[c.ab]} save, DC ${c.dc}`}),'. ']:[]),'Type what was rolled, or tap the die.']));
+  if(c.ov.length) card.append(el('p',{class:'sov',text:'Cast anyway: '+c.ov.join(', ').toLowerCase()+'.'}));
+  const field=(k,label,send,roll)=>{ const inp=el('input',{class:'sin srl','data-k':c.id+k,inputmode:'numeric',type:'text',maxlength:'4','aria-label':label,placeholder:'–'}), b=el('button',{class:'cico gold','aria-label':'Roll: '+label,html:SVGI(IC.die,22)}); let sent=false;
+    const go=()=>{ if(sent||!/^-?\d+$/.test(inp.value.trim())) return false; sent=true; send(+inp.value); return true; }, look=()=>{ const v=inp.value.trim(); b.innerHTML=SVGI(v?IC.check:IC.die,22); b.setAttribute('aria-label',(v?'Use this number: ':'Roll: ')+label); }; inp.addEventListener('input',look); inp.addEventListener('dockrestore',look); inp.addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter') go(); }); b.onclick=()=>{ if(inp.value.trim()){ if(!go()&&!sent) toast('Type just the number.'); } else if(!sent){ sent=true; b.disabled=true; roll(); } }; return [inp,b]; };
+  const ray=new Map(); c.tg.forEach((id,i)=>{ const t=tokens.get(id); if(!t||hiddenFromMe(t)) return; ray.set(id,(ray.get(id)||0)+1); const r=c.r[i], w=spellNeeds(c,i), may=mayRoll(c,i), rep=c.tg.filter(x=>x===id).length>1; let sub='', cls='', ctl=[];
+    if(!caster&&!dm&&!may&&c.m!=='save') return; const s=canSeeSheet(t)?sheetOf(id):null, dmgAll=c.dmg.all;
+    if(w==='save'){ sub=may?(s?`${c.ab.toUpperCase()} save ${sgn(saveMod(s,c.ab))}`:`${c.ab.toUpperCase()} save`):'Waiting for a roll'; if(may){ if(!s&&!playerOwnedTok(t)) ctl.push(el('input',{class:'sin sbn','data-k':c.id+'b'+i,type:'text',inputmode:'numeric','aria-label':`${t.name}’s ${c.ab.toUpperCase()} save bonus`,title:'Its save bonus',value:(b=>(b<0?'−':'+')+Math.abs(b))(bonusOf(t,c.ab)),onchange:e=>setBonus(t,c.ab,String(e.target.value).replace('+','').replace('−','-'))})); ctl.push(...field('s'+i,`${t.name}’s save total`,v=>sendRoll(c,{k:'save',i,total:v}),()=>rollOne(c,i,'save'))); } }
+    else if(w==='hit'){ sub=may?`To hit ${sgn(c.ak)}`:'Rolling to hit'; if(may) ctl.push(el('button',{class:'chip mini',text:'Nat 20',onclick:()=>sendRoll(c,{k:'hit',i,total:20+c.ak,nat:20})}),...field('h'+i,`attack total against ${t.name}`,v=>sendRoll(c,{k:'hit',i,total:v}),()=>rollOne(c,i,'hit'))); }
+    else if(w==='say'){ sub=`${r.total} to hit`; if(dm||caster&&!dmHere()) ctl.push(el('button',{class:'chip',text:'Misses',onclick:()=>sendRoll(c,{k:'hit',i,ok:false,total:r.total})}),el('button',{class:'chip on',text:'Hits',onclick:()=>sendRoll(c,{k:'hit',i,ok:true,total:r.total})})); else sub+=', waiting for the DM'; }
+    else if(w==='dmg'){ sub=(r&&r.crit?'Critical hit! ':r?`Hits with ${r.total}. `:'')+`${c.dd}${r&&r.crit?' twice':''}`; cls='no'; if(caster||dm) ctl.push(...field('d'+i,`damage to ${t.name}`,v=>sendRoll(c,{k:'dmg',i,total:v}),()=>rollOne(c,i,'dmg'))); }
+    else if(r){ const got=c.m==='save'?(r.ok?'Saves':'Fails')+(r.total!=null?` with ${r.total}`:''):r.ok?`${r.crit?'Critical hit':'Hits'}, ${c.dmg[i]??0}`:`Misses${r.total!=null?` with ${r.total}`:''}`; sub=got+(c.m==='save'&&dmgAll>=0?`, takes ${r.ok?(c.hf?Math.floor(dmgAll/2):0):dmgAll}`:''); cls=(c.m==='save')===!!r.ok?'ok':'no'; if(dm) ctl.push(el('button',{class:'chip mini',text:c.m==='save'?(r.ok?'Make it fail':'Let it save'):(r.ok?'Make it miss':'Let it hit'),onclick:()=>sendRoll(c,{k:c.m==='save'?'save':'hit',i,ok:!r.ok,total:r.total??undefined})})); }
+    else sub=c.m==='auto'&&c.dmg[i]>=0?`Takes ${c.dmg[i]}`:'';
+    card.append(el('div',{class:'srow2'},[tokPic(t,34),el('div',{class:'nm'},[el('b',{text:String(t.name||'?').slice(0,22)+(rep?` (${ray.get(id)})`:'')}),el('small',{class:cls,text:sub})]),...ctl])); });
+  if((c.m==='save'||c.m==='heal')&&c.dd&&c.tg.length&&(caster||dm)){ const got=c.dmg.all>=0; card.append(el('div',{class:'srow2 dmg'},[el('div',{class:'nm'},[el('b',{text:c.m==='heal'?'Healing':'Damage'}),el('small',{text:c.dd})]),...(got?[el('b',{class:'dv',style:`color:${tintOf(c.d)}`,text:`${c.dmg.all}${c.dt.length===1?' '+c.dt[0]:''}`})]:field('dall',c.m==='heal'?'healing total':'damage total',v=>sendRoll(c,{k:'dmg',i:'all',total:v}),()=>rollOne(c,'all','dmg')))])); }
+  const mineLeft=c.tg.some((_,i)=>{ const w=spellNeeds(c,i); return w&&w!=='say'&&mineToRoll(c,i); })||caster&&['save','heal'].includes(c.m)&&c.dd&&!(c.dmg.all>=0);
+  const more=c.tg.some((_,i)=>spellNeeds(c,i))||mineLeft;
+  if(mineLeft) card.append(el('button',{class:'big gold',style:'width:100%;margin-top:10px',text:many||caster?'Roll mine for me':'Roll it for me',onclick:()=>rollMine(c)})); card.append(el('p',{class:'sft',text:more&&!mineLeft?'Waiting for the others to roll.':'The spell plays when the last roll is in.'}));
+  if(caster||dm) card.append(el('button',{class:'askx',text:'✕',title:'Call it off','aria-label':'Call the spell off',onclick:()=>sendLive({t:'spelldrop',id:c.id})})); return card; }
+function drawSpellDock(){ for(const c of [...waiting.values()].slice(-3)){ const k=spellDockCard(c); if(k) askDock.append(k); } }
+
+// ---- the show: the spell flies, lands, and does what it did ----
+let showLine=Promise.resolve(); const landSeen=new Map(), nap=ms=>new Promise(r=>setTimeout(r,ms));
+function onSpellGo(c){ if(!c||!Array.isArray(c.res)) return; const first=!waiting.has(c.id); waiting.delete(c.id); autoRoll.delete(c.id); for(const k of [...rolledFor]) if(k.startsWith(c.id+':')) rolledFor.delete(k); renderAskDock(); if(first&&c.pid!==myPid) toast(`${String(c.by||'Someone').replace(/</g,'&lt;').slice(0,30)} casts ${String(c.n).replace(/</g,'&lt;')}`);
+  c.left=new Set(c.res.map((_,k)=>k)); for(const r of c.res) if(!landSeen.has(r.tok)) landSeen.set(r.tok,false);
+  showLine=showLine.then(()=>Promise.race([runShow(c),nap(9500)])).catch(e=>console.error(e)).then(()=>{ if(cine&&cine.c===c) cineOff(); for(const k of [...c.left]) landRow(c,k,true); for(const r of c.res) landSeen.delete(r.tok); spellAfter(c); }); }
+function landRow(c,k,quiet){ if(!c.left.has(k)) return; c.left.delete(k); const r=c.res[k], t=tokens.get(r.tok); if(!t) return; if(r.hp!=null&&!landSeen.get(r.tok)){ t.hp=r.hp; render(); if(mode==='token') fillToken(); if(mode==='turns') fillTurns(); if(sheetId===r.tok&&!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'')) renderSheet(); }
+  if(r.temp!=null){ const s=sheets.get(r.tok); if(s) sheets.set(r.tok,{...s,temp:r.temp}); } if(quiet||hiddenFromMe(t)) return;
+  const miss=c.m==='atk'&&!r.ok; floatText(r.tok,miss?'Miss':r.heal?`+${r.dmg}`:r.dmg?`−${r.dmg}`:c.m==='save'?(r.ok?'Saved':'Failed'):'',miss||c.m==='save'&&r.ok?'soft':r.heal?'heal':'hurt',r.crit); }
+function spellAfter(c){ const mine=mySpells.get(c.id); mySpells.delete(c.id);
+  if(amDM()&&c.res.some(r=>r.dmg)) dockNote(c);
+  for(const r of c.res){ const t=tokens.get(r.tok); if(t&&t.cn&&r.hp!=null&&r.hp<=0&&(isMine(t)||amDM()&&!playerOwnedTok(t))) endConc(r.tok); }
+  if(!mine) return; const d=mine.d, cid=c.cid; if(mine.A.cc) setConc(cid,d);
+  const on=d.m==='fx'?c.tg:d.m==='save'&&d.rd&&!d.lv&&!d.ch&&!(d.dd&&areaOf(d))?c.res.filter(r=>!r.ok).map(r=>r.tok):[]; if(on.length){ const st=STARTER_SPELLS.find(x=>x.name===d.n), look=d.fx&&d.fx.k&&d.fx.k!=='none'?d.fx:st?st.fx:d.sh==='self'?{k:'aura',c:DMG[d.vis].c,r:d.z}:{k:'glow',c:DMG[d.vis].c};
+    for(const id of new Set(on)){ const t=tokens.get(id); if(!t) continue; const nm=d.n.slice(0,30), f={k:FX_KINDS[look.k]?look.k:'glow',c:okColor(look.c)?look.c:'#ffd36a',name:nm,spell:1,by:cid}; if(look.r) f.r=look.r; if(look.n) f.n=look.n; if(d.rd) f.left=d.rd; if(d.cc) f.conc=1; saveToken(id,{fx:[...cleanFx(t.fx).filter(x=>!(x.spell&&x.name===nm)),f].slice(-8)}); } }
+  // anyone hurt while concentrating has to hold on to their spell
+  const hurt=new Map(); for(const r of c.res) if(r.dmg&&!r.heal) hurt.set(r.tok,Math.max(hurt.get(r.tok)||0,r.dmg)); for(const [id,n] of hurt){ const t=tokens.get(id); if(t&&t.cn&&t.cn.n&&!(num(t.hp,1)<=0)) sendAsk({toks:[id],kind:'save',ab:'con',dc:clamp(Math.floor(n/2),10,30),label:`Keep ${String(t.cn.n).slice(0,28)} going`}); } }
+function dockNote(c){ const by=new Map(); for(const r of c.res){ const t=tokens.get(r.tok); if(!t||!r.dmg) continue; const x=by.get(r.tok)||{n:String(t.name||'?').slice(0,18),v:0,h:r.heal}; x.v+=r.dmg; x.down=x.down||r.down; x.res=x.res||r.res; by.set(r.tok,x); }
+  const card=el('div',{class:'askcard res'},[el('h3',{text:c.n}),el('p',{text:[...by.values()].map(x=>`${x.n} ${x.h?'+':'−'}${x.v}${x.res?' (resists)':''}${x.down?', down':''}`).join('. ')+'.'}),el('button',{class:'chip',style:'margin-top:9px',text:'Take that back',onclick:()=>{ sendLive({t:'spellundo',id:c.id}); card.remove(); }}),el('button',{class:'askx',text:'✕','aria-label':'Close',onclick:()=>card.remove()})]); notes.append(card); while(notes.children.length>2) notes.firstChild.remove(); setTimeout(()=>card.remove(),25000); }
+const notes=el('div',{id:'castnotes'}); document.body.append(notes);
+// numbers that float up off whoever was hit
+const floats=[]; function floatText(id,txt,cls,crit){ if(!txt||!G3||!G3.camera) return; const e=el('div',{class:'cfloat '+cls+(crit?' crit':''),text:txt}); document.body.append(e); floats.push({e,id,t0:performance.now()+floats.filter(f=>f.id===id).length*220}); if(floats.length===1) requestAnimationFrame(floatTick); }
+function floatTick(now){ for(let i=floats.length-1;i>=0;i--){ const f=floats[i], k=(now-f.t0)/1700, t=tokens.get(f.id); if(k>=1||!t){ f.e.remove(); floats.splice(i,1); continue; } if(k<0){ f.e.style.opacity=0; continue; } const c=tokMid(f.id), v=new G3.T.Vector3(c.x,-c.y,c.h+Math.max(.9,tokH(t)*.9)+(cine?.62:.25)+k*.6).project(G3.camera), r=vp.getBoundingClientRect(); f.e.style.transform=`translate(-50%,-50%) translate(${(r.left+(v.x+1)/2*r.width).toFixed(1)}px,${(r.top+(1-v.y)/2*r.height).toFixed(1)}px)`; f.e.style.opacity=v.z>1?0:k>.7?(1-k)/.3:1; } if(floats.length) requestAnimationFrame(floatTick); }
+async function runShow(c){ const T0=tokens.get(c.cid); if(document.hidden||(T0&&hiddenFromMe(T0)&&!c.res.length)) return;
+  const o=T0?tokCenter(c.cid):{x:c.o.x,y:c.o.y,z:c.ts}, from={x:o.x,y:o.y}, send=mySpells.has(c.id), row=k=>()=>landRow(c,k);
+  if(!c.s){ // help, healing and spells that only change something: a shimmer where they land
+    const at=c.tg.length?[...new Set(c.tg)].filter(id=>tokens.has(id)&&!hiddenFromMe(tokens.get(id))).map(tokCenter):T0&&!hiddenFromMe(T0)?[o]:[]; for(const p of at) playCast({s:'self',d:c.d,z:0,ts:p.z,o:{x:p.x,y:p.y},a:{x:p.x,y:p.y}},false,false); await nap(260); c.res.forEach((_,k)=>landRow(c,k)); await nap(700); return; }
+  const area=c.s!=='ray', shots=area?[{a:c.a,rows:c.res.map((_,k)=>k)}]:c.res.length?c.res.map((r,k)=>{ const t=tokens.get(r.tok); if(!t||hiddenFromMe(t)) return null; const p=tokCenter(r.tok), miss=c.m==='atk'&&!r.ok, dx=p.x-o.x, dy=p.y-o.y, L=Math.hypot(dx,dy)||1, sd=k%2?1:-1, w=p.z/2+.45; return {a:miss?{x:p.x+dx/L*1.4-dy/L*w*sd,y:p.y+dy/L*1.4+dx/L*w*sd}:{x:p.x,y:p.y},rows:[k]}; }).filter(Boolean):[{a:c.a,rows:[]}];
+  if(!shots.length) return; const cam=cineOk(c), gap=c.m==='save'?0:.32, D=Math.max(...shots.map(q=>Math.hypot(q.a.x-o.x,q.a.y-o.y))), bolt=c.d==='lightning', fly=c.s==='ray'||c.s==='burst'?(bolt?.05:cam?clamp(.45+D*.055,.65,1.6):undefined):undefined;
+  if(cam){ cineStart(c,from,shots[0].a,{T:bolt?.5:fly??.35,R:area?c.z/5:Math.min(6,1+.7*Math.max(...shots.map(q=>Math.hypot(q.a.x-shots[0].a.x,q.a.y-shots[0].a.y)))),D}); await nap(cine.pre*1000); }
+  const all=shots.map(async(q,i)=>{ if(i) await nap(gap*i*1000); const A=playCast({s:c.s,d:c.d,z:c.z,ts:o.z,o:from,a:q.a},false,false,fly); await nap((c.s==='burst'?140:40)+1000*(c.s==='ray'||c.s==='burst'?A.T:c.s==='self'?.12:.34)); q.rows.forEach(k=>landRow(c,k)); if(area&&send&&c.lv) leaveElement(A.g,null,c.lv); });
+  await Promise.all(all); if(cam) await cineRest(c); else await nap(600); }
+
+// ---- the camera that follows a spell from the caster to whoever it hits (everyone sees it; Skip, or turn it off in Display) ----
+let cine=null;
+const camOnPref=()=>ls.get('spellcam',true)!==false;
+function cineOk(c){ const t=tokens.get(c.cid); return (c.cam||c.res.some(r=>r.crit))&&!!c.s&&c.tg.length>0&&camOnPref()&&!CALM()&&fx3Live()&&!pov&&!cine&&!sheetId&&!placer&&!castAim&&!localDrag&&!mapDrag&&!drawAct&&!ptrs.size&&!wallEd&&!document.hidden&&!typing()&&!(t&&hiddenFromMe(t))&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)); }
+function cineStart(c,o,a,x){ let dx=a.x-o.x, dy=a.y-o.y, D=Math.hypot(dx,dy); if(D<.05){ const r=cam.rot*Math.PI/180; dx=-Math.sin(r); dy=-Math.cos(r); D=0; } else { dx/=D; dy/=D; }
+  const t=tokens.get(c.cid), oz=t?tokMid(c.cid).h+Math.max(.5,tokH(t)*.6):terrainZ(o.x,o.y)+.7, reach=c.s==='cone'||c.s==='line'?Math.min(c.z/5*.55,9):D, wall=(x0,y0,x1,y1)=>!!pathBlock(x0,y0,x1,y1,oz);
+  const R=c.s==='cone'||c.s==='line'?Math.min(c.z/5*.4,6):x.R, stand=clamp(R*1.65,3.3,15), back=wall(o.x,o.y,o.x-dx*3.4,o.y-dy*3.4); // a wall right behind the caster: look over their shoulder from higher up
+  const side=[1,-1].find(s=>!wall(o.x,o.y,o.x-dx*2-dy*1.1*s,o.y-dy*2+dx*1.1*s))||1;
+  cine={c,o,oz,u:{x:dx,y:dy},side,reach,R,stand,high:back?1.5:0,T:x.T,pre:.55,t0:performance.now(),az:terrainZ(a.x,a.y)+.4,self:c.s==='self',end:0};
+  const id='~cine'; pov={id,cine:true,yaw:cam.rot,pitch:0,fov:innerWidth<innerHeight?66:52,eye:null}; document.body.classList.add('pov','cine'); toastHush(true);
+  const cap=el('div',{id:'cinecap'}), skip=el('button',{class:'big',id:'cineskip',text:'Skip',onclick:cineOff}); const ui=el('div',{id:'cineui'},[cap,skip]); document.body.append(ui); addEventListener('keydown',cineKey,true); cineTick(); }
+const cineKey=e=>{ if(!cine||!['Escape',' ','Enter'].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); cineOff(); };
+function cineTick(){ if(!cine) return; draw3dSoon(); requestAnimationFrame(cineTick); }
+function toastHush(on){ const t=$('#toasts'); if(t) t.style.display=on?'none':''; }
+async function cineRest(c){ if(!cine||cine.c!==c) return nap(400); await nap(520); if(!cine||cine.c!==c) return; cine.end=performance.now(); const cap=$('#cinecap'); if(cap){ const by=new Map(); for(const r of c.res){ const t=tokens.get(r.tok); if(!t||hiddenFromMe(t)) continue; const x=by.get(r.tok)||{n:String(t.name||'?').slice(0,18),v:0,ok:0,hit:0,down:false}; x.v+=r.dmg||0; if(c.m==='atk'?r.ok:!r.ok) x.hit++; else x.ok++; x.down=x.down||r.down; x.crit=x.crit||r.crit; by.set(r.tok,x); }
+    cap.append(el('b',{text:c.n}),el('div',{},[...by.values()].slice(0,6).map(x=>el('span',{},[x.n+' ',el('i',{class:x.hit?'':'s',text:x.v?`${x.crit?'critical ':''}−${x.v}${x.down?', down':x.hit?'':', saved'}`:c.m==='atk'?'missed':x.hit?'fails':'saves'})])))); }
+  await nap(1750); cineOff(); }
+function cineOff(){ if(!cine) return; cine=null; removeEventListener('keydown',cineKey,true); if(pov&&pov.cine) pov=null; document.body.classList.remove('pov','cine'); const u=$('#cineui'); if(u) u.remove(); toastHush(false); if(G3&&G3.canvas) G3.canvas.style.background=''; render(); draw3dSoon(); }
+function cineCamera(camera,W,H){ const T=G3.T, K=cine; if(!K) return; const now=performance.now(), t=(now-K.t0)/1000, ez=k=>{ k=clamp(k,0,1); return k*k*(3-2*k); }, k=clamp((t-K.pre)/Math.max(.05,K.T),0,1), late=ez((t-K.pre-K.T)/1.7), u=K.u, zoom=innerWidth<innerHeight?1.35:1;
+  let at, eye;
+  if(K.self){ const S=(K.R*1.5+3.4)*zoom, a=.35*K.side+late*.25*K.side, c=Math.cos(a), s=Math.sin(a), vx=u.x*c-u.y*s, vy=u.x*s+u.y*c, x=K.o.x-vx*S, y=K.o.y-vy*S; at=[K.o.x,K.o.y,K.oz]; eye=[x,y,K.oz+1.2+K.R*.45]; }
+  else { const b=K.reach*k, bz=K.oz+(K.az-K.oz)*k+(K.c.s==='burst'?Math.sin(Math.PI*k)*1.1:0), hold=K.reach-K.stand*zoom, back=3.4*zoom, e=Math.min(b-back,hold)-1.2*late, wide=K.c.s==='cone'||K.c.s==='line', sd=(wide?2.5:1.1)*K.side*(1-.35*k), ahead=1.5*(1-k);
+    at=[K.o.x+u.x*(b+ahead),K.o.y+u.y*(b+ahead),bz*.85+.15]; eye=[K.o.x+u.x*e-u.y*sd,K.o.y+u.y*e+u.x*sd,Math.max(bz+.7,K.oz+.75)+K.R*.16+K.high*(1-k*.4)+.8*late+(wide?.6:0)]; }
+  eye[2]=Math.max(eye[2],terrainZ(eye[0],eye[1])+1.1); K.at=at;
+  const E=new T.Vector3(eye[0],-eye[1],eye[2]), A=new T.Vector3(at[0],-at[1],at[2]), d=A.clone().sub(E); pov.eye=[E.x,E.y,E.z]; pov.yaw=Math.atan2(-d.x,d.y)*180/Math.PI;
+  const V=new T.Matrix4().lookAt(E,A,new T.Vector3(0,0,1)); V.setPosition(E); V.invert(); const f=1/Math.tan(pov.fov*Math.PI/360), n=.04, far=900, asp=W/H, p=Math.atan2(d.z,Math.hypot(d.x,d.y));
+  camera.projectionMatrix.set(f/asp,0,0,0, 0,f,0,0, 0,0,-(far+n)/(far-n),-2*far*n/(far-n), 0,0,-1,0).multiply(V); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  const S=povSky(), hy=clamp(H/2+Math.tan(p)*f*H/2,-H*4,H*5); G3.canvas.style.background=`linear-gradient(to bottom,${S[0]} ${(hy-H*.9).toFixed(0)}px,${S[1]} ${hy.toFixed(0)}px,${S[1]} 100%)`; }
+
 // ---- joining as a player: sign in, then pick or make your character ----
 let gateShown=null, gateWatching=false, accountChecked=false;
 let switchingKey=false;
@@ -3097,7 +3416,7 @@ vp.addEventListener('pointerdown',e=>{
     gesture=null; clearTimeout(lpTimer); const a=rulerPoint(toCells(e.clientX,e.clientY));
     myRuler={pid:e.pointerId,a,b:a}; drawRuler('me',{a,b:a,s:mShape,r:mRule,color:myColor,name:''}); return;
   }
-  if(ptrs.size===1&&mode==='cast'&&castAim){
+  if(ptrs.size===1&&mode==='cast'&&castAim&&(castAim.c||(!castAim.selfOnly&&pickTok(e)))){
     gesture=null; clearTimeout(lpTimer); castAim.down=e.pointerId;
     if(castAim.c) aimAt(e.clientX,e.clientY); else { const te=pickTok(e); castAim.tok=te?te.dataset.id:null; }
     return;
@@ -3412,11 +3731,11 @@ const phone=()=>matchMedia('(max-width:720px)').matches;
 function miniPanel(on){ panel.classList.toggle('mini',on); $('#pmini').textContent=on?'▴ Show':'▾ Hide'; }
 $('#panel header').addEventListener('click',e=>{ if(e.target.closest('#pclose')||!phone()) return; miniPanel(!panel.classList.contains('mini')); });
 vp.addEventListener('pointerdown',()=>{ if(phone()&&panel.classList.contains('open')&&!panel.classList.contains('mini')) miniPanel(true); },true);
-function openPanel(m,title){ miniPanel(false); if(lassoOn) setLasso(false); if(measuring) setMeasuring(false); // another tool: unlocked rulers fade if(m!=='env'&&envSel){ envSel=null; startEnvLoop(); }
+function openPanel(m,title){ if(castAim&&m!=='cast') aimOff(); miniPanel(false); if(lassoOn) setLasso(false); if(measuring) setMeasuring(false); // another tool: unlocked rulers fade if(m!=='env'&&envSel){ envSel=null; startEnvLoop(); }
   mode=m; $('#bAcct').classList.remove('on'); render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
   for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bWx','wx'],['#bEnv','env'],['#bCast','cast'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bSet','account']]) $(b).classList.toggle('on',k===m||(b==='#bSet'&&(m==='invite'||m==='keys'||m==='view')));
 }
-function closePanel(){ if(drawSel||drawAct){ drawSel=null; drawAct=null; setTimeout(renderDraws,0); } setTimeout(()=>{ if(typeof fillMultiBar==='function') fillMultiBar(); },0); if(envSel){ envSel=null; startEnvLoop(); } castAim=null; if(castPreview){ castPreview=null; startCastLoop(); } mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bCast','#bBank','#bDice','#bTurns','#bAcct','#bSet']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
+function closePanel(){ if(drawSel||drawAct){ drawSel=null; drawAct=null; setTimeout(renderDraws,0); } setTimeout(()=>{ if(typeof fillMultiBar==='function') fillMultiBar(); },0); if(envSel){ envSel=null; startEnvLoop(); } aimOff(); mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bCast','#bBank','#bDice','#bTurns','#bAcct','#bSet']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
 $('#pclose').onclick=closePanel;
 // Multi-select: hold a token (or Shift/Ctrl/⌘-click, or right-click) to start a group; tap more to add them;
 // drag any one of them and the whole group moves.
@@ -3484,6 +3803,7 @@ function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').cl
       const mark=()=>{ const m=plantMode(); opts.forEach((o,i)=>{ const on=o[0]===m; row.children[i].classList.toggle('on',on); row.children[i].setAttribute('aria-pressed',on); if(on) say.textContent=o[2]; }); };
       for(const [k,l] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setPlants(k); mark(); }})); mark(); return el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Trees, grass & water'}),row,say]); })(),
     amDM()?el('div',{class:'sec',style:'margin-top:14px'},[el('label',{class:'tog'},[el('span',{},[el('b',{text:'Let me move things through walls'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Just you, the DM. Players are always stopped.'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=dmGhost; c.addEventListener('change',()=>setGhost(c.checked)); return c; })()])]):'',
+    el('div',{class:'sec',style:'margin-top:14px'},[el('label',{class:'tog'},[el('span',{},[el('b',{text:'Follow big spells with the camera'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:CALM()?'Off while this device asks for less motion.':'Leveled spells and critical hits. You can always skip.'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=camOnPref(); c.addEventListener('change',()=>ls.set('spellcam',c.checked)); return c; })()])]),
     el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Camera angle'}),(()=>{ const row=el('div',{class:'chips'}), opts=[['Top view',TILT_TOP],['Normal',TILT_STD],['Low',TILT_LOW],['Eye level',TILT_MAX]], sl=el('input',{type:'range',id:'tiltRange',min:String(TILT_TOP),max:String(TILT_MAX),step:'1',style:'margin-top:10px'}); sl.value=cam.tilt;
       const mark=()=>[...row.children].forEach((b,i)=>b.classList.toggle('on',Math.abs(cam.tilt-opts[i][1])<1.5)); for(const [l,v] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setCam({tilt:v}); sl.value=v; mark(); }})); sl.addEventListener('input',()=>{ setCam({tilt:+sl.value}); mark(); }); sl.addEventListener('sync',mark); mark(); return el('div',{},[row,sl]); })(),el('p',{class:'hint',style:'margin:6px 0 0',text:'On a touch screen, slide two fingers up or down on the map. On a computer, hold Shift and drag up or down, or use the ↑ and ↓ keys. T is top view.'})]),
     el('p',{class:'hint',style:'margin:14px 0 0',text:'Lighting, reflections, weather and spell effects are automatic. If this device starts to struggle, the map drops the heaviest extras by itself.'})); }
@@ -4063,6 +4383,7 @@ function tickSpells(){
     const next=[]; for(const f of fx){ if(num(f.left,0)>0){ const left=num(f.left)-1; if(left<=0){ ended.push(`${f.name||FX_KINDS[f.k].label} on ${t.name||'a token'}`); continue; } next.push({...f,left}); } else next.push(f); }
     saveToken(id,{fx:next});
   }
+  for(const [id,t] of tokens) if(t.cn&&num(t.cn.left,0)>0){ const left=num(t.cn.left)-1; if(left<=0) endConc(id,true); else saveToken(id,{cn:{...t.cn,left}}); }
   if(ended.length) toast('Ended: '+ended.slice(0,4).join(', ')+(ended.length>4?'…':''));
 }
 
@@ -5283,7 +5604,7 @@ function restSheet(id,kind){
   sedit(id,s,n=>{ for(const r of n.res){ const rs=r.reset||'long';
     if(kind==='long'&&r.regain&&parseDice(r.regain)&&num(r.used,0)>0){ const p=parseDice(r.regain); let v=p.mod; for(let k=0;k<p.count;k++) v+=d(p.sides); r.used=Math.max(0,num(r.used,0)-v); back.push(`${r.n} +${v}`); continue; }
     if(rs==='none') continue; if(kind==='long'||rs==='short') r.used=0; else if(num(r.short,0)) r.used=Math.max(0,num(r.used,0)-num(r.short,0)); }
-    if(kind==='long'){ for(const k in n.slots) n.slots[k][1]=0; n.hdUsed=Math.max(0,num(n.hdUsed,0)-Math.max(1,Math.floor(num(n.level,1)/2))); n.death=[0,0]; n.temp=0; } });
+    if(kind==='long'){ for(const k in n.xs||{}) if(n.slots[k]) n.slots[k][0]=Math.max(0,num(n.slots[k][0],0)-num(n.xs[k],0)); delete n.xs; for(const k in n.slots) n.slots[k][1]=0; n.hdUsed=Math.max(0,num(n.hdUsed,0)-Math.max(1,Math.floor(num(n.level,1)/2))); n.death=[0,0]; n.temp=0; } });
   if(kind==='long') saveToken(id,{hp:num(t.maxHp,num(t.hp))});
   toast((kind==='long'?'☀ Long rest: everything’s back, and HP is full.':'☾ Short rest: short-rest things are back.')+(back.length?' '+back.join(', ').replace(/</g,'&lt;')+'.':''));
 }
@@ -5318,19 +5639,7 @@ function sheetSpells(b,id,t,s,E,up){
 function findSpellDef(name){ const k=keyName(name);
   const lib=(account?library:[]).filter(i=>i.kind==='spell').map(i=>i.data); const all=[...lib,...ATTACK_SPELLS,...(typeof SPELL_PRESETS!=='undefined'?SPELL_PRESETS:[])];
   return all.find(sp=>keyName(sp.name)===k)||null; }
-function castFromSheet(id,sp){
-  const t=tokens.get(id), s=sheetOf(id); if(!t||!s) return; if(!isMine(t)&&!amDM()) return;
-  const lk=typeof castLock==='function'?castLock():null; if(lk) return toast(lk);
-  const L=num(sp.lvl,0);
-  if(sp.src&&sp.res){ const ri=s.res.findIndex(x=>x.n===sp.res), r=s.res[ri]; const cost=num(sp.cost,1);
-    if(r){ const left=clamp(num(r.max,1),1,30)-num(r.used,0); if(left<cost) return toast(`Not enough charges — ${left} left.`);
-      sedit(id,s,n=>{ n.res[ri].used=num(n.res[ri].used,0)+cost; });
-      if(left-cost===0) setTimeout(()=>{ const r2=rollDice({sides:20,label:`${String(sp.src).slice(0,16)} last charge`}); if(r2.total===1) toast(`💀 The ${String(sp.src).replace(/</g,'&lt;')} blackens and crumbles into cinders.`); },900); }
-  } else if(L>0){ const sl=s.slots[L]||[0,0]; if(num(sl[1],0)>=num(sl[0],0)) return toast(`No ${ORD(L)}-level slots left. Tap a box on the sheet if that’s wrong.`); sedit(id,s,n=>{ const c=n.slots[L]||[0,0]; c[1]=num(c[1],0)+1; n.slots[L]=c; }); }
-  const def=findSpellDef(sp.n); closeSheet();
-  if(def&&(castOf(def)||spellFx(def))){ castFrom=id; showCast(); setTimeout(()=>startAim(def),30); return; }
-  toast(`✨ <b>${String(t.name||'').replace(/</g,'&lt;').slice(0,24)}</b> casts ${String(sp.n).replace(/</g,'&lt;').slice(0,30)}${L?` (${ORD(L)}-level slot used)`:''}.`);
-}
+function castFromSheet(id,sp){ const s=sheetOf(id); if(!s) return; const i=s.spells.findIndex(x=>x===sp||JSON.stringify(x)===JSON.stringify(sp)); openAim(id,{e:sp,i,cid:id,sheet:true}); }
 
 function sheetGear(b,id,t,s,E,up){
   b.append(secLab('Coins'),el('div',{class:'scoins'},['pp','gp','ep','sp','cp'].map(c=>el('label',{class:'coin '+c},[el('span',{text:c.toUpperCase()}),E||canEditSheet(t)?numIn(num(s.coins[c],0),v=>up(n=>n.coins[c]=Math.max(0,v)),{w:64}):el('b',{text:String(num(s.coins[c],0))})]))));
@@ -5354,7 +5663,7 @@ function sheetAllies(b,id,t,s,E,up){
     const onMap=[...tokens.entries()].find(([,x])=>x.follow===id&&x.ally===a.id);
     if(E){ b.append(el('div',{class:'sally edit'},[el('div',{class:'sgrid3'},[lbl('Name',txtIn(a.n,v=>up(n=>n.allies[i].n=v))),lbl('Icon',txtIn(a.icon,v=>up(n=>n.allies[i].icon=v),{ph:'🐺'})),lbl('AC',txtIn(a.ac,v=>up(n=>n.allies[i].ac=v))),
       lbl('HP',txtIn(a.hp,v=>up(n=>n.allies[i].hp=v),{ph:'— if it can’t be hurt'})),lbl('To hit',txtIn(a.hit,v=>up(n=>n.allies[i].hit=v),{ph:'+5'})),lbl('Damage',txtIn(a.dmg,v=>up(n=>n.allies[i].dmg=v),{ph:'2d6+3 piercing'}))]),
-      el('div',{class:'sgrid3'},[lbl('Speed',txtIn(a.speed,v=>up(n=>n.allies[i].speed=v))),lbl('Size (squares)',numIn(num(a.size,1),v=>up(n=>n.allies[i].size=clamp(v,0.5,6)))),lbl('Can be ridden',(()=>{ const c=el('input',{type:'checkbox'}); c.checked=!!a.mount; c.addEventListener('change',()=>up(n=>n.allies[i].mount=c.checked)); return c; })()),
+      el('div',{class:'sgrid3'},[lbl('Speed',txtIn(a.speed,v=>up(n=>n.allies[i].speed=v))),lbl('Size (squares)',numIn(num(a.size,1),v=>up(n=>n.allies[i].size=clamp(v,0.5,6)))),...(sorcOf(s)?[lbl('Costs sorcery points',numIn(allyCost(a),v=>up(n=>n.allies[i].pts=Math.max(0,v))))]:[]),lbl('Can be ridden',(()=>{ const c=el('input',{type:'checkbox'}); c.checked=!!a.mount; c.addEventListener('change',()=>up(n=>n.allies[i].mount=c.checked)); return c; })()),
         lbl('Carried (no token)',(()=>{ const c=el('input',{type:'checkbox'}); c.checked=!!a.carried; c.addEventListener('change',()=>up(n=>n.allies[i].carried=c.checked)); return c; })())]),
       ...(Array.isArray(a.atks)?a.atks:[]).map((k,j)=>el('div',{class:'sline edit'},[txtIn(k.n,v=>up(n=>n.allies[i].atks[j].n=v),{ph:'Bite'}),txtIn(k.hit,v=>up(n=>n.allies[i].atks[j].hit=v),{ph:'+6'}),txtIn(k.dmg,v=>up(n=>n.allies[i].atks[j].dmg=v),{ph:'2d10+4 piercing'}),txtIn(k.note,v=>up(n=>n.allies[i].atks[j].note=v),{ph:'note'}),el('button',{class:'chip mini',text:'✕',onclick:()=>up(n=>n.allies[i].atks.splice(j,1))})])),
       el('button',{class:'chip',text:'+ Add an attack',onclick:()=>up(n=>{ n.allies[i].atks=Array.isArray(n.allies[i].atks)?n.allies[i].atks:[]; n.allies[i].atks.push({n:'Attack',hit:'+5',dmg:'1d8+3'}); })}),
@@ -5367,7 +5676,7 @@ function sheetAllies(b,id,t,s,E,up){
         k.dmg?el('button',{class:'pill d',text:String(k.dmg).split(' ')[0],onclick:()=>damageRoll(id,`${String(a.n).split(' ')[0].slice(0,8)} ${String(k.n||'').slice(0,8)}`,k.dmg)}):el('span')])))]:[]),
       ...(a.note?[el('details',{class:'sfeat',style:'border:0;padding:8px 2px 0'},[el('summary',{text:'Traits & abilities'}),el('p',{text:a.note})])]:[]),
       el('div',{class:'srow',style:'margin-top:8px'},[
-        ...(a.carried?[el('span',{class:'hint',style:'margin:0;flex:1',text:'Carried — no token. It gets its go at the start of your turn (Initiative tab).'})]:canEditSheet(t)?[onMap?el('button',{class:'big',style:'flex:1',text:'On the map ✓',onclick:()=>{ closeSheet(); select(onMap[0]); }}):el('button',{class:'big gold',style:'flex:1',text:'Put on the map',onclick:()=>placeAlly(id,a)})]:[])])]));
+        ...(a.carried?[el('span',{class:'hint',style:'margin:0;flex:1',text:'Carried — no token. It gets its go at the start of your turn (Initiative tab).'})]:canEditSheet(t)?[onMap?el('button',{class:'big',style:'flex:1',text:'On the map ✓',onclick:()=>{ closeSheet(); select(onMap[0]); }}):el('button',{class:'big gold',style:'flex:1',text:allyCost(a)&&sorcOf(s)?`Summon for ${allyCost(a)} points`:'Put on the map',onclick:()=>allyCost(a)&&sorcOf(s)?openSummon(id,a):placeAlly(id,a)})]:[])])]));
   }
   if(E) b.append(el('button',{class:'chip',text:'+ Add a companion',onclick:()=>up(n=>n.allies.push({id:'a'+rid(),n:'Companion',icon:'🐾',ac:'',hp:'',hit:'',dmg:'',note:''}))}));
   if(!s.allies.length&&!E) b.append(el('p',{class:'hint',text:canEditSheet(t)?'None yet — tap ✎ Edit to add one.':'None.'}));
@@ -5428,11 +5737,11 @@ async function pullLooks(){ if(pulling||!account||!library.length) return; pulli
     toast(`🔄 Updated ${String(d.name||'your character').replace(/</g,'&lt;').slice(0,24)} to your latest look.`); } }
   finally{ pulling=false; }
 }
-function placeAlly(pid,a){
+function placeAlly(pid,a,at,hunts){
   const p=tokens.get(pid); if(!p||a.carried) return; const hp=parseInt(a.hp,10);
-  const nid=createToken({name:String(a.n||'Companion').slice(0,40),kind:'npc',color:okColor(p.color)?p.color:'#27ae60',size:clamp(num(a.size,1),0.5,6),shape:'circle',x:num(p.x)+tokW(p),y:num(p.y),mount:!!a.mount,
+  const nid=createToken({name:String(a.n||'Companion').slice(0,40),kind:'npc',color:okColor(p.color)?p.color:'#27ae60',size:clamp(num(a.size,1),0.5,6),shape:'circle',x:at?at.x:num(p.x)+tokW(p),y:at?at.y:num(p.y),mount:!!a.mount,
     hp:Number.isFinite(hp)?hp:null,maxHp:Number.isFinite(hp)?hp:null,ac:num(a.ac,10),init:inInit(p)?p.init:'',conds:[],notes:String(a.note||'').slice(0,500),img:null,all:false,follow:pid,ally:a.id,createdBy:myId||null});
-  closeSheet(); select(nid); toast(`${String(a.n).replace(/</g,'&lt;').slice(0,30)} joined — they go right after ${String(p.name||'you').replace(/</g,'&lt;').slice(0,24)}.`);
+  closeSheet(); if(!hunts) select(nid); toast(hunts?`${String(a.n).replace(/</g,'&lt;').slice(0,30)} appears beside ${hunts.replace(/</g,'&lt;')}. It goes right after ${String(p.name||'you').replace(/</g,'&lt;').slice(0,24)}.`:`${String(a.n).replace(/</g,'&lt;').slice(0,30)} joined — they go right after ${String(p.name||'you').replace(/</g,'&lt;').slice(0,24)}.`);
 }
 
 function sheetStory(b,id,t,s,E,up){
@@ -5516,7 +5825,7 @@ const askDock=el('div',{id:'askdock'}); document.body.append(askDock);
 function sendAsk(o){ const id='q'+rid(); const m={t:'ask',id,...o}; sendLive(m); onAsk({...m,from:myPid,by:myName}); }
 function askTargetsForMe(m){ return m.toks.filter(tid=>{ const t=tokens.get(tid); if(!t) return false; return amDM()?!playerOwnedTok(t):isMine(t); }); }
 function onAsk(m){ asks.set(m.id,{msg:m,res:{}}); renderAskDock(); }
-function onAskRes(m){ const a=asks.get(m.id); if(!a) return; a.res[m.tok]={total:m.total,ok:m.ok,by:m.by}; renderAskDock(); }
+function onAskRes(m){ const a=asks.get(m.id); if(!a) return; a.res[m.tok]={total:m.total,ok:m.ok,by:m.by}; if(!m.ok&&/^Keep .+ going$/.test(a.msg.label||'')){ const t=tokens.get(m.tok); if(t&&(isMine(t)||amDM()&&!playerOwnedTok(t))) endConc(m.tok); } renderAskDock(); }
 function askWhat(m){ return m.kind==='check'?(m.skill&&SKILL[m.skill]?SKILL[m.skill][1]:AB_NAME[m.ab])+' check':AB_NAME[m.ab]+' saving throw'; }
 function rollForAsk(m,tid,mode,modOverride){
   const t=tokens.get(tid); if(!t) return; const s=sheetOf(tid);
@@ -5524,8 +5833,13 @@ function rollForAsk(m,tid,mode,modOverride){
   const r=rollDice({sides:20,mod,mode,label:`${String(t.name||'').slice(0,12)} · ${m.ab.toUpperCase()} ${m.kind==='check'?'check':'save'}`.slice(0,30)});
   const ok=r.total>=m.dc; sendLive({t:'askres',id:m.id,tok:tid,total:r.total,ok}); onAskRes({id:m.id,tok:tid,total:r.total,ok,by:myName});
 }
-function renderAskDock(){
-  askDock.textContent='';
+function renderAskDock(){ // someone else's roll arriving never wipes what you're typing
+  const kept=[...askDock.querySelectorAll('[data-k]')].map(i=>[i.dataset.k,i.value,document.activeElement===i]), sc=askDock.querySelector('.scast'), scTop=sc?sc.scrollTop:0;
+  askDock.textContent=''; drawSpellDock(); drawAsks();
+  for(const [k,v,f] of kept){ const i=askDock.querySelector(`[data-k="${k}"]`); if(!i) continue; if(v&&i.value!==v){ i.value=v; i.dispatchEvent(new Event('dockrestore')); } if(f){ i.focus(); try{ i.setSelectionRange(v.length,v.length); }catch(_){} } }
+  const n=askDock.querySelector('.scast'); if(n) n.scrollTop=scTop;
+}
+function drawAsks(){
   for(const [id,a] of [...asks.entries()].slice(-4)){
     const m=a.msg, mine=askTargetsForMe(m).filter(tid=>!a.res[tid]), asker=m.from===myPid, showRes=asker||amDM();
     const done=m.toks.every(tid=>a.res[tid]||!tokens.has(tid));
@@ -5551,7 +5865,7 @@ function renderAskDock(){
     card.append(el('h3',{text:`${m.label||'Rolls'} · ${m.ab.toUpperCase()} ${m.kind==='check'?'check':'save'} DC ${m.dc}`}));
     for(const tid of m.toks){ const t=tokens.get(tid); if(!t) continue; const r=a.res[tid];
       card.append(el('div',{class:'resrow'},[el('span',{class:'nm',text:String(t.name||'').slice(0,24)}),el('span',{class:'rv '+(r&&!r.skip?(r.ok?'ok':'no'):'wait'),text:r&&!r.skip?`${r.total} ${r.ok?'✓ saved':'✗ failed'}`:'waiting…'})])); }
-    if(amDM()&&m.kind==='save'&&m.dmg!==undefined){
+    if(amDM()&&m.kind==='save'&&m.dmg!==undefined&&!/^Keep .+ going$/.test(m.label||'')){
       const dIn=el('input',{class:'sin',type:'number',placeholder:'Damage',style:'width:90px;text-align:center'});
       card.append(el('div',{class:'srow',style:'margin-top:8px'},[
         ...(parseDice(m.dmg)?[el('button',{class:'chip',text:`🎲 ${m.dmg}`,onclick:()=>{ const r=rollDice({...parseDice(m.dmg),label:`${String(m.label||'').slice(0,18)} dmg`}); dIn.value=String(r.total); }})]:[]),
@@ -5570,22 +5884,6 @@ function applyAskDamage(m,a,dmg){
     if(s&&s.temp){ const u=Math.min(s.temp,d); d-=u; putSheet(tid,{...s,temp:s.temp-u},{nosync:false}); }
     saveToken(tid,{hp:Math.max(0,num(t.hp)-d)}); lines.push(`${String(t.name||'').slice(0,18)} −${d}`); } });
   if(lines.length) toast('💥 '+lines.join(', ').replace(/</g,'&lt;'));
-}
-// after a spell lands: offer to ask everything it hit for a save
-function offerSaves(m,sp,cid){
-  const info=saveInfoOf(m.n)||(sp&&sp.save?[sp.save,sp.dmgDice||'',m.d]:null); if(!info&&m.s==='ray') return;
-  const g=castGeom(m.s,m.o,m.a,m.z,m.ts), hit=[];
-  for(const [id,t] of tokens){ if(id===cid||t.kind==='object') continue; const c=tokCenter(id); if(inGeom(g,c.x,c.y)) hit.push(id); }
-  if(!hit.length) return;
-  const s=sheetOf(cid); let ab=info?info[0]:'dex', dc=s?spellDC(s):13;
-  const bar=el('div',{class:'askcard offer'}), abRow=el('div',{class:'askmodes'}), dcIn=el('input',{class:'sin',type:'number',value:String(dc),style:'width:64px;text-align:center'});
-  const drawAb=()=>{ abRow.textContent=''; for(const [k] of ABS) abRow.append(el('button',{class:'chip mini'+(ab===k?' on':''),text:k.toUpperCase(),onclick:()=>{ ab=k; drawAb(); }})); }; drawAb();
-  const names=hit.map(id=>tokens.get(id)).filter(t=>!hiddenFromMe(t)).map(t=>String(t.name||'?').slice(0,16));
-  bar.append(el('h3',{text:`${String(m.n||'Spell').slice(0,30)} hit ${hit.length}`}),el('p',{text:names.slice(0,6).join(', ')+(names.length>6?'…':'')+(names.length<hit.length?' + hidden':'')}),
-    el('div',{class:'srow',style:'flex-wrap:wrap;gap:6px'},[abRow,el('small',{text:'DC'}),dcIn]),
-    el('div',{class:'srow',style:'margin-top:8px'},[el('button',{class:'big gold',style:'flex:1',text:'Ask for saves',onclick:()=>{ sendAsk({toks:hit,kind:'save',ab,dc:num(dcIn.value,13),label:String(m.n||'').slice(0,40),dmg:info?info[1]:'',dtype:info?info[2]:m.d}); bar.remove(); }}),
-      el('button',{class:'big',text:'No save',onclick:()=>bar.remove()})]),el('button',{class:'askx',text:'✕',onclick:()=>bar.remove()}));
-  askDock.append(bar); setTimeout(()=>bar.remove(),45000);
 }
 // the DM asks selected tokens for any roll
 function askBuilder(ids){
@@ -6461,6 +6759,7 @@ function natSmooth(g){ const p=g.attributes.position, T=G3.T, acc=new Map(), key
 const SEE_N=LOWFX?12:24; // characters standing under leaves: a clearing is cut between each one and the viewer
 function leafU(){ return G3.leafU||(G3.leafU={uSee:{value:Array.from({length:SEE_N},()=>new G3.T.Vector4(0,0,0,1))},uSeeN:{value:0},pView:pbrU().pView}); }
 function leafSee(){ const u=leafU(), c=game.cell, mid=toCells(...(()=>{ const r=vp.getBoundingClientRect(), f=flatXY(r.left+r.width/2,r.top+r.height/2); return [f.x,f.y]; })()), L=[]; if(!pov) for(const [id,m] of G3.tokMeshes){ if(!m.visible) continue; const t=tokens.get(id), p=m.geometry.attributes.position; if(!t||(t.on&&tokens.has(t.on))||tokLook(t).includes('x')) continue; const x=(p.getX(0)+p.getX(2))/2, y=(p.getY(0)+p.getY(2))/2, z=(p.getZ(0)+p.getZ(2))/2; L.push([x,y,z,Math.max(.8,Math.max(tokW(t),tokH(t))*.92),Math.hypot(x-mid.x,-y-mid.y)]); }
+  if(pov&&pov.cine&&cine){ const K=cine; if(K.at) L.push([K.at[0],-K.at[1],K.at[2],1.5,0]); L.push([K.o.x,-K.o.y,K.oz,1.2,1],[K.o.x+K.u.x*K.reach,-(K.o.y+K.u.y*K.reach),K.az+.3,2,2]); }
   L.sort((a,b)=>a[4]-b[4]); u.uSeeN.value=Math.min(SEE_N,L.length); L.slice(0,SEE_N).forEach((q,i)=>u.uSee.value[i].set(q[0],q[1],q[2],q[3])); }
 function natWind(mat,amp,fl,fixN,key){ mat.onBeforeCompile=sh=>{ sh.uniforms.uT=G3.plantU; sh.uniforms.uW=G3.windS;
     sh.vertexShader='uniform float uT; uniform float uW;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -6968,7 +7267,7 @@ function g3Pics(){ const T=G3.T, on=skyOn()&&maps.size>0; if(!on){ if(G3.pics) G
       sh.fragmentShader='varying vec3 vGW; uniform float uGrid; uniform vec4 pEye; uniform vec3 pHaze; uniform vec2 pHz;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n vec2 gridP=vGW.xy; '+GRID_GLSL+'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.0),min(gl*uGrid*1.4,0.8));').replace('#include <tonemapping_fragment>',' if(pEye.w>0.5) gl_FragColor.rgb=mix(gl_FragColor.rgb,pHaze,1.0-exp(-max(0.0,length(pEye.xyz-vGW)-pHz.x)*pHz.y));\n#include <tonemapping_fragment>'); };
     const q=new T.Mesh(new T.PlaneGeometry(+m.w,+m.h).translate(+m.x+ +m.w/2,-(+m.y+ +m.h/2),0),mt); q.receiveShadow=true; q.renderOrder=-5.94+i*.0005; q.frustumCulled=false; G3.pics.add(q); });
   for(const [k,t] of G3.picTex) if(!used.has(k)){ t.dispose(); G3.picTex.delete(k); } }
-function povCamera(camera,W,H){ const T=G3.T, t=tokens.get(pov.id); if(!t||hiddenFromMe(t)){ setTimeout(povExit,0); toast('That character left the map.'); return; }
+function povCamera(camera,W,H){ if(pov.cine) return cineCamera(camera,W,H); const T=G3.T, t=tokens.get(pov.id); if(!t||hiddenFromMe(t)){ setTimeout(povExit,0); toast('That character left the map.'); return; }
   const d=remoteDrag.get(pov.id), px=d&&Number.isFinite(d.x)?d.x:num(t.x), py=d&&Number.isFinite(d.y)?d.y:num(t.y), w=tokW(t), h=tokH(t), z=tokStand(pov.id,t,px,py).z+Math.max(.35,h*.9), a=pov.yaw*Math.PI/180, p=pov.pitch*Math.PI/180;
   const eye=new T.Vector3(px+w/2,-(py+h/2),z), dir=new T.Vector3(-Math.sin(a)*Math.cos(p),Math.cos(a)*Math.cos(p),Math.sin(p)); pov.eye=[eye.x,eye.y,eye.z];
   const V=new T.Matrix4().lookAt(eye,eye.clone().add(dir),new T.Vector3(0,0,1)); V.setPosition(eye); V.invert(); const f=1/Math.tan(pov.fov*Math.PI/360), n=.04, far=900, asp=W/H;
