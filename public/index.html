@@ -744,13 +744,14 @@ let selMap=null;
 let rolls=[];
 let view={tx:0,ty:0,s:1}, fitted=false;
 // Camera: rotation and tilt are per viewer. The map plane is turned/tipped as a whole; taps are mapped back onto it.
-const TILT_TOP=1, TILT_STD=48, TILT_MAX=72;
-const cam={rot:0, tilt:clamp(num(ls.get('tilt',TILT_STD),TILT_STD),TILT_TOP,TILT_MAX), M:null, H:null, Hi:null}; // 1 looks straight down, 48 is the normal view, 72 is nearly at eye level
+const TILT_TOP=1, TILT_STD=48, TILT_LOW=68, TILT_MAX=85;
+const cam={rot:0, tilt:clamp(num(ls.get('tilt',TILT_STD),TILT_STD),TILT_TOP,TILT_MAX), M:null, H:null, Hi:null}; // 1 looks straight down, 48 is the normal view, 85 is just above eye level
 var pov=null; // looking through a character's eyes: {id, yaw, pitch, fov}
 const VR=()=>pov?pov.yaw:cam.rot, VT=()=>pov?96:cam.tilt; // the turn and tilt that standing things should face
 // how far in front of the middle of its square a piece's feet are, as a share of its height: lying flat (seen from above) the picture is centred on the square; standing up, the feet are what's centred
 const feetOff=()=>.42-.29*clamp(((pov?90:cam.tilt)-6)/28,0,1);
-function camMatrix(S){ const r=vp.getBoundingClientRect(), cx=r.width/2, cy=r.height/2, P=Math.max(900,1.3*Math.max(r.width,r.height));
+const camP=(W,H)=>Math.max(900,1.3*Math.max(W,H)), skyOn=()=>!!pov||cam.tilt>TILT_LOW; // low enough that the horizon can come into view
+function camMatrix(S){ const r=vp.getBoundingClientRect(), cx=r.width/2, cy=r.height/2, P=camP(r.width,r.height);
   return new DOMMatrix().translate(cx,cy).multiply(new DOMMatrix([1,0,0,0, 0,1,0,0, 0,0,1,-1/P, 0,0,0,1])).scale(S,S,1).rotate(cam.tilt,0,0).rotate(0,0,cam.rot).translate(-cx,-cy); }
 function homog(M){ return [M.m11,M.m21,M.m41, M.m12,M.m22,M.m42, M.m14,M.m24,M.m44]; }
 function inv3(a){ const [a0,a1,a2,a3,a4,a5,a6,a7,a8]=a, A=a4*a8-a5*a7, B=a5*a6-a3*a8, C=a3*a7-a4*a6, d=a0*A+a1*B+a2*C||1e-9;
@@ -768,7 +769,9 @@ function applyCam(){
   cam.S=hi; cam.M=camMatrix(hi); cam.H=homog(cam.M); cam.Hi=inv3(cam.H); stage.style.transform=cam.M.toString(); { const s2=$('#stage2'); if(s2) s2.style.transform=stage.style.transform; }
   if(typeof propsSoon==='function') propsSoon();
 }
-function flatXY(x,y){ if(!cam.Hi) return {x,y}; const r=vp.getBoundingClientRect(), q=hApply(cam.Hi,x-r.left,y-r.top); return {x:q.x+r.left,y:q.y+r.top}; }
+function flatXY(x,y){ if(!cam.Hi) return {x,y}; const r=vp.getBoundingClientRect(), h=cam.Hi; x-=r.left; y-=r.top; // a finger on the sky, or right at the horizon, counts as the far edge of the ground
+  if(cam.tilt>60&&h[7]){ const w0=h[6]*r.width/2+h[7]*r.height/2+h[8], k=(h[6]*x+h[7]*y+h[8])/w0; if(k<.09) y=(.09*w0-h[6]*x-h[8])/h[7]; }
+  const q=hApply(h,x,y); return {x:q.x+r.left,y:q.y+r.top}; }
 function screenXY(x,y){ if(!cam.H) return {x,y}; const r=vp.getBoundingClientRect(), q=hApply(cam.H,x-r.left,y-r.top); return {x:q.x+r.left,y:q.y+r.top}; }
 function setCam(o){ const r0=vp.getBoundingClientRect(), mid=flatXY(r0.left+r0.width/2,r0.top+r0.height/2);
   if('rot' in o) cam.rot=((Math.round(o.rot*10)/10)%360+540)%360-180; const s0=cam.M?cam.S:0; if('tilt' in o){ cam.tilt=clamp(num(o.tilt,TILT_STD),TILT_TOP,TILT_MAX); clearTimeout(setCam.t); setCam.t=setTimeout(()=>ls.set('tilt',Math.round(cam.tilt)),400); }
@@ -2558,7 +2561,7 @@ function drawMove(e,c){
 function drawUp(cancel){
   const a=drawAct; drawAct=null; if(!a){ return; }
   if(a.move){ if(!cancel&&(a.dx||a.dy)){ grouped(()=>{ const carry=new Set(a.ids.filter(i=>{ const d=draws.get(i); return d&&(d.kind==='obj'||d.tex==='stairs'); }));
-      if(carry.size){ const moving=[]; for(const [tid,t] of tokens){ if(!canEdit(t)) continue; const dk=tokStand(tid,t,num(t.x),num(t.y)); if(dk.by&&carry.has(dk.by)) moving.push(tid); }
+      if(carry.size){ const moving=[]; for(const [tid,t] of tokens){ if(!canEdit(t)) continue; const dk=tokStand(tid,t,num(t.x),num(t.y)); if(dk.on&&carry.has(dk.on)) moving.push(tid); }
         const ridingOne=new Set(); for(const tid of moving) for(const r of riders(tid)) ridingOne.add(r); // riders come along with their mount
         for(const tid of moving){ if(ridingOne.has(tid)) continue; const t=tokens.get(tid); saveToken(tid,{x:Math.round((num(t.x)+a.dx)*100)/100,y:Math.round((num(t.y)+a.dy)*100)/100}); } }
       for(const i of a.ids){ const d=draws.get(i); if(d&&canEditDraw(d)) putDraw(i,{...d,pts:d.pts.map((v,k)=>Math.round((v+(k%2?a.dy:a.dx))*100)/100)}); } }); } else renderDraws(); return; }
@@ -2569,7 +2572,7 @@ function drawUp(cancel){
   else if(d.kind!=='obj'&&Math.abs(q[2]-q[0])<.05&&Math.abs(q[3]-q[1])<.05){ renderDraws(); return; } // just a tap
   const nid='d'+rid(); grouped(()=>{ putDraw(nid,d); for(const id of coveredBy(d,nid)) delDraw(id); });
 }
-window.__drawCount=()=>draws.size; window.__at=(x,y,z=0)=>{ const r=vp.getBoundingClientRect(), v=new G3.T.Vector3(x,-y,z).project(G3.camera); return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]; }; window.__tok=id=>{ const t=tokens.get(id), p=t&&curPos(id,t); return t&&{x:p.x,y:p.y,sx:t.x,sy:t.y,alt:t.alt,lift:els.get(id)&&parseFloat(els.get(id).style.getPropertyValue('--lift'))/game.cell}; }; window.__g3=()=>G3; window.__cast=(m)=>playCast(m,false,false); window.__scatter=()=>{ const c={}; for(const i of (scatter||[])) c[i.k]=(c[i.k]||0)+1; return c; }; window.__draws=()=>[...draws.values()].map(d=>[d.kind,d.obj||d.tex,d.pts.slice(0,4),d.open?'open':'',d.lock?'lock':'']); // for tests
+window.__drawCount=()=>draws.size; window.__at=(x,y,z=0)=>{ const r=vp.getBoundingClientRect(), v=new G3.T.Vector3(x,-y,z).project(G3.camera); return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]; }; window.__tilt=t=>setCam({tilt:t}); window.__tok=id=>{ const t=tokens.get(id), p=t&&curPos(id,t); return t&&{x:p.x,y:p.y,sx:t.x,sy:t.y,alt:t.alt,lift:els.get(id)&&parseFloat(els.get(id).style.getPropertyValue('--lift'))/game.cell}; }; window.__g3=()=>G3; window.__cast=(m)=>playCast(m,false,false); window.__scatter=()=>{ const c={}; for(const i of (scatter||[])) c[i.k]=(c[i.k]||0)+1; return c; }; window.__draws=()=>[...draws.values()].map(d=>[d.kind,d.obj||d.tex,d.pts.slice(0,4),d.open?'open':'',d.lock?'lock':'']); // for tests
 function coversOthers(d){ return d.tex!=='terrain'&&d.kind!=='obj'&&d.tex!=='ink'&&d.tex!=='stairs'&&d.kind!=='text'&&!STAMP_TEX[d.tex]; }
 function coveredBy(nd,nid){ // older drawings the new paint hides completely (maps never count)
   if(!coversOthers(nd)) return [];
@@ -2834,7 +2837,7 @@ function pickTok(e){ // the token under the pointer, looking through see-through
 }
 function mountAt(id,x,y){ // the smallest token under this one's center that can carry it
   const t=tokens.get(id), z=tokW(t), cx=x+z/2, cy=y+tokH(t)/2; let best=null, area=1e9;
-  for(const [cid,c] of tokens){ if(cid===id||carries(id,cid)||hiddenFromMe(c)) continue; if(t.on!==cid&&(num(t.alt)>0||flyZ(cid,c)!=null)) continue; // flying past isn't climbing on
+  for(const [cid,c] of tokens){ if(cid===id||carries(id,cid)||hiddenFromMe(c)) continue; if(t.on!==cid){ const mz=flyZ(cid,c); if(mz!=null){ const fz=flyZ(id,t,0,{x,y}); if(fz==null||fz<mz-.02) continue; } } // under a flying mount isn't on it; above one is
     const cz=clamp(num(c.size,1),0.25,20); if(!(cz>z||c.mount===true)) continue;
     const R=tokRectSq(cid,c); // only the picture itself, not the empty square around a long boat
     if(cx>=R.x&&cx<=R.x+R.w&&cy>=R.y&&cy<=R.y+R.h&&R.w*R.h<area){ best=cid; area=R.w*R.h; } }
@@ -2844,21 +2847,23 @@ function mountAt(id,x,y){ // the smallest token under this one's center that can
    t.altB is how far above the land it took off from (a ship's deck, a table), in squares ---------------- */
 const FLY_MAX=300;
 function landUnder(t,x,y){ if(!terrList().length) return 0; const w=tokW(t), h=tokH(t); let z=-99; for(const [a,b] of [[.5,.5],[.5,.72],[.24,.5],[.76,.5],[.5,.28]]) z=Math.max(z,terrainZ(x+w*a,y+h*b)); return z; }
-function flyZ(id,t,d=0,at){ const c=t&&t.on&&d<6&&tokens.get(t.on); if(c) return flyZ(t.on,c,d+1); if(!(num(t&&t.alt)>0)) return null; const p=at||curPos(id,t); return landUnder(t,p.x,p.y)+num(t.altB)+clamp(num(t.alt),0,FLY_MAX)/5; } // riders are as high as what carries them
-function flyFt(id,t,d=0){ const c=t&&t.on&&d<6&&tokens.get(t.on); return c?flyFt(t.on,c,d+1):Math.round(num(t&&t.alt)); }
-function tokStand(id,t,x,y){ const g=(terrList().length||draws.size)?standAt(x,y,tokW(t),tokH(t)):{z:0,by:null}, f=flyZ(id,t,0,{x,y}), up=f!=null&&f>g.z+.02; return {g:g.z,z:up?f:g.z,by:up?null:g.by,up}; }
+function flyZ(id,t,d=0,at){ const c=t&&t.on&&d<6&&tokens.get(t.on), own=num(t&&t.alt)>0?num(t.altB)+clamp(num(t.alt),0,FLY_MAX)/5:null;
+  if(c){ const m=flyZ(t.on,c,d+1); if(own==null) return m; const q=curPos(t.on,c); return (m!=null?m:standAt(q.x,q.y,tokW(c),tokH(c)).z)+own; } // riders are as high as what carries them, plus their own height above it
+  if(own==null) return null; const p=at||curPos(id,t); return landUnder(t,p.x,p.y)+own; }
+function flyFt(id,t,d=0){ const c=t&&t.on&&d<6&&tokens.get(t.on); return Math.round(num(t&&t.alt))+(c?flyFt(t.on,c,d+1):0); }
+const isBoatDraw=id=>{ const d=id&&draws.get(id); return !!d&&d.kind==='obj'&&(OBJS[d.obj]||{}).group==='Boats'; };
+function tokStand(id,t,x,y){ const g=(terrList().length||draws.size)?standAt(x,y,tokW(t),tokH(t)):{z:0,by:null}, f=flyZ(id,t,0,{x,y}), up=f!=null&&f>g.z+.02; return {g:g.z,z:up?f:g.z,by:up?null:g.by,up,on:up?(isBoatDraw(g.by)?g.by:null):g.by}; } // on: what carries it along when moved, also a ship it's hovering over
 function setAlt(id,ft){ const t=tokens.get(id); if(!t||!canEdit(t)) return; ft=clamp(Math.round(num(ft)/5)*5,0,FLY_MAX); const was=num(t.alt), nm=String(t.name||'Token').slice(0,24);
-  if(ft>0&&was<=0){ const g=standAt(num(t.x),num(t.y),tokW(t),tokH(t)).z-landUnder(t,num(t.x),num(t.y)); saveToken(id,{alt:ft,altB:Math.round(Math.max(0,g)*100)/100}); toast(`🪽 ${nm} takes off`); } else if(ft!==was){ const st=tokW(t)<1?.5:1; saveToken(id,{alt:ft,...(!ft&&!t.on&&snapFor(t)&&!standAt(num(t.x),num(t.y),tokW(t),tokH(t)).by?{x:Math.round(num(t.x)/st)*st,y:Math.round(num(t.y)/st)*st}:{})}); if(!ft) toast(`${nm} lands`); } }
+  if(ft>0&&was<=0){ const g=t.on&&tokens.has(t.on)?0:standAt(num(t.x),num(t.y),tokW(t),tokH(t)).z-landUnder(t,num(t.x),num(t.y)); saveToken(id,{alt:ft,altB:Math.round(Math.max(0,g)*100)/100}); toast(`🪽 ${nm} takes off`); } else if(ft!==was){ const st=tokW(t)<1?.5:1; saveToken(id,{alt:ft,...(!ft&&!t.on&&snapFor(t)&&!standAt(num(t.x),num(t.y),tokW(t),tokH(t)).by?{x:Math.round(num(t.x)/st)*st,y:Math.round(num(t.y)/st)*st}:{})}); if(!ft) toast(`${nm} lands`); } }
 function flyerAt(x,y){ let best=null; for(const [id,t] of tokens){ if(flyZ(id,t)==null||hiddenFromMe(t)||tokLook(t).includes('x')) continue; const p=curPos(id,t); if(x<p.x||x>p.x+tokW(t)||y<p.y||y>p.y+tokH(t)) continue; const s=tokStand(id,t,p.x,p.y); if(s.up&&(!best||s.z>best.z)) best={z:s.z,ft:flyFt(id,t)}; } return best; }
 function rulerDz(a,b){ const A=flyerAt(a.x,a.y), B=flyerAt(b.x,b.y); if(!A&&!B) return 0; const g=(F,p)=>F?F.z:deckAt(p.x,p.y).z; return Math.abs(g(A,a)-g(B,b)); } // only counts height when somebody is in the air
-function fillFly(u,t){ const box=u.fly; if(!box||box.contains(document.activeElement)&&document.activeElement.type==='range'&&box.dataset.hold) return; box.textContent=''; const id=u.id, can=canEdit(t), c=t.on&&tokens.get(t.on), ft=flyFt(id,t);
+function fillFly(u,t){ const box=u.fly; if(!box||box.contains(document.activeElement)&&document.activeElement.type==='range'&&box.dataset.hold) return; box.textContent=''; const id=u.id, can=canEdit(t), c=t.on&&tokens.get(t.on), ft=Math.round(num(t.alt));
   if(!can&&!ft) return; box.append(el('label',{text:'Flying'}));
-  if(c){ box.append(el('p',{class:'hint',style:'margin:0',text:ft?`${ft} ft up with ${String(c.name||'its mount').slice(0,24)}.`:`Flies when ${String(c.name||'its mount').slice(0,24)} does. Get off first to fly on its own.`})); return; }
   const say=v=>v?`🪽 ${v} ft up`:'On the ground', lab=el('div',{style:'font-weight:700;margin:0 0 4px',text:say(ft)}); box.append(lab); if(!can) return;
   const sl=el('input',{type:'range',min:'0',max:String(Math.max(120,Math.ceil(ft/60)*60)),step:'5','aria-label':'Height in feet'}); sl.value=ft; let tm=0; const put=()=>{ clearTimeout(tm); tm=0; setAlt(id,num(sl.value)); };
   sl.addEventListener('input',()=>{ box.dataset.hold='1'; lab.textContent=say(num(sl.value)); if(!tm) tm=setTimeout(put,140); }); sl.addEventListener('change',()=>{ delete box.dataset.hold; put(); fillToken(); });
   box.append(sl,el('div',{class:'chips',style:'margin-top:6px'},[['Land',0],['Hover',5],['10 ft',10],['30 ft',30],['60 ft',60],['120 ft',120]].map(([l,v])=>el('button',{class:'chip'+(ft===v?' on':''),text:l,onclick:()=>{ delete box.dataset.hold; setAlt(id,v); fillToken(); }}))),
-    el('p',{class:'hint',style:'margin:4px 0 0',text:'Keeps this height above the land, up and down hills. Over ships it stays level. High enough and it passes over walls and arches; low enough and it goes through the doorway.'})); }
+    el('p',{class:'hint',style:'margin:4px 0 0',text:c?`Hovers this high above ${String(c.name||'its mount').slice(0,24)} and moves with it.`:'Keeps this height above the land, up and down hills. Over a ship it stays level and moves with the ship. High enough and it passes over walls and arches; low enough and it goes through the doorway.'})); }
 /* ---------------- Walls and closed doors stop players' tokens. The DM can move anything anywhere ---------------- */
 const isDoorObj=d=>d.kind==='obj'&&(OBJS[d.obj]||{}).group==='Doors';
 function wallGaps(x0,y0,x1,y1,th){ // where doors and archways open this stretch of wall: [from, to, how high the opening is, the door]
@@ -3299,10 +3304,10 @@ function finishDrag(cancel){
   if(snapFor(tokens.get(d.id))){ const t=tokens.get(d.id); const s=num(t&&t.size,1); if(s<1){ x=Math.round(x*2)/2; y=Math.round(y*2)/2; } else { x=Math.round(x); y=Math.round(y); } if(!passWalls()&&t&&blockers().length) ({x,y}=settle(d.id,t,d.x,d.y,s<1?.5:1)); }
   x=Math.round(x*1000)/1000; y=Math.round(y*1000)/1000;
   const t=tokens.get(d.id), was=t&&t.on&&tokens.has(t.on)?t.on:null, now=t?mountAt(d.id,x,y):null, patch={x,y};
-  if(now!==was) patch.on=now;
+  if(now!==was){ patch.on=now; if(t&&num(t.alt)>0) patch.altB=0; }
   saveToken(d.id,patch);
   if(mode==='token'&&tokUI&&tokUI.id===d.id) fillToken(); // so 'Get on …' matches where it is now
-  if(now!==was&&t){ const nm=String(t.name||'Token').slice(0,24); if(now){ const c=tokens.get(now); toast(`🐎 ${nm} ${rideWord(c)[0]} ${String(c.name||'it').slice(0,24)}`); } else { const c=tokens.get(was); toast(`${nm} ${rideWord(c)[1]} ${String(c&&c.name||'').slice(0,24)}`); } }
+  if(now!==was&&t){ const nm=String(t.name||'Token').slice(0,24); if(now){ const c=tokens.get(now); toast(num(t.alt)>0?`🪽 ${nm} is hovering over ${String(c.name||'it').slice(0,24)} and moves with it`:`🐎 ${nm} ${rideWord(c)[0]} ${String(c.name||'it').slice(0,24)}`); } else { const c=tokens.get(was); toast(`${nm} ${rideWord(c)[1]} ${String(c&&c.name||'').slice(0,24)}`); } }
 }
 vp.addEventListener('wheel',e=>{
   e.preventDefault(); const r=vp.getBoundingClientRect();
@@ -3471,7 +3476,7 @@ function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').cl
   pbody.append(meTabs('view'),el('p',{class:'hint',style:'margin:0 0 12px',text:'These only change what this device shows. Everyone else keeps their own.'}),
     el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
     amDM()?el('div',{class:'sec',style:'margin-top:14px'},[el('label',{class:'tog'},[el('span',{},[el('b',{text:'Let me move things through walls'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Just you, the DM. Players are always stopped.'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=dmGhost; c.addEventListener('change',()=>setGhost(c.checked)); return c; })()])]):'',
-    el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Camera angle'}),(()=>{ const row=el('div',{class:'chips'}), opts=[['Top view',TILT_TOP],['Normal',TILT_STD],['Low',TILT_MAX]], sl=el('input',{type:'range',id:'tiltRange',min:String(TILT_TOP),max:String(TILT_MAX),step:'1',style:'margin-top:10px'}); sl.value=cam.tilt;
+    el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Camera angle'}),(()=>{ const row=el('div',{class:'chips'}), opts=[['Top view',TILT_TOP],['Normal',TILT_STD],['Low',TILT_LOW],['Eye level',TILT_MAX]], sl=el('input',{type:'range',id:'tiltRange',min:String(TILT_TOP),max:String(TILT_MAX),step:'1',style:'margin-top:10px'}); sl.value=cam.tilt;
       const mark=()=>[...row.children].forEach((b,i)=>b.classList.toggle('on',Math.abs(cam.tilt-opts[i][1])<1.5)); for(const [l,v] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setCam({tilt:v}); sl.value=v; mark(); }})); sl.addEventListener('input',()=>{ setCam({tilt:+sl.value}); mark(); }); sl.addEventListener('sync',mark); mark(); return el('div',{},[row,sl]); })(),el('p',{class:'hint',style:'margin:6px 0 0',text:'On a touch screen, slide two fingers up or down on the map. On a computer, hold Shift and drag up or down, or use the ↑ and ↓ keys. T is top view.'})]),
     el('p',{class:'hint',style:'margin:14px 0 0',text:'Plants, lighting, reflections, weather and spell effects are automatic. If this device starts to struggle, the map drops the heaviest extras by itself.'})); }
 function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').classList.add('on'); const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
@@ -6271,7 +6276,7 @@ function tokLamps(){ // carried lights really light what's around them; the near
   const r=vp.getBoundingClientRect(), f=flatXY(r.left+r.width/2,r.top+r.height/2), q=toCells(f.x,f.y), k={night:1.35,dusk:1,gloomy:1}[moodNow()]||.55; L.sort((a,b)=>Math.hypot(a.x-q.x,-a.y-q.y)-Math.hypot(b.x-q.x,-b.y-q.y)); const now=performance.now();
   G3.lamps.forEach((l,i)=>{ const a=L[i]; if(!a||a.r<=0){ l.intensity=0; return; } l.color.set(a.c); l.position.set(a.x,a.y,a.z); l.distance=a.r*2.6+1; l.intensity=clamp(4+a.r*a.r*1.1,4,60)*k*(CALM()?1:1+.05*Math.sin(now*.009+i*2)+.03*Math.sin(now*.023+i)); }); }
 function g3Tokens(){ G3.tokBusy=false; G3.tokLit=[]; g3Tokens0(); tokLamps(); }
-function g3Tokens0(){ const T=G3.T, seen=new Set(), c=game.cell, t0on=pov&&tokens.get(pov.id)?tokens.get(pov.id).on:null;
+function g3Tokens0(){ const T=G3.T, seen=new Set(), c=game.cell, t0on=pov&&tokens.get(pov.id)&&!(num(tokens.get(pov.id).alt)>0)?tokens.get(pov.id).on:null;
   for(const e of tokLayer.children){ if(!e.classList.contains('tok')) continue; const id=e.dataset.id, t=tokens.get(id); if(!t) continue; seen.add(id);
     let m=G3.tokMeshes.get(id); const vis=e.style.display!=='none';
     if(!m){ const geo=new T.BufferGeometry(); geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(12),3)); geo.setAttribute('uv',new T.Float32BufferAttribute([0,1,1,1,1,0,0,0],2)); geo.setIndex([0,3,2,0,2,1]);
@@ -6308,7 +6313,7 @@ function g3Render(){
   const S2C=new T.Matrix4().set(...rx.map((v,i)=>v*2/W-rw[i]), ...ry.map((v,i)=>-v*2/H+rw[i]), ...rw.map((v,i)=>Az*v+(i===3?Bz:0)), ...rw);
   camera.projectionMatrix.multiplyMatrices(S2C,Bm); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   // trees/boulders turn to face you
-  if(pov) povCamera(camera,W,H);
+  if(pov) povCamera(camera,W,H); else lowSky(W,H); g3Pics();
   const a=VR()*Math.PI/180, R=new T.Vector3(Math.cos(a),Math.sin(a),0);
   for(const b of G3.bills){ const u=b.userData; b.matrixAutoUpdate=false; b.matrix.makeBasis(R,new T.Vector3(0,0,1),R.clone().cross(new T.Vector3(0,0,1))); b.matrix.setPosition(u.bx,-u.by,u.bh/2-u.sink); b.matrixWorldNeedsUpdate=true; }
   { const on=!!game.fog&&!seeThrough(), fk=on?fogVer:-1; for(const f of G3.fogList){ if(f.fk!==fk){ f.fk=fk; f.vis=!on||!drawFogged(f.d); } f.o.visible=f.vis; } }
@@ -6569,17 +6574,17 @@ function pbrTex(kind){ const T=G3.T, key='pbr:'+kind; if(G3.texCache.has(key)) r
   const mk=(url,srgb,px)=>{ const c=document.createElement('canvas'); c.width=c.height=1; const g=c.getContext('2d'); g.fillStyle=px; g.fillRect(0,0,1,1); const t=new T.Texture(c); t.wrapS=t.wrapT=T.RepeatWrapping; t.anisotropy=LOWFX?4:8; if(srgb) t.colorSpace=T.SRGBColorSpace; t.needsUpdate=true; // plain colour until the picture arrives
     const load=n=>{ const im=new Image(); im.decoding='async'; im.onload=()=>{ t.dispose(); t.image=im; t.needsUpdate=true; if(G3) draw3dSoon(); }; im.onerror=()=>{ if(n<4) setTimeout(()=>load(n+1),1500*n); }; im.src=url; }; load(1); return t; };
   const o={c:mk('/tex/'+kind+'.webp?1',true,PBR[kind].avg),n:mk('/tex/'+kind+'-n.jpg?1',false,'rgb(128,128,200)')}; o.dispose=()=>{ o.c.dispose(); o.n.dispose(); }; G3.texCache.set(key,o); return o; }
-function pbrU(){ return G3.pbrU||(G3.pbrU={pView:{value:new G3.T.Vector3(0,-.7,.7)},pSun:{value:new G3.T.Vector3(-.45,-.62,.95).normalize()},pQ:{value:1},pWet:{value:0},pEye:{value:new G3.T.Vector4(0,0,0,0)},pHaze:{value:new G3.T.Color(1,1,1)}}); }
-function pbrFrame(){ const u=pbrU(), a=VR()*Math.PI/180, ti=Math.min(80,VT())*Math.PI/180, w=weatherNow(); if(pov&&pov.eye){ u.pEye.value.set(...pov.eye,1); u.pHaze.value.setStyle(povSky()[1]); } else u.pEye.value.w=0; u.pView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.pQ.value=gfxQ<1&&!g3Lite?1:0; u.pWet.value=w==='rain'?.8:w==='storm'?1:0; }
+function pbrU(){ return G3.pbrU||(G3.pbrU={pView:{value:new G3.T.Vector3(0,-.7,.7)},pSun:{value:new G3.T.Vector3(-.45,-.62,.95).normalize()},pQ:{value:1},pWet:{value:0},pEye:{value:new G3.T.Vector4(0,0,0,0)},pHaze:{value:new G3.T.Color(1,1,1)},pHz:{value:new G3.T.Vector2(6,.016)}}); }
+function pbrFrame(){ const u=pbrU(), a=VR()*Math.PI/180, ti=Math.min(80,VT())*Math.PI/180, w=weatherNow(); if(pov&&pov.eye){ u.pEye.value.set(...pov.eye,1); u.pHaze.value.setStyle(povSky()[1]); u.pHz.value.set(6,.016); } else if(G3.low){ const k=clamp((cam.tilt-TILT_LOW)/8,0,1); u.pEye.value.set(...G3.low.eye,1); u.pHaze.value.setStyle(povSky()[1]); u.pHz.value.set(Math.max(42,G3.low.D*1.7),k*.35/Math.max(60,G3.low.D)); } else u.pEye.value.w=0; u.pView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.pQ.value=gfxQ<1&&!g3Lite?1:0; u.pWet.value=w==='rain'?.8:w==='storm'?1:0; }
 const NOISE2='float gHs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\nfloat gVn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(gHs(i),gHs(i+vec2(1.0,0.0)),f.x),mix(gHs(i+vec2(0.0,1.0)),gHs(i+vec2(1.0,1.0)),f.x),f.y); }\n';
 const GRID_GLSL='vec2 gf=max(fwidth(gridP),vec2(0.0001)), gg=abs(fract(gridP-0.5)-0.5)/gf; float gw=clamp(0.013/max(gf.x,gf.y),1.3,4.0), gd=min(gg.x,gg.y), gFd=1.0-smoothstep(0.2,0.6,max(gf.x,gf.y)), gl=(1.0-smoothstep(gw*0.45,gw,gd))*gFd;\n'; // lines get a little thicker as you zoom in
 function g3GridU(){ if(!G3.gridU) G3.gridU={value:0}; const myG=num(localStorage.getItem('myGrid')??1,1); G3.gridU.value=game.grid?Math.min(.85,num(game.gridAlpha,.35)*myG*1.1):0; return G3.gridU; }
 function pbrGround(kind,opt){ // flat ground: depth you can see into, shadows between the stones, light that follows the surface
   const T=G3.T, K=PBR[kind], tx=pbrTex(kind), U=pbrU(), light=kind==='cobble'||kind==='stone', pom=POM_KINDS[kind]?(LOWFX?12:22):0;
   const m=new T.MeshStandardMaterial({color:0xffffff,roughness:K.rough,metalness:0,depthFunc:opt&&opt.transparent?T.LessEqualDepth:T.AlwaysDepth,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc,...(opt||{})}); m.defines={...m.defines,POM:pom,SHD:LOWFX?5:9,...(K.mix?{MIXT:1}:{})};
-  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,{uGrid:g3GridU(),pC:{value:tx.c},pN:{value:tx.n},pTile:{value:K.tile},pDeep:{value:K.deep},pNor:{value:K.nor},pView:U.pView,pSun:U.pSun,pQ:U.pQ,pWet:U.pWet,pEye:U.pEye,pHaze:U.pHaze});
+  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,{uGrid:g3GridU(),pC:{value:tx.c},pN:{value:tx.n},pTile:{value:K.tile},pDeep:{value:K.deep},pNor:{value:K.nor},pView:U.pView,pSun:U.pSun,pQ:U.pQ,pWet:U.pWet,pEye:U.pEye,pHaze:U.pHaze,pHz:U.pHz});
     sh.vertexShader='varying vec3 vGW; uniform vec3 pView; uniform vec4 pEye;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vGW=(modelMatrix*vec4(position,1.0)).xyz;').replace('#include <fog_vertex>','#include <fog_vertex>\n vViewPosition=pEye.w>0.5?pEye.xyz-vGW:pView*100.0;');
-    sh.fragmentShader='varying vec3 vGW; uniform float uGrid,pTile,pDeep,pNor,pQ,pWet; uniform vec3 pView,pSun,pHaze; uniform vec4 pEye; uniform sampler2D pC,pN;\n'+NOISE2+sh.fragmentShader.replace('#include <map_fragment>',`
+    sh.fragmentShader='varying vec3 vGW; uniform float uGrid,pTile,pDeep,pNor,pQ,pWet; uniform vec3 pView,pSun,pHaze; uniform vec2 pHz; uniform vec4 pEye; uniform sampler2D pC,pN;\n'+NOISE2+sh.fragmentShader.replace('#include <map_fragment>',`
  vec2 pU=vGW.xy/pTile, pdx=dFdx(pU), pdy=dFdy(pU); float pTx=max(length(pdx),length(pdy))*1024.0, pNear=1.0-smoothstep(2.5,8.0,pTx), pSh=1.0;
  #if POM>0
  if(pQ>0.5&&pNear>0.01){ vec3 pVd=pEye.w>0.5?normalize(pEye.xyz-vGW):pView; vec2 pV=pVd.xy/max(pVd.z,0.3)*(pDeep/pTile)*pNear; float st=1.0/float(POM), L=1.0, pL=1.0, h=textureGrad(pN,pU,pdx,pdy).b, ph=h; vec2 q=pU;
@@ -6595,7 +6600,7 @@ function pbrGround(kind,opt){ // flat ground: depth you can see into, shadows be
      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(1.0,roughnessFactor,smoothstep(0.2,0.8,pH)); roughnessFactor=mix(roughnessFactor,mix(0.12,0.4,pH),pWet*0.85);')
      .replace('#include <normal_fragment_maps>','normal=normalize(vec3(pNr*pNor*(1.0-0.35*pWet),sqrt(max(0.08,1.0-dot(pNr,pNr)))));')
      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.directDiffuse*=pSh; reflectedLight.directSpecular*=pSh; reflectedLight.indirectDiffuse*=mix(1.0,mix(0.5,1.06,smoothstep(0.0,0.7,pH)),1.0-smoothstep(6.0,18.0,pTx)*0.6);')
-     .replace('#include <tonemapping_fragment>',' if(pEye.w>0.5) gl_FragColor.rgb=mix(gl_FragColor.rgb,pHaze,1.0-exp(-max(0.0,length(pEye.xyz-vGW)-6.0)*0.016));\n#include <tonemapping_fragment>'); };
+     .replace('#include <tonemapping_fragment>',' if(pEye.w>0.5) gl_FragColor.rgb=mix(gl_FragColor.rgb,pHaze,1.0-exp(-max(0.0,length(pEye.xyz-vGW)-pHz.x)*pHz.y));\n#include <tonemapping_fragment>'); };
   m.customProgramCacheKey=()=>'pbrg2'+(light?'L':''); return m; }
 function gndMat(kind,hid){ const k='gnd:'+kind+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k); const m=pbrGround(PBR[kind]?kind:'dirt',{transparent:hid,opacity:hid?.5:1}); G3.matCache.set(k,m); return m; }
 function gndGeo(d){ const T=G3.T, o=outlinePts(d); let geo;
@@ -6648,7 +6653,7 @@ function waterAt(x,y){ const G=scatterGrid; if(G){ const ix=Math.floor((x-G.x0)*
 function boatWet(d,dx,dy){ const F=objFrame(d), hull=objPrims(d).find(p=>p.label); if(!hull) return false; let len=0; for(const q of hull.pts) len=Math.max(len,Math.abs(q[1])); let n=0; for(const k of [-.6,-.3,0,.3,.6]) if(waterAt(F.ax+(dx||0)+F.fx*k*len*F.s,F.ay+(dy||0)+F.fy*k*len*F.s)) n++; return n>=3; }
 function boatSink(d){ const o=OBJS[d.obj]; if(!o||o.group!=='Boats'||!boatWet(d)) return 0; const hull=objPrims(d).find(p=>p.label); return hull.h*.25*objFrame(d).s; }
 function g3Animate(){ const T=G3.T, a=drawAct&&drawAct.move?drawAct:null, now=performance.now()/1000; let busy=false; G3.tokOff=null;
-  if(a&&!a.ride){ a.ride=new Set(); const ids=new Set(a.ids); for(const [tid,t] of tokens){ const dk=tokStand(tid,t,num(t.x),num(t.y)); if(dk.by&&ids.has(dk.by)) a.ride.add(tid); } for(const tid of [...a.ride]) for(const r of riders(tid)) a.ride.add(r); }
+  if(a&&!a.ride){ a.ride=new Set(); const ids=new Set(a.ids); for(const [tid,t] of tokens){ const dk=tokStand(tid,t,num(t.x),num(t.y)); if(dk.on&&ids.has(dk.on)) a.ride.add(tid); } for(const tid of [...a.ride]) for(const r of riders(tid)) a.ride.add(r); }
   if(a) G3.tokOff={ids:a.ride,dx:a.rx??a.dx,dy:a.ry??a.dy};
   for(const o of G3.objs||[]){ let dx=0, dy=0; if(a&&a.ids.includes(o.id)){ dx=a.rx??a.dx; dy=a.ry??a.dy; }
     const x=o.F.ax+dx, y=o.F.ay+dy; let dz=(dx||dy)&&!a.area?terrainZ(x,y)-terrainZ(o.F.ax,o.F.ay):0, roll=0;
@@ -6724,9 +6729,9 @@ function terrainSection(sel){ const carve=sel?!!sel.cv:terrCarving(), slider=(mi
 function terrMat(kind,hid){ const T=G3.T, same=kind==='same'&&scatterGrid&&scatterGrid.cv, k='terr:'+(same?'same'+scatterKey:kind)+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k);
   let map=null; if(same){ map=new T.CanvasTexture(scatterGrid.cv); map.colorSpace=T.SRGBColorSpace; map.flipY=false; } const sk=PBR[kind]?kind:'grass', K=PBR[sk], tx=same?pbrTex('dirt'):pbrTex(sk), rk=pbrTex('stone'), U=pbrU();
   const m=new T.MeshStandardMaterial({map,roughness:K.rough,vertexColors:true,side:T.DoubleSide,transparent:hid,opacity:hid?.6:1}); if(same) m.defines={...m.defines,SAMEG:1};
-  const tint=new T.Color(...(kind==='sand'?[1.5,1.2,.85]:kind==='stone'||kind==='snow'?[1,1,1.02]:[1.02,.95,.86])); m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,{uGrid:g3GridU(),pC:{value:tx.c},pN:{value:tx.n},rC:{value:rk.c},rN:{value:rk.n},uRockTint:{value:tint},pTile:{value:K.tile},pNor:{value:K.nor},pView:U.pView,pWet:U.pWet,pEye:U.pEye,pHaze:U.pHaze});
+  const tint=new T.Color(...(kind==='sand'?[1.5,1.2,.85]:kind==='stone'||kind==='snow'?[1,1,1.02]:[1.02,.95,.86])); m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,{uGrid:g3GridU(),pC:{value:tx.c},pN:{value:tx.n},rC:{value:rk.c},rN:{value:rk.n},uRockTint:{value:tint},pTile:{value:K.tile},pNor:{value:K.nor},pView:U.pView,pWet:U.pWet,pEye:U.pEye,pHaze:U.pHaze,pHz:U.pHz});
     sh.vertexShader='varying vec3 vTW; varying vec3 vTN; attribute float aEdge; varying float vEdge; uniform vec3 pView; uniform vec4 pEye;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTW=(modelMatrix*vec4(position,1.0)).xyz; vTN=normalize(mat3(modelMatrix)*normal); vEdge=aEdge;').replace('#include <fog_vertex>','#include <fog_vertex>\n vViewPosition=pEye.w>0.5?pEye.xyz-vTW:pView*100.0;');
-    sh.fragmentShader='varying vec3 vTW; varying vec3 vTN; varying float vEdge; uniform float uGrid,pTile,pNor,pWet; uniform vec4 pEye; uniform vec3 pHaze; uniform sampler2D pC,pN,rC,rN; uniform vec3 uRockTint;\n'+NOISE2+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    sh.fragmentShader='varying vec3 vTW; varying vec3 vTN; varying float vEdge; uniform float uGrid,pTile,pNor,pWet; uniform vec4 pEye; uniform vec3 pHaze; uniform vec2 pHz; uniform sampler2D pC,pN,rC,rN; uniform vec3 uRockTint;\n'+NOISE2+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
  if(vEdge<0.17){ float tDn=gHs(floor(vTW.xy*16.0))*0.55+gVn(vTW.xy*4.0)*0.45; if(smoothstep(0.035,0.17,vEdge)<=tDn) discard; }
  vec3 tAn=abs(normalize(vTN)); float tMv=gVn(vTW.xy*0.31)*0.6+gVn(vTW.xy*1.3+7.0)*0.4; vec4 tN0=texture2D(pN,vTW.xy/pTile);
  #ifndef SAMEG
@@ -6739,7 +6744,7 @@ function terrMat(kind,hid){ const T=G3.T, same=kind==='same'&&scatterGrid&&scatt
      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,mix(0.15,0.45,tH),pWet*0.8);')
      .replace('#include <normal_fragment_maps>','normal=normalize(normal+tDl);')
      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.indirectDiffuse*=mix(0.55,1.05,smoothstep(0.0,0.7,tH));')
-     .replace('#include <tonemapping_fragment>',' if(pEye.w>0.5) gl_FragColor.rgb=mix(gl_FragColor.rgb,pHaze,1.0-exp(-max(0.0,length(pEye.xyz-vTW)-6.0)*0.016));\n#include <tonemapping_fragment>'); g3FogCut(sh,'vTW'); };
+     .replace('#include <tonemapping_fragment>',' if(pEye.w>0.5) gl_FragColor.rgb=mix(gl_FragColor.rgb,pHaze,1.0-exp(-max(0.0,length(pEye.xyz-vTW)-pHz.x)*pHz.y));\n#include <tonemapping_fragment>'); g3FogCut(sh,'vTW'); };
   m.customProgramCacheKey=()=>'terr8'; G3.matCache.set(k,m); return m; }
 function g3BuildTerrain(){ const T=G3.T; if(G3.terr){ G3.scene.remove(G3.terr); G3.terr.traverse(o=>o.geometry&&o.geometry.dispose()); } const grp=new T.Group(); G3.terr=grp; G3.scene.add(grp); G3.terrFog=[]; const L=terrList(); let n=0;
   if(G3.terrAux){ G3.scene.remove(G3.terrAux); G3.terrAux.traverse(o=>o.geometry&&o.geometry.dispose()); } const aux=new T.Group(); G3.terrAux=aux; G3.scene.add(aux);
@@ -6909,13 +6914,24 @@ function povEnter(id){ const t=tokens.get(id); if(!t) return; if(!g3Ready()) ret
   ov.addEventListener('wheel',e=>{ e.preventDefault(); if(pov){ pov.fov=clamp(pov.fov*(e.deltaY>0?1.08:.93),25,95); draw3dSoon(); } },{passive:false});
   pov.key=e=>{ if(!pov) return; const k=e.key.toLowerCase(), a={arrowleft:[-40,0],a:[-40,0],arrowright:[40,0],d:[40,0],arrowup:[0,-30],w:[0,-30],arrowdown:[0,30],s:[0,30]}[k]; if(e.key==='Escape'){ povExit(); } else if(a) look(...a); else return; e.preventDefault(); e.stopPropagation(); };
   addEventListener('keydown',pov.key,true); const x=el('button',{id:'povx','aria-label':'Back to the map',title:'Back to the map',onclick:povExit}); x.innerHTML=$('#bPov').innerHTML; document.body.append(ov,bar,x); draw3dSoon(); }
-function povExit(){ if(!pov) return; removeEventListener('keydown',pov.key,true); pov=null; document.body.classList.remove('pov'); for(const i of ['povui','povbar','povx']){ const e=document.getElementById(i); if(e) e.remove(); } if(G3&&G3.canvas) G3.canvas.style.background=''; render(); draw3dSoon(); }
+function povExit(){ if(!pov) return; removeEventListener('keydown',pov.key,true); pov=null; document.body.classList.remove('pov'); for(const i of ['povui','povbar','povx']){ const e=document.getElementById(i); if(e) e.remove(); } if(G3&&G3.canvas){ G3.canvas.style.background=''; G3.skyV=''; } render(); draw3dSoon(); }
+function skyPaint(hy,H){ const S=povSky(), v=`linear-gradient(to bottom,${S[0]} ${(hy-H*.9).toFixed(0)}px,${S[1]} ${hy.toFixed(0)}px,${S[1]} 100%)`; if(G3.skyV!==v){ G3.skyV=v; G3.canvas.style.background=v; } }
+function lowSky(W,H){ G3.low=null; if(!skyOn()){ if(G3.skyV){ G3.skyV=''; G3.canvas.style.background=''; } return; } const t=cam.tilt*Math.PI/180, a=cam.rot*Math.PI/180, P=camP(W,H), D=P/pxSq(), f=flatXY(...(r=>[r.left+W/2,r.top+H/2])(vp.getBoundingClientRect())), q=toCells(f.x,f.y);
+  G3.low={eye:[q.x+Math.sin(a)*Math.sin(t)*D,-(q.y+Math.cos(a)*Math.sin(t)*D),Math.cos(t)*D],D}; skyPaint(H/2-P/Math.tan(t),H); }
+// uploaded map pictures as part of the 3D scene, for the views where the horizon shows (from above, the page itself shows them)
+function g3Pics(){ const T=G3.T, on=skyOn()&&maps.size>0; if(!on){ if(G3.pics) G3.pics.visible=false; return; } const L=[...maps.entries()].filter(([id,m])=>okMap(m)&&mapEls.get(id)&&mapEls.get(id).firstChild.complete&&mapEls.get(id).firstChild.naturalWidth).sort((a,b)=>num(a[1].z)-num(b[1].z)), key=L.map(([id,m])=>[id,mapEls.get(id).firstChild.src.slice(-60),m.x,m.y,m.w,m.h].join()).join(';');
+  if(!G3.pics){ G3.pics=new T.Group(); G3.scene.add(G3.pics); G3.picTex=new Map(); } G3.pics.visible=true; if(G3.picKey===key) return; G3.picKey=key; for(const c of [...G3.pics.children]){ G3.pics.remove(c); c.geometry.dispose(); c.material.dispose(); } const used=new Set();
+  L.forEach(([id,m],i)=>{ const im=mapEls.get(id).firstChild; used.add(im.src); let tx=G3.picTex.get(im.src); if(!tx){ let src=im; const mx=Math.min(LOWFX?2048:4096,G3.renderer.capabilities.maxTextureSize), k=mx/Math.max(im.naturalWidth,im.naturalHeight); if(k<1){ src=document.createElement('canvas'); src.width=Math.round(im.naturalWidth*k); src.height=Math.round(im.naturalHeight*k); src.getContext('2d').drawImage(im,0,0,src.width,src.height); } tx=new T.Texture(src); tx.colorSpace=T.SRGBColorSpace; tx.anisotropy=LOWFX?4:8; tx.needsUpdate=true; G3.picTex.set(im.src,tx); }
+    const mt=new T.MeshStandardMaterial({map:tx,roughness:1,metalness:0,depthFunc:T.AlwaysDepth}), U=pbrU(); mt.customProgramCacheKey=()=>'pic1'; mt.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,{uGrid:g3GridU(),pEye:U.pEye,pHaze:U.pHaze,pHz:U.pHz}); sh.vertexShader='varying vec3 vGW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vGW=(modelMatrix*vec4(position,1.0)).xyz;');
+      sh.fragmentShader='varying vec3 vGW; uniform float uGrid; uniform vec4 pEye; uniform vec3 pHaze; uniform vec2 pHz;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n vec2 gridP=vGW.xy; '+GRID_GLSL+'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.0),min(gl*uGrid*1.4,0.8));').replace('#include <tonemapping_fragment>',' if(pEye.w>0.5) gl_FragColor.rgb=mix(gl_FragColor.rgb,pHaze,1.0-exp(-max(0.0,length(pEye.xyz-vGW)-pHz.x)*pHz.y));\n#include <tonemapping_fragment>'); };
+    const q=new T.Mesh(new T.PlaneGeometry(+m.w,+m.h).translate(+m.x+ +m.w/2,-(+m.y+ +m.h/2),0),mt); q.receiveShadow=true; q.renderOrder=-5.94+i*.0005; q.frustumCulled=false; G3.pics.add(q); });
+  for(const [k,t] of G3.picTex) if(!used.has(k)){ t.dispose(); G3.picTex.delete(k); } }
 function povCamera(camera,W,H){ const T=G3.T, t=tokens.get(pov.id); if(!t||hiddenFromMe(t)){ setTimeout(povExit,0); toast('That character left the map.'); return; }
   const d=remoteDrag.get(pov.id), px=d&&Number.isFinite(d.x)?d.x:num(t.x), py=d&&Number.isFinite(d.y)?d.y:num(t.y), w=tokW(t), h=tokH(t), z=tokStand(pov.id,t,px,py).z+Math.max(.35,h*.9), a=pov.yaw*Math.PI/180, p=pov.pitch*Math.PI/180;
   const eye=new T.Vector3(px+w/2,-(py+h/2),z), dir=new T.Vector3(-Math.sin(a)*Math.cos(p),Math.cos(a)*Math.cos(p),Math.sin(p)); pov.eye=[eye.x,eye.y,eye.z];
   const V=new T.Matrix4().lookAt(eye,eye.clone().add(dir),new T.Vector3(0,0,1)); V.setPosition(eye); V.invert(); const f=1/Math.tan(pov.fov*Math.PI/360), n=.04, far=900, asp=W/H;
   camera.projectionMatrix.set(f/asp,0,0,0, 0,f,0,0, 0,0,-(far+n)/(far-n),-2*far*n/(far-n), 0,0,-1,0).multiply(V); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-  const S=povSky(), hy=clamp(H/2+Math.tan(p)*f*H/2,-H*4,H*5); G3.canvas.style.background=`linear-gradient(to bottom,${S[0]} ${(hy-H*.9).toFixed(0)}px,${S[1]} ${hy.toFixed(0)}px,${S[1]} 100%)`; }
+  skyPaint(clamp(H/2+Math.tan(p)*f*H/2,-H*4,H*5),H); }
 let placer=null;
 function pickAt(px,py){ // the square under a finger, following hills and decks in 3D (pixels on screen in, squares out)
   const f=flatXY(px,py), q=toCells(f.x,f.y), cv=G3&&G3.renderer&&G3.renderer.domElement;
