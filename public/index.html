@@ -3116,6 +3116,12 @@ document.addEventListener('keydown',e=>{
   if(!e.metaKey&&!e.ctrlKey&&!e.altKey){ const k=e.key.toLowerCase(); if(k==='q'){ setCam({rot:cam.rot-15}); return; } if(k==='e'){ setCam({rot:cam.rot+15}); return; } if(k==='n'){ setCam({rot:0}); return; } if(k==='t'){ setCam({tilt:cam.tilt<20?TILT_STD:TILT_TOP}); return; } }
   if((e.key==='r'||e.key==='R')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(multi.size||selected)) rotateBy(multi.size?[...multi]:[selected],e.shiftKey?-45:45);
 });
+// ↑ ↓ tip the camera, the keyboard's version of sliding two fingers: hold for a smooth tilt, tap for a small step
+let tiltKey=null; function tiltStop(){ if(tiltKey){ cancelAnimationFrame(tiltKey.raf); tiltKey=null; } }
+function tiltGo(dir){ if(tiltKey&&tiltKey.dir===dir) return; tiltStop(); const to=v=>{ setCam({tilt:v}); const sl=document.getElementById('tiltRange'); if(sl){ sl.value=cam.tilt; sl.dispatchEvent(new Event('sync')); } }; to(cam.tilt+dir*3); const k=tiltKey={dir,last:performance.now(),t0:performance.now(),raf:0};
+  const step=now=>{ if(tiltKey!==k) return; const dt=Math.min(.05,(now-k.last)/1000); k.last=now; if(now-k.t0>180) to(cam.tilt+dir*42*dt); k.raf=requestAnimationFrame(step); }; k.raf=requestAnimationFrame(step); }
+document.addEventListener('keydown',e=>{ if((e.key!=='ArrowUp'&&e.key!=='ArrowDown')||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||pov||sheetId||!roomCode||$('#lobby').style.display==='flex') return; if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName)) return; e.preventDefault(); tiltGo(e.key==='ArrowUp'?1:-1); });
+document.addEventListener('keyup',e=>{ if(e.key==='ArrowUp'||e.key==='ArrowDown') tiltStop(); }); window.addEventListener('blur',tiltStop);
 window.addEventListener('resize',()=>{ if(!fitted) fit(); });
 
 /* ---------------- measuring: drag anywhere for distance; everyone sees your ruler ---------------- */
@@ -3243,7 +3249,7 @@ function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').cl
   pbody.append(meTabs('view'),el('p',{class:'hint',style:'margin:0 0 12px',text:'These only change what this device shows. Everyone else keeps their own.'}),
     el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
     el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Camera angle'}),(()=>{ const row=el('div',{class:'chips'}), opts=[['Top view',TILT_TOP],['Normal',TILT_STD],['Low',TILT_MAX]], sl=el('input',{type:'range',id:'tiltRange',min:String(TILT_TOP),max:String(TILT_MAX),step:'1',style:'margin-top:10px'}); sl.value=cam.tilt;
-      const mark=()=>[...row.children].forEach((b,i)=>b.classList.toggle('on',Math.abs(cam.tilt-opts[i][1])<1.5)); for(const [l,v] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setCam({tilt:v}); sl.value=v; mark(); }})); sl.addEventListener('input',()=>{ setCam({tilt:+sl.value}); mark(); }); mark(); return el('div',{},[row,sl]); })(),el('p',{class:'hint',style:'margin:6px 0 0',text:'On a touch screen, slide two fingers up or down on the map. On a keyboard, T switches top view.'})]),
+      const mark=()=>[...row.children].forEach((b,i)=>b.classList.toggle('on',Math.abs(cam.tilt-opts[i][1])<1.5)); for(const [l,v] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setCam({tilt:v}); sl.value=v; mark(); }})); sl.addEventListener('input',()=>{ setCam({tilt:+sl.value}); mark(); }); sl.addEventListener('sync',mark); mark(); return el('div',{},[row,sl]); })(),el('p',{class:'hint',style:'margin:6px 0 0',text:'On a touch screen, slide two fingers up or down on the map. On a keyboard, hold ↑ or ↓, or press T for top view.'})]),
     ...(roomCode?[el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Character’s view'}),(()=>{ const L=povChoices(); return L.length?el('div',{class:'chips'},L.map(([id,t])=>el('button',{class:'chip',text:'👁 '+String(t.name||'Character').slice(0,20),onclick:()=>povEnter(id)}))):el('p',{class:'hint',style:'margin:0',text:'Put your character on the map first.'}); })(),el('p',{class:'hint',style:'margin:6px 0 0',text:'See the map through their eyes. Drag to look around.'})])]:[]),
     el('p',{class:'hint',style:'margin:14px 0 0',text:'Plants, lighting, reflections, weather and spell effects are automatic. If this device starts to struggle, the map drops the heaviest extras by itself.'})); }
 function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').classList.add('on'); const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
@@ -3261,6 +3267,7 @@ function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').cla
     ...row(or(K('Q'),K('E')),'Turn the map left or right'),
     ...row(K('Shift','scroll'),'Turn the map (twist two fingers on a touch screen)'),
     ...row(K('N'),'Back to north (or tap the compass)'),
+    ...row(or(K('↑'),K('↓')),'Tilt the camera: ↑ toward eye level, ↓ toward straight down. Hold it to keep going (slide two fingers on a touch screen)'),
     ...row(K('T'),'Top view on or off'),
     el('h4',{text:'Tokens'}),
     ...row(K(OPT,'drag'),'Move freely — no snapping to squares'),
