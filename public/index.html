@@ -2874,6 +2874,8 @@ vp.addEventListener('pointerdown',e=>{
     fogPending=null; if(fogStroke){ fogStroke=null; fogEnd(); } if(fogBoxDrag){ fogBoxDrag.el.remove(); fogBoxDrag=null; } calibDrag=null; if(mapDrag){ mapDrag=null; render(); } }
   if(ptrs.size===1&&e.pointerType==='mouse'&&(e.button===1||spaceHeld||(e.button===2&&(mode==='env'||mode==='fog'||mode==='cast'||measuring||!(e.target.closest&&e.target.closest('.tok')))))){
     clearTimeout(lpTimer); gesture={type:'pan',pid:e.pointerId,sx:e.clientX,sy:e.clientY,tx:view.tx,ty:view.ty,moved:true}; document.body.classList.add('panning'); return; } // right-drag, middle-drag or Space+drag: move the map with any tool
+  if(ptrs.size===1&&e.pointerType==='mouse'&&e.button===0&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!(e.target.closest&&e.target.closest('.rot'))){ // Shift + drag tips the camera with any tool; a plain Shift + click still picks tokens for a group
+    clearTimeout(lpTimer); const te=pickTok(e); gesture={type:'tilt',pid:e.pointerId,y0:e.rawY??e.clientY,x0:e.rawX??e.clientX,t0:cam.tilt,tok:te?te.dataset.id:null,moved:false}; return; }
   if(ptrs.size===1&&lassoOn){ gesture=null; clearTimeout(lpTimer); lassoDown(e.pointerId,toCells(e.clientX,e.clientY)); return; }
   if(ptrs.size===1&&measuring){
     gesture=null; clearTimeout(lpTimer); const a=rulerPoint(toCells(e.clientX,e.clientY));
@@ -2983,6 +2985,7 @@ vp.addEventListener('pointermove',e=>{
     return;
   }
   if(!gesture) return;
+  if(gesture.type==='tilt'&&gesture.pid===e.pointerId){ const g=gesture, dy=(e.rawY??e.clientY)-g.y0; if(!g.moved&&Math.hypot(dy,(e.rawX??e.clientX)-g.x0)<5) return; g.moved=true; setCam({tilt:g.t0-dy*.16}); const sl=document.getElementById('tiltRange'); if(sl){ sl.value=cam.tilt; sl.dispatchEvent(new Event('sync')); } return; }
   if(gesture.type==='pan'&&gesture.pid===e.pointerId){
     const dx=e.clientX-gesture.sx, dy=e.clientY-gesture.sy;
     if(!gesture.moved&&Math.hypot(dx,dy)>6){gesture.moved=true;clearTimeout(lpTimer);}
@@ -3022,6 +3025,7 @@ function pointerEnd(e){
   if(fogBoxDrag&&fogBoxDrag.pid===e.pointerId){ const d=fogBoxDrag; fogBoxDrag=null; d.el.remove(); if(e.type==='pointerup'){ const [x0,y0,x1,y1]=boxCells(d.a,d.b); fogFill(x0,y0,x1,y1,d.v); } return; }
   if(calibDrag&&calibDrag.pid===e.pointerId){ calibDrag=null; fillMap(); return; }
   if(!gesture) return;
+  if(gesture.type==='tilt'&&gesture.pid===e.pointerId){ const g=gesture; gesture=null; if(!g.moved&&g.tok&&e.type==='pointerup'){ const t=tokens.get(g.tok); if(t&&canEdit(t)) toggleMulti(g.tok); else if(t) select(g.tok); } return; }
   if(gesture.type==='pan'&&gesture.pid===e.pointerId){
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&envAny()&&selectEnvAt(toCells(e.clientX,e.clientY))){ paintMode='elements'; envTool='select'; select(null); showEnv(); gesture=null; return; }
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&draws.size){ const oc=toCells(e.clientX,e.clientY), oid=hitDraw(oc), od=oid&&draws.get(oid);
@@ -3249,7 +3253,7 @@ function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').cl
   pbody.append(meTabs('view'),el('p',{class:'hint',style:'margin:0 0 12px',text:'These only change what this device shows. Everyone else keeps their own.'}),
     el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
     el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Camera angle'}),(()=>{ const row=el('div',{class:'chips'}), opts=[['Top view',TILT_TOP],['Normal',TILT_STD],['Low',TILT_MAX]], sl=el('input',{type:'range',id:'tiltRange',min:String(TILT_TOP),max:String(TILT_MAX),step:'1',style:'margin-top:10px'}); sl.value=cam.tilt;
-      const mark=()=>[...row.children].forEach((b,i)=>b.classList.toggle('on',Math.abs(cam.tilt-opts[i][1])<1.5)); for(const [l,v] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setCam({tilt:v}); sl.value=v; mark(); }})); sl.addEventListener('input',()=>{ setCam({tilt:+sl.value}); mark(); }); sl.addEventListener('sync',mark); mark(); return el('div',{},[row,sl]); })(),el('p',{class:'hint',style:'margin:6px 0 0',text:'On a touch screen, slide two fingers up or down on the map. On a keyboard, hold ↑ or ↓, or press T for top view.'})]),
+      const mark=()=>[...row.children].forEach((b,i)=>b.classList.toggle('on',Math.abs(cam.tilt-opts[i][1])<1.5)); for(const [l,v] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setCam({tilt:v}); sl.value=v; mark(); }})); sl.addEventListener('input',()=>{ setCam({tilt:+sl.value}); mark(); }); sl.addEventListener('sync',mark); mark(); return el('div',{},[row,sl]); })(),el('p',{class:'hint',style:'margin:6px 0 0',text:'On a touch screen, slide two fingers up or down on the map. On a computer, hold Shift and drag up or down, or use the ↑ and ↓ keys. T is top view.'})]),
     ...(roomCode?[el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Character’s view'}),(()=>{ const L=povChoices(); return L.length?el('div',{class:'chips'},L.map(([id,t])=>el('button',{class:'chip',text:'👁 '+String(t.name||'Character').slice(0,20),onclick:()=>povEnter(id)}))):el('p',{class:'hint',style:'margin:0',text:'Put your character on the map first.'}); })(),el('p',{class:'hint',style:'margin:6px 0 0',text:'See the map through their eyes. Drag to look around.'})])]:[]),
     el('p',{class:'hint',style:'margin:14px 0 0',text:'Plants, lighting, reflections, weather and spell effects are automatic. If this device starts to struggle, the map drops the heaviest extras by itself.'})); }
 function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').classList.add('on'); const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
@@ -3267,7 +3271,7 @@ function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').cla
     ...row(or(K('Q'),K('E')),'Turn the map left or right'),
     ...row(K('Shift','scroll'),'Turn the map (twist two fingers on a touch screen)'),
     ...row(K('N'),'Back to north (or tap the compass)'),
-    ...row(or(K('↑'),K('↓')),'Tilt the camera: ↑ toward eye level, ↓ toward straight down. Hold it to keep going (slide two fingers on a touch screen)'),
+    ...row(or(K('Shift','drag'),K('↑'),K('↓')),'Tilt the camera: up toward eye level, down toward straight down (slide two fingers on a touch screen)'),
     ...row(K('T'),'Top view on or off'),
     el('h4',{text:'Tokens'}),
     ...row(K(OPT,'drag'),'Move freely — no snapping to squares'),
