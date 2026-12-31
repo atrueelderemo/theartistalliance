@@ -1142,7 +1142,7 @@ function dmCodeBox(){
 }
 // The name button holds two tabs: inviting people to this table, and your account.
 function meTabs(active){ if(!roomCode) return '';
-  const tabs=[['invite','📨 Invite'],['account','👤 Account'],['view','🖥 Display'],['keys','⌨ Keys']];
+  const tabs=[['invite','Invite'],['account','Account'],['view','Display'],['keys','Keys']];
   return el('div',{class:'paintseg'},tabs.map(([k,l])=>el('button',{class:'chip'+(active===k?' on':''),text:l,onclick:()=>{ if(k===active) return; if(k==='keys'){ showKeys(); return; } if(k==='view'){ showDisplay(); return; } k==='invite'?showInvite():showAccount(); }}))); }
 function showInvite(){
   select(null); openPanel('invite','Invite & table'); pbody.append(meTabs('invite'));
@@ -3223,11 +3223,7 @@ function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').cl
   pbody.append(meTabs('view'),el('p',{class:'hint',style:'margin:0 0 12px',text:'These only change what this device shows. Everyone else keeps their own.'}),
     el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
     el('label',{class:'tog'},[el('span',{},[el('b',{text:'Thicker grid lines when zoomed in'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Off keeps them thin at every zoom'})]),thick]),
-    el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Ground detail (3D)'}),el('div',{class:'chips'},[['0','Off'],['1','Some'],['2','Lots']].map(([k,l])=>el('button',{class:'chip'+(String(scatterLevel())===k?' on':''),text:l,onclick:()=>{ try{ localStorage.setItem('scatter',k); }catch(_){} scatterKey=''; draw3dSoon(); showDisplay(); }}))),el('p',{class:'hint',style:'margin:6px 0 0',text:'Grass tufts, flowers, pebbles, reeds and lily pads scattered over the ground.'})]),
-    el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'Surface detail & lighting'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Bumpy, shiny materials on walls and stairs; relief and water glints on map pictures (3D view)'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=pbrOn(); c.addEventListener('change',()=>{ try{ localStorage.setItem('pbr',c.checked?'1':'0'); }catch(_){} litCache.clear(); patCache.clear(); render(); draw3dSoon(); }); return c; })()]),
-    el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'Water reflections'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Walls, trees, boats and tokens mirrored in water (3D view)'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=waterReflections(); c.addEventListener('change',()=>{ try{ localStorage.setItem('reflections',c.checked?'1':'0'); }catch(_){} draw3dSoon(); }); return c; })()]),
-    el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'New 3D fire & spells (preview)'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Try the new elements and spell effects on this device only'})]),(()=>{ const c=el('input',{type:'checkbox',id:'fx3tog'}); c.checked=fx3On(); c.addEventListener('change',()=>{ try{ localStorage.setItem('fx3d',c.checked?'1':'0'); }catch(_){} envChanged(); draw3dSoon(); }); return c; })()]),
-    el('label',{class:'tog',style:'margin-top:14px'},[el('span',{},[el('b',{text:'Weather & mood effects'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Rain, storms, haze, sunbeams and the DM’s colour mood'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=wxOn(); c.addEventListener('change',()=>{ try{ localStorage.setItem('wxfx',c.checked?'1':'0'); }catch(_){} wxApply(); }); return c; })()])); }
+    el('p',{class:'hint',style:'margin:14px 0 0',text:'Plants, lighting, reflections, weather and spell effects are automatic. If this device starts to struggle, the map drops the heaviest extras by itself.'})); }
 function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').classList.add('on'); const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
   const OPT=mac?'⌥ Option':'Alt', CMD=mac?'⌘':'Ctrl', K=(...ks)=>el('span',{class:'k'},ks.flatMap((k,i)=>i?[' + ',el('kbd',{text:k})]:[el('kbd',{text:k})]));
   const row=(k,d)=>[k,el('span',{class:'d',text:d})], or=(a,b)=>el('span',{class:'k'},[a,' or ',b]);
@@ -5384,13 +5380,23 @@ function draw3d(){
   if(!cam.tilt||!cam.M){ if(c3d.width) { c3d.width=0; } return; }
   if(!G3) g3Init(); { const was=document.body.classList.contains('g3on'), now=g3Ready(); document.body.classList.toggle('g3on',now); if(was!==now){ renderDraws(); for(const cv of [typeof envCv!=='undefined'?envCv:null,typeof castCv!=='undefined'?castCv:null]){ if(!cv) continue; if(now){ if(!cv._home){ cv._home=cv.parentNode; cv._next=cv.nextSibling; } stage2.append(cv); } else if(cv._home){ cv._home.insertBefore(cv,cv._next&&cv._next.parentNode===cv._home?cv._next:null); } } } }
   if(c3d.width){ c3d.width=c3d.height=0; }
-  if(g3Ready()){ try{ g3Render(); G3.errs=0; }catch(e){ console.error('3D engine',e); G3.errs=(G3.errs||0)+1; G3.lastErr=String(e&&e.message||e).slice(0,140);
+  if(g3Ready()){ const t0=performance.now(); try{ g3Render(); G3.errs=0; gfxWatch(t0); }catch(e){ console.error('3D engine',e); G3.errs=(G3.errs||0)+1; G3.lastErr=String(e&&e.message||e).slice(0,140);
       if(G3.errs>=3){ G3.failed=true; document.body.classList.remove('g3on'); if((G3.retries=(G3.retries||0)+1)<=3){ toast('3D hiccup — restarting it… ('+G3.lastErr+')'); setTimeout(()=>{ if(G3){ G3.failed=false; G3.errs=0; G3.key=''; G3.instKey=''; scatterKey=''; draw3dSoon(); } },2500); } else toast('3D engine stopped: '+G3.lastErr); }
       else { G3.key=''; draw3dSoon(); } }
     g3Wait(!g3Ready()); return; }
   g3Wait(true);
 }
-function waterReflections(){ try{ return localStorage.getItem('reflections')!=='0'; }catch(_){ return true; } }
+/* ---- how much the 3D view draws is automatic: full to start, then lighter if this device can't keep up ----
+   0 everything · 1 no mirror reflections, fewer plants · 2 no small plants or bumpy surfaces. Kept for this visit only. */
+var gfxQ=(()=>{ try{ return Math.max(0,Math.min(2,+sessionStorage.getItem('bm_gfxQ')||0)); }catch(_){ return 0; } })(), gfxT=[], gfxSlow=0, gfxFrom=0;
+const CALM=(()=>{ try{ const m=matchMedia('(prefers-reduced-motion: reduce)'); return ()=>m.matches; }catch(_){ return ()=>false; } })(); // the device asks for less motion: no lightning or spell flashes
+function gfxDrop(to){ if(to<=gfxQ||to>2) return; gfxQ=to; try{ sessionStorage.setItem('bm_gfxQ',String(gfxQ)); }catch(_){} litCache.clear(); patCache.clear(); scatterKey=''; render(); draw3dSoon(); }
+function gfxWatch(t0){ // time from the start of one drawing to the next screen refresh; three slow stretches in a row and it eases off
+  if(gfxQ>=2) return; if(!gfxFrom) gfxFrom=t0+6000; if(t0<gfxFrom) return; // loading always stutters
+  requestAnimationFrame(()=>{ const ms=performance.now()-t0; if(document.hidden||ms>1500) return; gfxT.push(ms); if(gfxT.length<40) return;
+    const mid=gfxT.sort((a,b)=>a-b)[20]; gfxT=[]; gfxSlow=mid>55?gfxSlow+1:0; if(gfxSlow>=3){ gfxSlow=0; gfxFrom=performance.now()+4000; gfxDrop(gfxQ+1); } }); }
+window.__gfx=()=>({q:gfxQ,plants:scatterLevel(),mirror:waterReflections(),pbr:pbrOn(),calm:CALM()});
+function waterReflections(){ return gfxQ<1; }
 var reflCv=null, maskCv=null;
 function drawReflections(g,items,M,W,H,dpr){
   const waters=[...draws.values()].filter(d=>d.tex==='water'&&(!d.hid||amDM())); if(!waters.length) return;
@@ -5604,7 +5610,7 @@ function objPanel(sel){ // the Objects part of the Draw panel
    The ground's colours (map pictures and painted textures) are read at low resolution; grass gets tufts and
    flowers, dirt and paths get pebbles, sand gets stones, shores get reeds and open water gets lily pads. */
 var scatter=null, scatterKey='', scatterBusy=false;
-function scatterLevel(){ try{ const v=localStorage.getItem('scatter'); return v==null?1:Math.max(0,Math.min(2,+v||0)); }catch(_){ return 1; } }
+function scatterLevel(){ return gfxQ>1?0:LOWFX||gfxQ||g3Lite?1:2; }
 const SC_R=3; // pixels per square in the colour grid
 const scatterSprites={};
 function scatterSprite(kind,v){ const k=kind+v; if(scatterSprites[k]) return scatterSprites[k];
@@ -5674,7 +5680,7 @@ function drawScatter(g,P,r){
    Each texture gets a height map, normals from it, and a roughness; lighting (diffuse + a specular highlight)
    is baked for a handful of light angles, and every wall face uses the bake nearest its own angle to the light.
    Map pictures get a relief layer worked out from their brightness, with glints on water (3D view only). */
-function pbrOn(){ try{ return localStorage.getItem('pbr')!=='0'; }catch(_){ return true; } }
+function pbrOn(){ return gfxQ<2; }
 const MATS={stone:{bump:2.2,shine:14,spec:.14},w_brick:{bump:2.6,shine:10,spec:.1},w_dungeon:{bump:2.4,shine:22,spec:.26},w_sand:{bump:1.6,shine:8,spec:.05},w_castle:{bump:2,shine:12,spec:.1},
   wood:{bump:1.8,shine:20,spec:.14},w_log:{bump:2.4,shine:16,spec:.1},w_hedge:{bump:3,shine:6,spec:.03},w_ice:{bump:1.2,shine:70,spec:.65}};
 const litCache=new Map(), LIGHT={x:-.55,y:-.8,z:.55}; { const l=Math.hypot(LIGHT.x,LIGHT.y,LIGHT.z); LIGHT.x/=l; LIGHT.y/=l; LIGHT.z/=l; }
@@ -5728,7 +5734,7 @@ function g3Init(){ if(G3) return; G3={loading:true};
 function g3Ready(){ return !!(G3&&G3.T&&!G3.failed&&!G3.lost); }
 function g3Setup(T){
   const canvas=el('canvas',{id:'g3'}); vp.append(canvas);
-  canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); if(G3){ G3.lost=true; g3Lite=true; const me=G3; setTimeout(()=>{ if(G3===me&&me.lost&&g3Reborn++<8){ try{ me.renderer.dispose(); }catch(_){} me.canvas.remove(); G3=null; scatterKey=''; draw3dSoon(); } },4000); } document.body.classList.remove('g3on'); toast('Graphics ran out of memory — restarting 3D on lighter settings…'); draw3dSoon(); });
+  canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); if(G3){ G3.lost=true; g3Lite=true; gfxDrop(1); const me=G3; setTimeout(()=>{ if(G3===me&&me.lost&&g3Reborn++<8){ try{ me.renderer.dispose(); }catch(_){} me.canvas.remove(); G3=null; scatterKey=''; draw3dSoon(); } },4000); } document.body.classList.remove('g3on'); toast('Graphics ran out of memory — restarting 3D on lighter settings…'); draw3dSoon(); });
   canvas.addEventListener('webglcontextrestored',()=>{ if(!G3) return; G3.lost=false; G3.key=''; G3.instKey=''; scatterKey=''; if(G3.rt){ G3.rt.dispose(); G3.rt=null; } G3.sun.shadow.mapSize.set(1024,1024); if(G3.sun.shadow.map){ G3.sun.shadow.map.dispose(); G3.sun.shadow.map=null; } draw3dSoon(); });
   const renderer=new T.WebGLRenderer({canvas,alpha:true,stencil:true,antialias:!LOWFX,powerPreference:'high-performance',preserveDrawingBuffer:false});
   renderer.setClearColor(0x000000,0); renderer.localClippingEnabled=true; renderer.shadowMap.enabled=true; renderer.shadowMap.type=LOWFX?T.PCFShadowMap:T.PCFSoftShadowMap;
@@ -5916,7 +5922,7 @@ const MOODS={
   night:{icon:'🌙',label:'Night',sun:[0x8aa4ff,.55],sky:[0x5d74b8,0x16141c,.55],tok:.55,css:'background:rgba(28,40,105,.72);mix-blend-mode:multiply'}};
 function weatherNow(){ return WEATHERS[game.weather]?game.weather:'clear'; }
 function moodNow(){ return MOODS[game.mood]?game.mood:'natural'; }
-function wxOn(){ return localStorage.getItem('wxfx')!=='0'; }
+function wxOn(){ return true; }
 let wxLayer=null, wxCv=null, wxDrops=[], wxSplash=[], wxRaf=0, wxFlash=0, wxNextBolt=0, wxLast=0, wxSig='';
 function wxEnsure(){ if(wxLayer){ const g3=document.getElementById('g3'); if(g3&&wxLayer.nextSibling!==g3) vp.insertBefore(wxLayer,g3); return; } wxLayer=el('div',{id:'wxl'},[el('div',{class:'grade'}),el('div',{class:'grade2'}),el('div',{class:'haze'}),el('div',{class:'shafts'},[el('i'),el('i'),el('i'),el('i'),el('i')]),el('div',{class:'vig'})]);
   wxCv=el('canvas',{id:'wxc'}); const g3=document.getElementById('g3'); if(g3) vp.insertBefore(wxLayer,g3); else vp.append(wxLayer); vp.append(wxCv); }
@@ -5942,7 +5948,7 @@ function wxTick(now){ wxRaf=0; const w=wxOn()?weatherNow():'clear'; if(w!=='rain
     const L=(14+18*d.z)*(storm?1.3:1)*tilt; g.strokeStyle=`rgba(200,215,235,${.18+.32*d.z})`; g.lineWidth=.6+d.z*.9; g.beginPath(); g.moveTo(d.x,d.y); g.lineTo(d.x-wind*L,d.y-L); g.stroke(); }
   const sq=cam.tilt?Math.max(.3,1-Math.sin(cam.tilt*Math.PI/180)*.75):1;
   for(let i=wxSplash.length-1;i>=0;i--){ const s=wxSplash[i]; s.t+=dt*3.2; if(s.t>=1){ wxSplash.splice(i,1); continue; } const rr=2+s.t*7*s.z; g.strokeStyle=`rgba(215,228,245,${(1-s.t)*.45})`; g.lineWidth=.8; g.beginPath(); g.ellipse(s.x,s.y,rr,rr*sq,0,0,6.3); g.stroke(); }
-  if(storm){ if(!wxNextBolt) wxNextBolt=now+4000+Math.random()*9000; if(now>wxNextBolt){ wxFlash=1; wxNextBolt=now+5000+Math.random()*12000; if(Math.random()<.5) setTimeout(()=>{ wxFlash=Math.max(wxFlash,.7); },140); }
+  if(storm&&!CALM()){ if(!wxNextBolt) wxNextBolt=now+4000+Math.random()*9000; if(now>wxNextBolt){ wxFlash=1; wxNextBolt=now+5000+Math.random()*12000; if(Math.random()<.5) setTimeout(()=>{ wxFlash=Math.max(wxFlash,.7); },140); }
     if(wxFlash>0){ g.fillStyle=`rgba(225,232,255,${wxFlash*.55})`; g.fillRect(0,0,W,H); if(G3&&G3.sun){ G3.sun.intensity=MOODS[moodNow()].sun[1]*.4+wxFlash*4; draw3dSoon(); } wxFlash=Math.max(0,wxFlash-dt*2.6); if(!wxFlash) wxApply(); } }
   if(G3&&G3.water&&G3.water.children.length&&LOWFX) draw3dSoon(); }
 function showWx(){ select(null); openPanel('wx','Weather'); render(); fillWx(); }
@@ -6383,6 +6389,7 @@ function copyBtns(look){ const n=charCopies(look).length; if(!n) return null;
 /* ---------------- 3D engine: the ground everywhere (grass by default), opened up where an uploaded map picture lies ---------------- */
 const BASE_GROUNDS={grass:'Grass',dirt:'Dirt',sand:'Sand',cobble:'Stone paving',planks:'Wood',snow:'Snow',stone:'Bare rock',none:'Nothing (dark)'};
 const baseGround=()=>BASE_GROUNDS[game.ground]?game.ground:'grass';
+try{ for(const k of ['scatter','pbr','reflections','fx3d','wxfx']) localStorage.removeItem(k); localStorage.removeItem('bm_meTab'); }catch(_){}
 function g3Wait(on){ let w=document.getElementById('g3wait'); if(!on){ if(w) w.style.display='none'; return; } if(!w){ w=el('div',{id:'g3wait'}); vp.append(w); }
   const dead=G3&&G3.failed&&(G3.retries||0)>3, none=!G3||G3.unsupported; w.textContent=dead?'The 3D view stopped on this device'+(G3.lastErr?' ('+G3.lastErr+')':'')+'. Reload the page to try again.':none&&performance.now()>9000?'Starting the 3D view… if this stays, this device or browser can’t run it.':'Starting the 3D view…'; w.style.display='block'; }
 function g3BaseGround(){ const T=G3.T, kind=baseGround(), mk=[...maps.values()].filter(m=>okMap(m)).map(m=>[+m.x,+m.y,+m.w,+m.h].join(',')).join(';'), B=G3.bounds||[0,0,30,20], cx=Math.round((B[0]+B[2])/2/50)*50, cy=Math.round((B[1]+B[3])/2/50)*50, key=kind+'|'+mk+'|'+cx+','+cy; if(key===G3.baseKey) return; G3.baseKey=key;
@@ -6395,7 +6402,7 @@ function g3BaseGround(){ const T=G3.T, kind=baseGround(), mk=[...maps.values()].
 
 /* ---------------- 3D engine: real fire, smoke, ice, snow, gas, lightning, storms and spells (particles that live in the scene) ---------------- */
 // Everything moves in the graphics chip from a clock, so the phone or tablet only has to say "what time is it".
-function fx3On(){ try{ return localStorage.getItem('fx3d')==='1'; }catch(_){ return false; } }
+function fx3On(){ return true; }
 function fx3Live(){ return fx3On()&&!!cam.tilt&&g3Ready(); }
 const FX3_NOISE=`float nh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float nn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(nh(i),nh(i+vec2(1.0,0.0)),f.x),mix(nh(i+vec2(0.0,1.0)),nh(i+vec2(1.0,1.0)),f.x),f.y); }
@@ -6478,7 +6485,7 @@ function fx3Bolt(a,b,o={}){ const F=G3.fx; if(F.bolts.length>60) return; F.bolts
 function fx3Strike(x,y){ const F=G3.fx, z=terrainZ(x,y); if(fogHidesSq(x,y)) return; const top=[x+(Math.random()-.5)*2.2,-y+(Math.random()-.5)*2.2,z+7.5], b=jag3(top,[x,-y,z+.05],.13); F.bolts.push({p:b,t:performance.now(),life:380,w:.34,c:new G3.T.Color('#8aa8ff')});
   for(let k=0;k<3;k++){ const s=b[(6+Math.random()*(b.length-14))|0]; fx3Bolt(s,[s[0]+(Math.random()-.5)*3,s[1]+(Math.random()-.5)*3,Math.max(z+.2,s[2]-1-Math.random()*2)],{w:.15,life:300}); }
   fx3Flash(x,y,z+2.5,0xaec4ff,60,320); fx3Ring(x,y,1.6,'#9fb8ff',420); for(let i=0;i<14;i++) fx3Emit(1,x,y,z+.1,(Math.random()-.5)*4,(Math.random()-.5)*4,1.5+Math.random()*3,.5+Math.random()*.4,.07,'#cfe0ff',5); F.skyT=performance.now(); }
-function fx3Flash(x,y,z,c,pow,ms){ const F=G3.fx; F.flash.position.set(x,-y,z); F.flash.color.set(c); F.fl={t:performance.now(),ms,pow}; }
+function fx3Flash(x,y,z,c,pow,ms){ if(CALM()) return; const F=G3.fx; F.flash.position.set(x,-y,z); F.flash.color.set(c); F.fl={t:performance.now(),ms,pow}; }
 // bursts: spell particles thrown from the page once, then flown by the graphics chip. kinds: 0 fire, 1 spark, 2 cloud, 3 glow
 function fx3Bursts(F){ const T=G3.T, N=F.pN=LOWFX?700:2600, g=fx3Quad(); for(const [n,k] of [['aP',3],['aV',4],['aQ',4],['aC',3]]){ const a=new T.InstancedBufferAttribute(new Float32Array(N*k),k); a.setUsage(T.DynamicDrawUsage); g.setAttribute(n,a); } g.instanceCount=N; F.pI=0; F.pEnd=0;
   const m=F.pMesh=new T.Mesh(g,new T.ShaderMaterial({...F.blend,uniforms:F.U,
@@ -6525,7 +6532,7 @@ function fx3Frame(){ // once per drawn frame; returns true while anything is mov
   // lightning crackling over the ground, and strikes from storm clouds
   if(F.zap.length&&now>(F.zNext||0)){ F.zNext=now+clamp(260/Math.sqrt(F.zapSq||1),45,220); const p=F.zap[Math.random()*F.zap.length|0]; if(!fogHidesSq(p[0],p[1])){ let q=null; for(let i=0;i<12;i++){ const z=F.zap[Math.random()*F.zap.length|0], d=Math.hypot(z[0]-p[0],z[1]-p[1]); if(d>.5&&d<3){ q=z; break; } } q=q||[p[0]+Math.random()-.5,p[1]+Math.random()-.5]; const z0=terrainZ(p[0],p[1]); fx3Bolt([p[0],-p[1],z0+.12],[q[0],-q[1],terrainZ(q[0],q[1])+.12+Math.random()*.5],{w:.17,life:170,r:.26}); if(Math.random()<.4) fx3Emit(1,p[0],p[1],z0+.15,(Math.random()-.5)*2,(Math.random()-.5)*2,2,.4,.06,'#cfe0ff',6); if(!F.fl&&Math.random()<.25) fx3Flash(p[0],p[1],z0+1,0x8fb0ff,10,140); } }
   if(F.storm.length&&now>(F.sNext||(F.sNext=now+500))){ F.sNext=now+clamp(9000/Math.sqrt(F.stormSq||1),700,3800)*(.5+Math.random()); const p=F.storm[Math.random()*F.storm.length|0]; fx3Strike(p[0],p[1]); }
-  U.uF.value=F.skyT?Math.max(0,1-(now-F.skyT)/380)*(Math.random()<.25?.5:1):0;
+  U.uF.value=F.skyT&&!CALM()?Math.max(0,1-(now-F.skyT)/380)*(Math.random()<.25?.5:1):0;
   // fire lights whatever is around it: the biggest fires nearest the middle of the view
   const mid=toCells(...(()=>{ const r=vp.getBoundingClientRect(), f=flatXY(r.left+r.width/2,r.top+r.height/2); return [f.x,f.y]; })()), cl=F.clusters.filter(c=>!fogHidesSq(c[0],c[1])).map(c=>({c,s:Math.min(c[2],12)/(1+Math.hypot(c[0]-mid.x,c[1]-mid.y)*.12)})).sort((x,y)=>y.s-x.s), night=moodNow()==='night'?1.5:1;
   F.lights.forEach((L,i)=>{ const k=cl[i]; if(!k){ L.intensity=0; return; } L.position.set(k.c[0],-k.c[1],terrainZ(k.c[0],k.c[1])+1.3); L.intensity=(5+Math.min(9,k.c[2]*.8))*night*(.8+.2*Math.sin(now*.011+i*2)+.12*Math.sin(now*.027+i)); });
