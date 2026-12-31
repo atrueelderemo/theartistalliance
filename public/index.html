@@ -3475,10 +3475,13 @@ function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').cl
   sl.addEventListener('input',()=>{ const v=Math.round(num(sl.value,1)*100)/100; try{ localStorage.setItem('myGrid',String(v)); }catch(_){} say(v); drawGrid(); });
   pbody.append(meTabs('view'),el('p',{class:'hint',style:'margin:0 0 12px',text:'These only change what this device shows. Everyone else keeps their own.'}),
     el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
+    (()=>{ const row=el('div',{class:'chips'}), say=el('p',{class:'hint',style:'margin:6px 0 0'}), opts=[['move','Moving','Trees and grass sway, water ripples.'],['still','Still','Same look, but nothing sways or ripples on its own. Much easier on an older computer.'],['simple','Simple','Still, with fewer leaves, less grass, plainer ground and no water reflections. For a computer that still lags.']];
+      const mark=()=>{ const m=plantMode(); opts.forEach((o,i)=>{ const on=o[0]===m; row.children[i].classList.toggle('on',on); row.children[i].setAttribute('aria-pressed',on); if(on) say.textContent=o[2]; }); };
+      for(const [k,l] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setPlants(k); mark(); }})); mark(); return el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Trees, grass & water'}),row,say]); })(),
     amDM()?el('div',{class:'sec',style:'margin-top:14px'},[el('label',{class:'tog'},[el('span',{},[el('b',{text:'Let me move things through walls'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Just you, the DM. Players are always stopped.'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=dmGhost; c.addEventListener('change',()=>setGhost(c.checked)); return c; })()])]):'',
     el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Camera angle'}),(()=>{ const row=el('div',{class:'chips'}), opts=[['Top view',TILT_TOP],['Normal',TILT_STD],['Low',TILT_LOW],['Eye level',TILT_MAX]], sl=el('input',{type:'range',id:'tiltRange',min:String(TILT_TOP),max:String(TILT_MAX),step:'1',style:'margin-top:10px'}); sl.value=cam.tilt;
       const mark=()=>[...row.children].forEach((b,i)=>b.classList.toggle('on',Math.abs(cam.tilt-opts[i][1])<1.5)); for(const [l,v] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setCam({tilt:v}); sl.value=v; mark(); }})); sl.addEventListener('input',()=>{ setCam({tilt:+sl.value}); mark(); }); sl.addEventListener('sync',mark); mark(); return el('div',{},[row,sl]); })(),el('p',{class:'hint',style:'margin:6px 0 0',text:'On a touch screen, slide two fingers up or down on the map. On a computer, hold Shift and drag up or down, or use the ↑ and ↓ keys. T is top view.'})]),
-    el('p',{class:'hint',style:'margin:14px 0 0',text:'Plants, lighting, reflections, weather and spell effects are automatic. If this device starts to struggle, the map drops the heaviest extras by itself.'})); }
+    el('p',{class:'hint',style:'margin:14px 0 0',text:'Lighting, reflections, weather and spell effects are automatic. If this device starts to struggle, the map drops the heaviest extras by itself.'})); }
 function showKeys(){ select(null); openPanel('keys','Shortcuts'); $('#bSet').classList.add('on'); const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
   const OPT=mac?'⌥ Option':'Alt', CMD=mac?'⌘':'Ctrl', K=(...ks)=>el('span',{class:'k'},ks.flatMap((k,i)=>i?[' + ',el('kbd',{text:k})]:[el('kbd',{text:k})]));
   const row=(k,d)=>[k,el('span',{class:'d',text:d})], or=(a,b)=>el('span',{class:'k'},[a,' or ',b]);
@@ -5662,8 +5665,12 @@ function gfxWatch(t0){ // time from the start of one drawing to the next screen 
   if(gfxQ>=2) return; if(!gfxFrom) gfxFrom=t0+6000; if(t0<gfxFrom) return; // loading always stutters
   requestAnimationFrame(()=>{ const ms=performance.now()-t0; if(document.hidden||ms>1500) return; gfxT.push(ms); if(gfxT.length<40) return;
     const mid=gfxT.sort((a,b)=>a-b)[20]; gfxT=[]; gfxSlow=mid>70?gfxSlow+1:0; if(gfxSlow>=4){ gfxSlow=0; gfxFrom=performance.now()+4000; gfxDrop(gfxQ+1); } }); }
-window.__gfx=()=>({q:gfxQ,plants:scatterLevel(),mirror:waterReflections(),pbr:pbrOn(),calm:CALM()});
-function waterReflections(){ return gfxQ<1; }
+// Trees, grass, water and sails on this device: '' picks by itself (moving, then still if the device struggles) · move · still · simple
+var plantPick=(()=>{ try{ const v=localStorage.getItem('bm_plants'); return ['move','still','simple'].includes(v)?v:''; }catch(_){ return ''; } })();
+function plantMode(){ return plantPick||(gfxQ>0?'still':'move'); }
+function setPlants(v){ const was=plantMode()==='simple'; plantPick=v; try{ localStorage.setItem('bm_plants',v); }catch(_){} if(G3&&was!==(v==='simple')){ G3.key=''; scatterKey=''; } draw3dSoon(); }
+window.__gfx=()=>({plantMode:plantMode(),q:gfxQ,plants:scatterLevel(),mirror:waterReflections(),pbr:pbrOn(),calm:CALM()});
+function waterReflections(){ return gfxQ<1&&plantMode()!=='simple'; }
 var reflCv=null, maskCv=null;
 function drawReflections(g,items,M,W,H,dpr){
   const waters=[...draws.values()].filter(d=>d.tex==='water'&&(!d.hid||amDM())); if(!waters.length) return;
@@ -5965,7 +5972,7 @@ function objPanel(sel){ // an object's own controls: size, height, name, turning
    The ground's colours (map pictures and painted textures) are read at low resolution; grass gets tufts and
    flowers, dirt and paths get pebbles, sand gets stones, shores get reeds and open water gets lily pads. */
 var scatter=null, scatterKey='', scatterBusy=false;
-function scatterLevel(){ return gfxQ>1||g3Lite?1:2; }
+function scatterLevel(){ return gfxQ>1||g3Lite||plantMode()==='simple'?1:2; }
 const SC_R=3; // pixels per square in the colour grid
 const scatterSprites={};
 function scatterSprite(kind,v){ const k=kind+v; if(scatterSprites[k]) return scatterSprites[k];
@@ -6323,12 +6330,13 @@ function g3Render(){
   wxApply(); g3GridU(); g3BaseGround(); G3.catcher.visible=baseGround()==='none'; // the ground takes its own shadows; this is only for tables with no ground
   g3Animate();
   g3Tokens();
-  pbrFrame(); leafSee(); if(G3.waterMat){ const u=G3.waterMat.uniforms, a=VR()*Math.PI/180, ti=Math.min(80,VT())*Math.PI/180; u.time.value=performance.now()/1000; u.uView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); } if(G3.windU) G3.windU.value=performance.now()/1000;
+  pbrFrame(); leafSee(); if(G3.waterMat){ const u=G3.waterMat.uniforms, a=VR()*Math.PI/180, ti=Math.min(80,VT())*Math.PI/180; u.time.value=performance.now()/1000; u.uView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); } if(G3.windU) G3.windU.value=performance.now()/1000; if(G3.plantU&&plantMode()==='move') G3.plantU.value=performance.now()/1000;
   const fxMoving=fx3Frame(), tickN=G3.tickN=(G3.tickN||0)+1, cheap=g3Tick&&(LOWFX||tickN%4); if(!cheap) g3MirrorPass(); renderer.shadowMap.autoUpdate=!cheap;
   renderer.render(scene,camera);
   if(!fxMoving&&G3.tokBusy&&!document.hidden){ clearTimeout(G3.fxT); G3.fxT=setTimeout(g3TickSoon,LOWFX?34:12); }
   if(fxMoving&&!document.hidden){ clearTimeout(G3.fxT); G3.fxT=setTimeout(g3TickSoon,LOWFX?26:6); }
-  if(!LOWFX&&((G3.objs||[]).some(o=>o.sail)||(G3.water&&G3.water.children.length)||(G3.natGrp&&G3.natGrp.children.length)||(G3.inst&&G3.inst.children.length))){ clearTimeout(g3Render.t); g3Render.t=setTimeout(draw3dSoon,60); } // keep the water moving
+  // keep plants, water and sails moving — unless this device asked for a still map: then nothing is redrawn while nothing happens
+  clearTimeout(g3Render.t); if(!LOWFX&&plantMode()==='move'&&((G3.objs||[]).some(o=>o.sail)||(G3.water&&G3.water.children.length)||(G3.natGrp&&G3.natGrp.children.length)||(G3.inst&&G3.inst.children.length))) g3Render.t=setTimeout(draw3dSoon,60);
 }
 
 /* ---------------- 3D engine, stage 2: water, ground detail, names ---------------- */
@@ -6420,7 +6428,7 @@ const SEE_N=LOWFX?12:24; // characters standing under leaves: a clearing is cut 
 function leafU(){ return G3.leafU||(G3.leafU={uSee:{value:Array.from({length:SEE_N},()=>new G3.T.Vector4(0,0,0,1))},uSeeN:{value:0},pView:pbrU().pView}); }
 function leafSee(){ const u=leafU(), c=game.cell, mid=toCells(...(()=>{ const r=vp.getBoundingClientRect(), f=flatXY(r.left+r.width/2,r.top+r.height/2); return [f.x,f.y]; })()), L=[]; if(!pov) for(const [id,m] of G3.tokMeshes){ if(!m.visible) continue; const t=tokens.get(id), p=m.geometry.attributes.position; if(!t||(t.on&&tokens.has(t.on))||tokLook(t).includes('x')) continue; const x=(p.getX(0)+p.getX(2))/2, y=(p.getY(0)+p.getY(2))/2, z=(p.getZ(0)+p.getZ(2))/2; L.push([x,y,z,Math.max(.8,Math.max(tokW(t),tokH(t))*.92),Math.hypot(x-mid.x,-y-mid.y)]); }
   L.sort((a,b)=>a[4]-b[4]); u.uSeeN.value=Math.min(SEE_N,L.length); L.slice(0,SEE_N).forEach((q,i)=>u.uSee.value[i].set(q[0],q[1],q[2],q[3])); }
-function natWind(mat,amp,fl,fixN,key){ mat.onBeforeCompile=sh=>{ sh.uniforms.uT=G3.windU; sh.uniforms.uW=G3.windS;
+function natWind(mat,amp,fl,fixN,key){ mat.onBeforeCompile=sh=>{ sh.uniforms.uT=G3.plantU; sh.uniforms.uW=G3.windS;
     sh.vertexShader='uniform float uT; uniform float uW;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       #ifdef USE_INSTANCING
       float wph=instanceMatrix[3][0]*0.9+instanceMatrix[3][1]*1.3;
@@ -6451,7 +6459,7 @@ function natRockTex(){ const S=128, c=document.createElement('canvas'); c.width=
   for(let i=0;i<1400;i++){ const v=150+R()*105|0; g.fillStyle=`rgba(${v},${v},${v-6},.5)`; g.fillRect(R()*S,R()*S,1+R()*2.5,1+R()*2.5); }
   for(let i=0;i<9;i++){ let x=R()*S, y=R()*S; g.strokeStyle='rgba(60,58,55,.55)'; g.lineWidth=.8; g.beginPath(); g.moveTo(x,y); for(let k=0;k<6;k++){ x+=R()*22-11; y+=R()*22-11; g.lineTo(x,y); } g.stroke(); }
   const t=new G3.T.CanvasTexture(c); t.colorSpace=G3.T.SRGBColorSpace; t.wrapS=t.wrapT=G3.T.RepeatWrapping; t.repeat.set(2,2); return t; }
-function natTreeProto(v){ const T=G3.T, R=natRng(1000+v*97), shape=[[.44,.38],[.36,.5],[.52,.31]][v], CR=shape[0], CH=shape[1], cz=.98;
+function natTreeProto(v,lite){ const T=G3.T, R=natRng(1000+v*97), shape=[[.44,.38],[.36,.5],[.52,.31]][v], CR=shape[0], CH=shape[1], cz=.98;
   const lathe=new T.LatheGeometry([[.115,0],[.075,.07],[.058,.35],[.044,.7],[.02,1.02]].map(p=>new T.Vector2(p[0],p[1])),10).rotateX(Math.PI/2), lp=lathe.attributes.position, bend=R()*6;
   for(let i=0;i<lp.count;i++){ const z=lp.getZ(i); lp.setX(i,lp.getX(i)+Math.sin(z*2.2+bend)*.035*z); lp.setY(i,lp.getY(i)+Math.cos(z*1.7+bend)*.03*z); } lathe.computeVertexNormals();
   const wood=[lathe], ends=[], Y=new T.Vector3(0,1,0), nb=4;
@@ -6459,9 +6467,9 @@ function natTreeProto(v){ const T=G3.T, R=natRng(1000+v*97), shape=[[.44,.38],[.
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(Y,dir)); g.translate(0,0,z); wood.push(g); ends.push(dir.clone().multiplyScalar(len).add(new T.Vector3(0,0,z))); }
   const trunk=natMerge(wood);
   const centres=[...ends,new T.Vector3(0,0,1.05)]; for(let i=0;i<(LOWFX?3:5);i++){ const a=R()*6.283, e=(R()-.35)*1.4; centres.push(new T.Vector3(Math.cos(a)*CR*.62*Math.cos(e),Math.sin(a)*CR*.62*Math.cos(e),cz+Math.sin(e)*CH*.7)); }
-  const per=LOWFX?4:5, n=centres.length*per, P=new Float32Array(n*18), N=new Float32Array(n*18), U=new Float32Array(n*12), C=new Float32Array(n*18); let o=0;
+  const per=lite?2:LOWFX?4:5, big=lite?1.45:1, n=centres.length*per, P=new Float32Array(n*18), N=new Float32Array(n*18), U=new Float32Array(n*12), C=new Float32Array(n*18); let o=0;
   const cc=new T.Vector3(0,0,cz-.05), tmp=new T.Vector3();
-  for(const ce of centres) for(let k=0;k<per;k++){ const dir=new T.Vector3(R()-.5,R()-.5,R()-.5).normalize(), p=ce.clone().addScaledVector(dir,.05+R()*.22), sz=.19+R()*.11;
+  for(const ce of centres) for(let k=0;k<per;k++){ const dir=new T.Vector3(R()-.5,R()-.5,R()-.5).normalize(), p=ce.clone().addScaledVector(dir,.05+R()*.22), sz=(.19+R()*.11)*big;
       const nrm=new T.Vector3(R()-.5,R()-.5,R()-.2).normalize(), t=new T.Vector3().crossVectors(nrm,Math.abs(nrm.z)<.9?new T.Vector3(0,0,1):new T.Vector3(1,0,0)).normalize(), b=new T.Vector3().crossVectors(nrm,t);
       const rot=R()*6.283, t2=t.clone().multiplyScalar(Math.cos(rot)).addScaledVector(b,Math.sin(rot)), b2=new T.Vector3().crossVectors(nrm,t2);
       const out=tmp.copy(p).sub(cc); out.x/=CR; out.y/=CR; out.z/=CH; const rad=Math.min(1,out.length()), sn=tmp.copy(p).sub(cc).normalize().lerp(new T.Vector3(0,0,1),.25).normalize().clone();
@@ -6495,7 +6503,7 @@ function natReedProto(v){ const T=G3.T, R=natRng(700+v*11); let out={P:[],N:[],C
   const parts=[natGeoFrom(out)]; for(let i=0;i<2;i++){ const top=natBlade(out={P:[],N:[],C:[],U:[]},R,{spread:.12,lean:.1,h:.95,w:.012,c:[.4,.52,.24]}); parts.push(natGeoFrom(out));
     const c=new T.CylinderGeometry(.022,.022,.17,5).rotateX(Math.PI/2).translate(top[0],top[1],top[2]-.06); natPaint(c,()=>[.34,.2,.1]); parts.push(c); }
   return natMerge(parts); }
-function natInit(){ if(G3.nat) return G3.nat; const T=G3.T; G3.windU||(G3.windU={value:0}); G3.windS||(G3.windS={value:1});
+function natInit(){ if(G3.nat) return G3.nat; const T=G3.T; G3.plantU||(G3.plantU={value:0}); G3.windU||(G3.windU={value:0}); G3.windS||(G3.windS={value:1});
   const N={trees:[0,1,2].map(natTreeProto),rocks:[0,1,2].map(natRockProto),tufts:[0,1,2,3].map(natTuftProto),flowers:[0,1,2,3].map(natFlowerProto),reeds:[0,1].map(natReedProto)};
   N.leafTex=[0,1,2].map(natLeafTex); const bark=natBarkTex(), rock=natRockTex();
   N.leafMat=h=>N.leafTex.map((t,i)=>natWind(new T.MeshLambertMaterial({map:t,alphaTest:.42,side:T.DoubleSide,vertexColors:true,transparent:h,opacity:h?.5:1}),.011,.004,true,'leaf'));
@@ -6509,15 +6517,15 @@ function natInst(geo,mat,items,opt={}){ const T=G3.T, m=new T.InstancedMesh(geo,
   const col=new T.Color(); items.forEach((it,i)=>{ m.setMatrixAt(i,it.m); if(it.c){ col.setRGB(it.c[0],it.c[1],it.c[2]); m.setColorAt(i,col); } }); if(m.instanceColor) m.instanceColor.needsUpdate=true; return m; }
 function natMat(x,y,z,sx,sy,sz,rot){ const T=G3.T; z+=terrainZ(x,y); return new T.Matrix4().compose(new T.Vector3(x,-y,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),rot),new T.Vector3(sx,sy,sz)); }
 const natH=(x,y,k)=>{ const h=hashStr(((x*97)|0)+':'+((y*97)|0)+':'+k)>>>0; return (h%10007)/10007; };
-function g3BuildNature(){ const T=G3.T, N=natInit(); if(G3.natGrp){ G3.scene.remove(G3.natGrp); G3.natGrp.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); }); } const grp=new T.Group(); G3.natGrp=grp; G3.scene.add(grp);
+function g3BuildNature(){ const T=G3.T, N=natInit(), TR=plantMode()==='simple'?(N.treesLite||(N.treesLite=[0,1,2].map(v=>natTreeProto(v,true)))):N.trees; if(G3.natGrp){ G3.scene.remove(G3.natGrp); G3.natGrp.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); }); } const grp=new T.Group(); G3.natGrp=grp; G3.scene.add(grp);
   for(const hid of [false,true]){ const hk=hid?'h':'';
     const trees=(G3.natSpots['trees'+hk]||[]), by=[[],[],[]];
     for(const [x,y,r,id,sd] of trees){ const v=Math.floor(natH(sd,7,1)*3)%3, s=2.4*r*(.9+natH(sd,7,2)*.22), g=.86+natH(sd,7,3)*.2; by[v].push({x,y,id,m:natMat(x,y,0,s,s,s*(.92+natH(sd,7,4)*.2),natH(sd,7,5)*6.283),c:[g*(.82+natH(sd,7,6)*.3),g,g*(.7+natH(sd,7,7)*.3)]}); }
     by.forEach((items,v)=>{ if(!items.length) return; const lm=(N.mats['l'+hk]||(N.mats['l'+hk]=N.leafMat(hid)))[v], bm=N.mats['b'+hk]||(N.mats['b'+hk]=N.barkMat(hid));
-      grp.add(natInst(N.trees[v].trunk,bm,items.map(i=>({x:i.x,y:i.y,id:i.id,m:i.m})),{cast:!hid})); grp.add(natInst(N.trees[v].leaves,lm,items,{cast:!hid,depth:N.leafDepth[v]})); });
+      grp.add(natInst(TR[v].trunk,bm,items.map(i=>({x:i.x,y:i.y,id:i.id,m:i.m})),{cast:!hid})); grp.add(natInst(TR[v].leaves,lm,items,{cast:!hid,depth:N.leafDepth[v]})); });
     const bushes=(G3.natSpots['bushes'+hk]||[]), bb=[[],[],[]];
     for(const [x,y,r,id,sd] of bushes){ const v=Math.floor(natH(sd,7,1)*3)%3, s=r*2.3*(.85+natH(sd,7,2)*.3), g=.8+natH(sd,7,3)*.22; bb[v].push({x,y,id,m:natMat(x,y,-.6*s,s,s,s*.9,natH(sd,7,5)*6.283),c:[g*(.8+natH(sd,7,6)*.3),g,g*(.65+natH(sd,7,7)*.3)]}); }
-    bb.forEach((items,v)=>{ if(items.length) grp.add(natInst(N.trees[v].leaves,(N.mats['l'+hk]||(N.mats['l'+hk]=N.leafMat(hid)))[v],items,{cast:!hid,depth:N.leafDepth[v]})); });
+    bb.forEach((items,v)=>{ if(items.length) grp.add(natInst(TR[v].leaves,(N.mats['l'+hk]||(N.mats['l'+hk]=N.leafMat(hid)))[v],items,{cast:!hid,depth:N.leafDepth[v]})); });
     const rocks=(G3.natSpots['boulders'+hk]||[]), rb=[[],[],[]];
     for(const [x,y,r,id,sd] of rocks){ const v=Math.floor(natH(sd,7,1)*3)%3, g=.85+natH(sd,7,3)*.3; rb[v].push({x,y,id,m:natMat(x,y,0,r*(.95+natH(sd,7,2)*.2),r*(.85+natH(sd,7,4)*.25),r*(.75+natH(sd,7,6)*.3),natH(sd,7,5)*6.283),c:[g,g,g]}); }
     rb.forEach((items,v)=>{ if(items.length) grp.add(natInst(N.rocks[v],N.mats['r'+hk]||(N.mats['r'+hk]=N.rockMat(hid)),items,{cast:!hid})); }); }
@@ -6543,7 +6551,7 @@ function g3BuildScatter(){ const T=G3.T, N=natInit(); if(G3.inst){ G3.scene.remo
     grp.add(m); }
   G3.inst=grp; G3.scene.add(grp); G3.instKey=''; }
 // Standing grass, planted only where you're looking: thick up close, gone when zoomed out too far to see it
-function g3NearGrass(){ const T=G3.T, cs=pov?90:game.cell*view.s, px=pov?90:pxSq(), r=vp.getBoundingClientRect(), base=baseGround()==='grass', S=scatterGrid, any=base||(S&&S.cls); if(!G3.blades){ if(px<34||!any) return; const N=natInit(), cap=Math.ceil((LOWFX?3000:9000)/3); G3.blades=new T.Group(); G3.blades.userData.cap=cap; for(let i=0;i<4;i++){ const m=new T.InstancedMesh(N.tufts[i],N.grassMat,cap); m.setColorAt(0,new T.Color(1,1,1)); m.count=0; m.frustumCulled=false; m.receiveShadow=true; G3.blades.add(m); } G3.scene.add(G3.blades); }
+function g3NearGrass(){ const T=G3.T, cs=pov?90:game.cell*view.s, px=pov?90:pxSq(), r=vp.getBoundingClientRect(), base=baseGround()==='grass', S=scatterGrid, any=(base||(S&&S.cls))&&plantMode()!=='simple'; if(!G3.blades){ if(px<34||!any) return; const N=natInit(), cap=Math.ceil((LOWFX?3000:9000)/3); G3.blades=new T.Group(); G3.blades.userData.cap=cap; for(let i=0;i<4;i++){ const m=new T.InstancedMesh(N.tufts[i],N.grassMat,cap); m.setColorAt(0,new T.Color(1,1,1)); m.count=0; m.frustumCulled=false; m.receiveShadow=true; G3.blades.add(m); } G3.scene.add(G3.blades); }
   const B=G3.blades; B.visible=px>=34&&!!any; if(!B.visible) return;
   const P=(x,y)=>{ const f=flatXY(r.left+x,r.top+y), q=toCells(f.x,f.y); return q; }, fw=pov&&pov.eye?{x:-Math.sin(pov.yaw*Math.PI/180),y:-Math.cos(pov.yaw*Math.PI/180)}:null, c0=fw?{x:pov.eye[0]+fw.x*5,y:-pov.eye[1]+fw.y*5}:P(r.width/2,r.height*.55), hw=fw?(LOWFX?7:9):Math.min(r.width,1500)/cs*.72+1, hh=fw?hw:Math.min(r.height,1100)/cs*1.05+1, max=(LOWFX?3000:9000)*(gfxQ>1||g3Lite?.45:1), want=Math.sqrt(hw*hh*4/max); let step=.17; while(step<want) step*=1.25;
   const mv=drawAct&&drawAct.move&&drawAct.grounds&&drawAct.grounds.length?drawAct:null, gone=mv&&mv.grounds, gx=mv?mv.rx??mv.dx:0, gy=mv?mv.ry??mv.dy:0, cx=Math.round(c0.x/(hw*.25)), cy=Math.round(c0.y/(hh*.25)), key=[step.toFixed(3),Math.round(Math.log(cs)*6),cx,cy,fogVer,game.fog?1:0,seeThrough()?1:0,scatterKey,drawSeqN,draws.size,baseGround(),maps.size,gone?Math.round(gx*2)+','+Math.round(gy*2):''].join('|'); if(key===B.userData.key) return; B.userData.key=key;
@@ -6575,7 +6583,7 @@ function pbrTex(kind){ const T=G3.T, key='pbr:'+kind; if(G3.texCache.has(key)) r
     const load=n=>{ const im=new Image(); im.decoding='async'; im.onload=()=>{ t.dispose(); t.image=im; t.needsUpdate=true; if(G3) draw3dSoon(); }; im.onerror=()=>{ if(n<4) setTimeout(()=>load(n+1),1500*n); }; im.src=url; }; load(1); return t; };
   const o={c:mk('/tex/'+kind+'.webp?1',true,PBR[kind].avg),n:mk('/tex/'+kind+'-n.jpg?1',false,'rgb(128,128,200)')}; o.dispose=()=>{ o.c.dispose(); o.n.dispose(); }; G3.texCache.set(key,o); return o; }
 function pbrU(){ return G3.pbrU||(G3.pbrU={pView:{value:new G3.T.Vector3(0,-.7,.7)},pSun:{value:new G3.T.Vector3(-.45,-.62,.95).normalize()},pQ:{value:1},pWet:{value:0},pEye:{value:new G3.T.Vector4(0,0,0,0)},pHaze:{value:new G3.T.Color(1,1,1)},pHz:{value:new G3.T.Vector2(6,.016)}}); }
-function pbrFrame(){ const u=pbrU(), a=VR()*Math.PI/180, ti=Math.min(80,VT())*Math.PI/180, w=weatherNow(); if(pov&&pov.eye){ u.pEye.value.set(...pov.eye,1); u.pHaze.value.setStyle(povSky()[1]); u.pHz.value.set(6,.016); } else if(G3.low){ const k=clamp((cam.tilt-TILT_LOW)/8,0,1); u.pEye.value.set(...G3.low.eye,1); u.pHaze.value.setStyle(povSky()[1]); u.pHz.value.set(Math.max(42,G3.low.D*1.7),k*.35/Math.max(60,G3.low.D)); } else u.pEye.value.w=0; u.pView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.pQ.value=gfxQ<1&&!g3Lite?1:0; u.pWet.value=w==='rain'?.8:w==='storm'?1:0; }
+function pbrFrame(){ const u=pbrU(), a=VR()*Math.PI/180, ti=Math.min(80,VT())*Math.PI/180, w=weatherNow(); if(pov&&pov.eye){ u.pEye.value.set(...pov.eye,1); u.pHaze.value.setStyle(povSky()[1]); u.pHz.value.set(6,.016); } else if(G3.low){ const k=clamp((cam.tilt-TILT_LOW)/8,0,1); u.pEye.value.set(...G3.low.eye,1); u.pHaze.value.setStyle(povSky()[1]); u.pHz.value.set(Math.max(42,G3.low.D*1.7),k*.35/Math.max(60,G3.low.D)); } else u.pEye.value.w=0; u.pView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.pQ.value=gfxQ<1&&!g3Lite&&plantMode()!=='simple'?1:0; u.pWet.value=w==='rain'?.8:w==='storm'?1:0; }
 const NOISE2='float gHs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\nfloat gVn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(gHs(i),gHs(i+vec2(1.0,0.0)),f.x),mix(gHs(i+vec2(0.0,1.0)),gHs(i+vec2(1.0,1.0)),f.x),f.y); }\n';
 const GRID_GLSL='vec2 gf=max(fwidth(gridP),vec2(0.0001)), gg=abs(fract(gridP-0.5)-0.5)/gf; float gw=clamp(0.013/max(gf.x,gf.y),1.3,4.0), gd=min(gg.x,gg.y), gFd=1.0-smoothstep(0.2,0.6,max(gf.x,gf.y)), gl=(1.0-smoothstep(gw*0.45,gw,gd))*gFd;\n'; // lines get a little thicker as you zoom in
 function g3GridU(){ if(!G3.gridU) G3.gridU={value:0}; const myG=num(localStorage.getItem('myGrid')??1,1); G3.gridU.value=game.grid?Math.min(.85,num(game.gridAlpha,.35)*myG*1.1):0; return G3.gridU; }
