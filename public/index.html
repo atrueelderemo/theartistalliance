@@ -2652,18 +2652,18 @@ function drawGrid(){
 function fit(){
   const [X,Y,W,H]=contentBounds(); const r=vp.getBoundingClientRect(); const side=(mode&&innerWidth>720)?362:0;
   const top=70, pad=24, bottom=r.width<1060?64:pad;
-  const s=clamp(Math.min((r.width-side-pad*2)/W,(r.height-top-bottom)/H),0.05,2);
+  const s=clamp(Math.min((r.width-side-pad*2)/W,(r.height-top-bottom)/H),0.004,2);
   view.s=s; view.tx=(r.width-side-W*s)/2-X*s; view.ty=top+(r.height-top-bottom-H*s)/2-Y*s;
   if(cam.H){ // tilted or turned: fit what the camera actually shows, not the flat rectangle
     const aw=r.width-side-pad*2, ah=r.height-top-bottom, tcx=r.left+pad+aw/2, tcy=r.top+top+ah/2;
     for(let k=0;k<6;k++){ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const [bx,by] of [[X,Y],[X+W,Y],[X,Y+H],[X+W,Y+H],[X+W/2,Y],[X+W/2,Y+H]]){ const q=screenXY(r.left+view.tx+bx*view.s,r.top+view.ty+by*view.s); x0=Math.min(x0,q.x); y0=Math.min(y0,q.y); x1=Math.max(x1,q.x); y1=Math.max(y1,q.y); }
-      if(!isFinite(x0+y0+x1+y1)||x1-x0<1||y1-y0<1) break; const f=clamp(Math.min(aw/(x1-x0),ah/(y1-y0)),.2,5), mid=flatXY((x0+x1)/2,(y0+y1)/2), ns=clamp(view.s*f,0.05,2), g=ns/view.s;
+      if(!isFinite(x0+y0+x1+y1)||x1-x0<1||y1-y0<1) break; const f=clamp(Math.min(aw/(x1-x0),ah/(y1-y0)),.2,5), mid=flatXY((x0+x1)/2,(y0+y1)/2), ns=clamp(view.s*f,0.004,2), g=ns/view.s;
       view.tx=(mid.x-r.left)-((mid.x-r.left)-view.tx)*g; view.ty=(mid.y-r.top)-((mid.y-r.top)-view.ty)*g; view.s=ns;
       const want=flatXY(tcx,tcy); view.tx+=want.x-mid.x; view.ty+=want.y-mid.y; } }
   applyView(); fitted=true;
 }
 function zoomAt(px,py,ns){
-  ns=clamp(ns,0.05,6); const bx=(px-view.tx)/view.s, by=(py-view.ty)/view.s;
+  ns=clamp(ns,0.004,6); const bx=(px-view.tx)/view.s, by=(py-view.ty)/view.s;
   view.s=ns; view.tx=px-bx*ns; view.ty=py-by*ns; applyView();
 }
 function toBoard(cx,cy){ const r=vp.getBoundingClientRect(); return {x:(cx-r.left-view.tx)/view.s, y:(cy-r.top-view.ty)/view.s}; }
@@ -2972,7 +2972,7 @@ vp.addEventListener('pointermove',e=>{
       if(gesture.turning){ setCam({rot:gesture.rot0+d}); return; } }
     const [a,b]=[...ptrs.values()]; const r=vp.getBoundingClientRect();
     const m={x:mid(a,b).x-r.left,y:mid(a,b).y-r.top};
-    const s=clamp(gesture.s0*dist2(a,b)/gesture.d0,0.05,6);
+    const s=clamp(gesture.s0*dist2(a,b)/gesture.d0,0.004,6);
     const bx=(gesture.m0.x-gesture.tx0)/gesture.s0, by=(gesture.m0.y-gesture.ty0)/gesture.s0;
     view.s=s; view.tx=m.x-bx*s; view.ty=m.y-by*s; applyView();
   }
