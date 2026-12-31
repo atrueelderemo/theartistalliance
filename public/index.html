@@ -321,7 +321,7 @@ button.sq{cursor:pointer} button.sq:active{transform:translateY(1px)}
 .sq.shield{clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%);border-radius:10px 10px 0 0;background:linear-gradient(180deg,#2c2414,#1a160f);border-color:rgba(227,174,85,.55);padding-bottom:12px}
 .sq.shield b{color:var(--gold2)}
 .stools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
-.smodes{display:flex;gap:4px} .smodes .chip,.stools>.chip{height:30px;font-size:12px;padding:0 10px}
+.smodes{display:flex;flex-wrap:wrap;gap:4px} .smodes .chip,.stools>.chip{height:30px;font-size:12px;padding:0 10px}
 .stabs{display:flex;gap:2px;margin-top:8px;overflow-x:auto;scrollbar-width:none} .stabs::-webkit-scrollbar{display:none}
 .stab{flex:1;min-width:64px;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);font:600 13px Inter,sans-serif;padding:9px 4px}
 .stab.on{color:var(--gold2);border-color:var(--gold)}
@@ -600,6 +600,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .step{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#120f14}
 .step button{width:38px;height:38px;border:0;background:var(--panel2);font-size:18px;font-weight:700}
 .step span{flex:1;text-align:center;font-weight:700}
+.dmods{display:flex;flex-direction:column;gap:8px} .dmlist{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dm1{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#16131a;font-size:13.5px;text-align:left} .dm1 b{color:var(--gold2)}
+.dm1.on{background:var(--gold);color:#1a1205;border-color:var(--gold2)} .dm1.on b{color:inherit}
+.dsum{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;color:var(--mute)} .dsum b{color:var(--gold2);font-size:15px;white-space:nowrap} .dsum span{flex:1;min-width:0}
+.xstep{display:flex;align-items:center;height:30px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#120f14;flex:none} .xstep button{width:30px;height:100%;border:0;background:var(--panel2);font-size:16px;font-weight:700} .xstep span{padding:0 9px;font-size:12px;font-weight:600;white-space:nowrap}
 #result{text-align:center;padding:14px 8px;border-radius:14px;background:#120f14;border:1px solid var(--line);margin:10px 0 4px;display:none}
 #result .tot{font:700 46px/1 Cinzel,serif;color:var(--gold2)}
 #result .det{font-size:13px;color:var(--mute);margin-top:6px}
@@ -3808,7 +3813,7 @@ function tokStats(P,id,t){ // the sheet's stats inside the side panel — same f
       el('div',{class:'sq shield'},[el('b',{text:String(acOf(s))}),el('span',{text:'Armor'})]),
       el('button',{class:'sq',onclick:()=>sheetRoll(id,'Initiative',initOf(s))},[el('b',{text:sgn(initOf(s))}),el('span',{text:'Init'})]),
       el('div',{class:'sq'},[el('b',{text:String(s.speed||'30').replace(/\s*ft\.?/i,'')}),el('span',{text:'Speed'})])]),
-    el('div',{class:'smodes',style:'margin:10px 0 0'},[['normal','Normal'],['adv','Advantage'],['dis','Disadvantage']].map(([k,l])=>el('button',{class:'chip'+(sheetMode===k?' on':''),text:l,onclick:()=>{ sheetMode=k; showToken(id); }}))));
+    el('div',{class:'smodes',style:'margin:10px 0 0'},[['normal','Normal'],['adv','Advantage'],['dis','Disadvantage']].map(([k,l])=>el('button',{class:'chip'+(sheetMode===k?' on':''),text:l,onclick:()=>{ sheetMode=k; showToken(id); }})).concat(extraStep(()=>sheetX,v=>sheetX=v,()=>showToken(id)))));
   const body=el('div',{class:'pstats'}); sheetStats(body,id,t,s,false,()=>{});
   P.append(body,full);
 }
@@ -4677,17 +4682,41 @@ function applyCalib(){
 /* ---- dice ---- */
 function d(n){ const a=new Uint32Array(1); const lim=Math.floor(0xFFFFFFFF/n)*n; let x; do{crypto.getRandomValues(a);x=a[0];}while(x>=lim); return x%n+1; }
 let dCount=1,dMod=0,dMode='normal';
+// What gets added to the roll: something off a character's sheet (worked out fresh each roll), plus any extra on top.
+let dWho=null, dSrc=null; // whose sheet, and [group, key] picked from it
+const MOD_GROUPS=[['ab','Ability'],['save','Save'],['skill','Skill'],['atk','Attack'],['more','Other']];
+function modChoices(s,g){ // [key, words on the button, modifier, name for the roll]
+  if(g==='ab') return ABS.map(([k,l])=>[k,l,abMod(s,k),l+' check']);
+  if(g==='save') return ABS.map(([k,l])=>[k,l,saveMod(s,k),l+' save']);
+  if(g==='skill') return SKILLS.map(([k,l])=>[k,l,skillMod(s,k),l]);
+  if(g==='atk') return s.attacks.map((a,i)=>[String(i),String(a.n||'Attack').slice(0,20),num(String(a.hit||'').replace('+',''),0),String(a.n||'Attack').slice(0,20)]);
+  return [['prof','Proficiency',profOf(s),'Proficiency'],['init','Initiative',initOf(s),'Initiative'],...(s.spells.length?[['spell','Spell attack',spellAtk(s),'Spell attack']]:[])]; }
+function dicePick(){ const s=dWho&&dSrc?sheetOf(dWho):null; return s?modChoices(s,dSrc[0]).find(c=>c[0]===dSrc[1])||null:null; }
+const diceMod=()=>{ const c=dicePick(); return (c?c[2]:0)+dMod; };
+function diceSheets(){ return [...tokens].filter(([id,t])=>sheets.get(id)&&canSeeSheet(t)); }
 function showDice(){
-  select(null); openPanel('dice','Dice');
+  const from=selected; select(null); openPanel('dice','Dice');
+  const have=diceSheets(), ok=id=>have.some(([k])=>k===id);
+  const want=ok(from)?from:ok(dWho)?dWho:ok(barCharId())?barCharId():have.length===1?have[0][0]:null; if(want!==dWho){ dWho=want; dSrc=null; }
+  let grp=null; // the open list: it folds away once you pick, so the dice stay in reach
+  const pick=el('div',{class:'dmods'}), sum=el('div',{class:'dsum'});
+  const drawSum=()=>{ const c=dicePick(), m=diceMod(); sum.textContent=''; sum.append(el('b',{text:'Adds '+(m?fmtMod(m):'nothing')}),el('span',{text:[c?`${c[3]} ${fmtMod(c[2])}`:'',c&&dMod?`extra ${fmtMod(dMod)}`:''].filter(Boolean).join(' · ')}));
+    if(c||dMod) sum.append(el('button',{class:'chip mini',text:'Clear',onclick:()=>{ dSrc=null; grp=null; dMod=0; modS.textContent=fmtMod(0); drawPick(); }})); };
+  const drawPick=()=>{ pick.textContent=''; drawSum(); const s=dWho?sheetOf(dWho):null;
+    if(have.length>1){ const w=el('select',{class:'in','aria-label':'Whose modifiers'},[el('option',{value:'',text:'Whose modifiers?'}),...have.map(([id,t])=>el('option',{value:id,text:String(t.name||'Token').slice(0,40)}))]); w.value=dWho||''; w.addEventListener('change',()=>{ dWho=w.value||null; dSrc=null; drawPick(); }); pick.append(w); }
+    if(!s){ if(!have.length) pick.append(el('p',{class:'hint',style:'margin:0',text:'Fill in a character sheet and its abilities, saves, skills and attacks show up here to pick from.'})); return; }
+    pick.append(el('div',{class:'chips'},MOD_GROUPS.filter(([g])=>modChoices(s,g).length).map(([g,l])=>el('button',{class:'chip'+((grp||(dSrc&&dSrc[0]))===g?' on':''),text:l,'aria-expanded':String(grp===g),onclick:()=>{ grp=grp===g?null:g; drawPick(); }}))));
+    if(grp) pick.append(el('div',{class:'dmlist'},modChoices(s,grp).map(([k,l,m])=>{ const on=!!dSrc&&dSrc[0]===grp&&dSrc[1]===k; return el('button',{class:'dm1'+(on?' on':''),'aria-pressed':String(on),onclick:()=>{ dSrc=on?null:[grp,k]; if(!on) grp=null; drawPick(); }},[el('span',{text:l}),el('b',{text:fmtMod(m)})]); }))); };
   const countS=el('span',{text:dCount}), modS=el('span',{text:fmtMod(dMod)});
-  const step=(s,get,set,min,max)=>el('div',{class:'step'},[el('button',{text:'−',onclick:()=>{set(clamp(get()-1,min,max));s.textContent=s===modS?fmtMod(get()):get();}}),s,el('button',{text:'+',onclick:()=>{set(clamp(get()+1,min,max));s.textContent=s===modS?fmtMod(get()):get();}})]);
+  const step=(s,get,set,min,max)=>el('div',{class:'step'},[el('button',{text:'−',onclick:()=>{set(clamp(get()-1,min,max));s.textContent=s===modS?fmtMod(get()):get();drawSum();}}),s,el('button',{text:'+',onclick:()=>{set(clamp(get()+1,min,max));s.textContent=s===modS?fmtMod(get()):get();drawSum();}})]);
   const modes=el('div',{class:'chips'}); const mb={};
   for(const [k,l] of [['normal','Normal'],['adv','Advantage'],['dis','Disadvantage']]){ mb[k]=el('button',{class:'chip'+(dMode===k?' on':''),text:l,onclick:()=>{dMode=k;for(const j in mb)mb[j].classList.toggle('on',j===k);}}); modes.append(mb[k]); }
   const label=el('input',{class:'in',maxlength:'30',placeholder:'What for? (optional — e.g. Attack, Stealth)'});
   const grid=el('div',{class:'dice'});
   for(const s of [4,6,8,10,12,20,100]) grid.append(el('button',{class:'die',text:'d'+s,onclick:()=>doRoll(s,label.value.trim().slice(0,30))}));
   pbody.append(
-    el('div',{class:'sec'},[el('div',{class:'row'},[el('div',{},[el('span',{class:'lab',text:'How many'}),step(countS,()=>dCount,v=>dCount=v,1,20)]),el('div',{},[el('span',{class:'lab',text:'Modifier'}),step(modS,()=>dMod,v=>dMod=v,-20,30)])])]),
+    el('div',{class:'sec'},[el('div',{class:'row'},[el('div',{},[el('span',{class:'lab',text:'How many'}),step(countS,()=>dCount,v=>dCount=v,1,20)]),el('div',{},[el('span',{class:'lab',text:'Extra + or −'}),step(modS,()=>dMod,v=>dMod=v,-20,30)])])]),
+    field('Modifier',pick), sum,
     field('d20 mode',modes),
     el('div',{class:'sec'},[label]),
     grid,
@@ -4695,7 +4724,7 @@ function showDice(){
     (()=>{ const c=el('input',{type:'checkbox'}); c.checked=diceAnim; c.addEventListener('change',()=>{ diceAnim=c.checked; ls.set('diceAnim',diceAnim); }); return el('div',{class:'sec',style:'margin-top:12px'},[el('label',{class:'tog'},[el('span',{text:'Show dice rolling across the screen (just you)'}),c])]); })(),
     el('div',{class:'sec',style:'margin-top:16px'},[el('label',{text:'Table rolls'}),el('div',{class:'log',id:'log'})])
   );
-  renderLog();
+  drawPick(); renderLog();
 }
 const fmtMod=m=>m>0?'+'+m:m<0?String(m):'±0';
 // One roller for everything: the Dice panel, initiative, anything else. Everyone sees it animate.
@@ -4711,7 +4740,10 @@ function rollDice({sides,count=1,mod=0,mode='normal',label=''}){
   return r;
 }
 function doRoll(sides,label){
-  const r=rollDice({sides,count:dCount,mod:dMod,mode:dMode,label});
+  const c=dicePick(), s=c?sheetOf(dWho):null, t=c?tokens.get(dWho):null;
+  if(!label&&c) label=((t&&!(isMine(t)&&!amDM())?String(t.name||'').slice(0,12)+' · ':'')+(sides===20?c[3]:c[1])).slice(0,30);
+  const mode=dMode==='normal'&&c&&dSrc[0]==='save'&&sides===20&&dCount===1?rollModeFor(s,dSrc[1]):dMode; // a switch on the sheet can give disadvantage on a save
+  const r=rollDice({sides,count:dCount,mod:diceMod(),mode,label});
   const res=$('#result'); if(res){ res.style.display='block'; res.className=r.crit?'crit':r.fumble?'fumble':''; res.querySelector('.tot').textContent=r.total; res.querySelector('.det').textContent=(label?label+' · ':'')+r.expr+'  →  ['+r.rolls.join(', ')+']'+(r.crit?'  NAT 20!':r.fumble?'  Nat 1…':''); }
 }
 // ---- the dice animation ----
@@ -5094,13 +5126,15 @@ async function syncSheetToLibrary(id){ // the sheet follows the character to oth
 }
 
 // ---- rolling from the sheet ----
-let sheetMode='normal';
+let sheetMode='normal', sheetX=0; // both are for the next roll only
+function extraStep(get,set,after){ return el('div',{class:'xstep',title:'Added to the next roll'},[el('button',{text:'−','aria-label':'One less',onclick:()=>{ set(clamp(get()-1,-30,30)); after(); }}),el('span',{text:get()?'Extra '+fmtMod(get()):'Extra'}),el('button',{text:'+','aria-label':'One more',onclick:()=>{ set(clamp(get()+1,-30,30)); after(); }})]); }
 function sheetRoll(id,what,mod,mode){
-  const t=tokens.get(id), m=sheetMode!=='normal'?sheetMode:(mode||'normal'); sheetMode='normal';
-  const r=rollDice({sides:20,mod,mode:m,label:(t&&!(isMine(t)&&!amDM())?`${String(t.name||'').slice(0,12)} · ${what}`:what).slice(0,30)}); if(sheetId) renderSheet(); return r;
+  const t=tokens.get(id), m=sheetMode!=='normal'?sheetMode:(mode||'normal'); sheetMode='normal'; const spent=m!=='normal'||sheetX; mod+=sheetX; sheetX=0;
+  const r=rollDice({sides:20,mod,mode:m,label:(t&&!(isMine(t)&&!amDM())?`${String(t.name||'').slice(0,12)} · ${what}`:what).slice(0,30)}); sheetSpent(spent); return r;
 }
+function sheetSpent(was){ if(sheetId) renderSheet(); else if(was&&selected&&mode==='token'){ const y=pbody.scrollTop; showToken(selected); pbody.scrollTop=y; } } // the mode and extra go back to normal once used
 function parseDice(x){ const m=/^\s*(\d*)\s*d\s*(\d+)\s*([+-]\s*\d+)?/i.exec(String(x||'')); if(!m) return null; return {count:clamp(+(m[1]||1),1,40),sides:+m[2],mod:m[3]?+m[3].replace(/\s/g,''):0}; }
-function damageRoll(id,what,dice){ const p=parseDice(dice); if(!p) return toast('Type the damage like 2d6+3.'); const t=tokens.get(id);
+function damageRoll(id,what,dice){ const p=parseDice(dice); if(!p) return toast('Type the damage like 2d6+3.'); const t=tokens.get(id); p.mod+=sheetX; if(sheetX){ sheetX=0; setTimeout(()=>sheetSpent(true),0); }
   return rollDice({...p,label:(t&&!(isMine(t)&&!amDM())?`${String(t.name||'').slice(0,12)} · ${what} dmg`:`${what} damage`).slice(0,30)}); }
 
 // ---- the sheet window ----
@@ -5157,7 +5191,7 @@ function renderSheet(){
     el('div',{class:'sq'},[el('b',{text:String(s.speed||'30').replace(/\s*ft\.?/i,'')}),el('span',{text:'Speed ft'})]),
     el('div',{class:'sq'},[el('b',{text:sgn(profOf(s))}),el('span',{text:'Prof.'})])]);
   head.append(quick);
-  const modes=el('div',{class:'smodes'},[['normal','Normal'],['adv','Advantage'],['dis','Disadvantage']].map(([k,l])=>el('button',{class:'chip'+(sheetMode===k?' on':''),text:l,onclick:()=>{ sheetMode=k; renderSheet(); }})));
+  const modes=el('div',{class:'smodes'},[['normal','Normal'],['adv','Advantage'],['dis','Disadvantage']].map(([k,l])=>el('button',{class:'chip'+(sheetMode===k?' on':''),text:l,onclick:()=>{ sheetMode=k; renderSheet(); }}))); modes.append(extraStep(()=>sheetX,v=>sheetX=v,renderSheet));
   const tools=el('div',{class:'stools'},[modes,can?el('button',{class:'chip'+(sheetEdit?' on gold':''),text:sheetEdit?'✓ Done editing':'✎ Edit',onclick:()=>{ sheetEdit=!sheetEdit; renderSheet(); }}):el('span',{class:'hint',style:'margin:0',text:amDM()?'👁 Read-only (player’s sheet)':''})]);
   head.append(tools);
   const TABS=[...(tokTab?[['token','Token']]:[]),['stats','Stats'],['combat','Combat'],['spells','Spells'],['gear','Gear'],['allies','Allies'],['story','Story']];
@@ -5503,9 +5537,9 @@ function renderAskDock(){
         const mod=s?(m.kind==='check'?(m.skill&&SKILL[m.skill]?skillMod(s,m.skill):abMod(s,m.ab)):saveMod(s,m.ab)):null;
         let mode=m.kind==='save'&&s?rollModeFor(s,m.ab):'normal';
         const modIn=mod==null?el('input',{class:'sin',type:'number',value:'0',style:'width:58px;text-align:center',title:'Its bonus'}):null;
-        const modes=el('div',{class:'askmodes'}); const drawModes=()=>{ modes.textContent=''; for(const [k,l] of [['adv','Adv.'],['normal','Normal'],['dis','Disadv.']]) modes.append(el('button',{class:'chip mini'+(mode===k?' on':''),text:l,onclick:()=>{ mode=k; drawModes(); }})); }; drawModes();
+        let xtra=0; const modes=el('div',{class:'askmodes'}); const drawModes=()=>{ modes.textContent=''; for(const [k,l] of [['adv','Adv.'],['normal','Normal'],['dis','Disadv.']]) modes.append(el('button',{class:'chip mini'+(mode===k?' on':''),text:l,onclick:()=>{ mode=k; drawModes(); }})); modes.append(extraStep(()=>xtra,v=>xtra=v,drawModes)); }; drawModes();
         card.append(el('div',{class:'askrow'},[el('div',{class:'nm'},[el('b',{text:many?String(t.name||'').slice(0,24):'d20 '+sgn(mod||0)}),el('small',{text:many?(mod!=null?'d20 '+sgn(mod):'no sheet — its bonus:'):(mode==='dis'&&s&&rollModeFor(s,m.ab)==='dis'?'disadvantage from your switches':'')})]),modIn||'',modes,
-          el('button',{class:'big gold',text:many?'🎲 Roll':'🎲 Roll my '+(m.kind==='check'?'check':'save'),onclick:()=>rollForAsk(m,tid,mode,modIn?num(modIn.value,0):null)})]));
+          el('button',{class:'big gold',text:many?'🎲 Roll':'🎲 Roll my '+(m.kind==='check'?'check':'save'),onclick:()=>rollForAsk(m,tid,mode,(modIn?num(modIn.value,0):mod)+xtra)})]));
       }
       if(mine.length>1) card.append(el('button',{class:'chip',style:'margin-top:6px',text:'🎲 Roll them all',onclick:()=>{ for(const tid of mine) rollForAsk(m,tid,'normal',null); }}));
       card.append(el('button',{class:'askx',text:'✕',title:'Dismiss',onclick:()=>{ for(const tid of mine) a.res[tid]=a.res[tid]||{skip:true}; renderAskDock(); }}));
