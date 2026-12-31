@@ -207,7 +207,11 @@ body.dropping #dropHint{display:flex}
   #bar,#bar.tight{left:128px;right:128px;max-width:none;justify-content:center} #bar .btn.brand{display:none}
   #bAdd,#bUndo,#bTurns,#bSet{position:fixed;top:12px;width:48px;height:44px;padding:0!important;flex:none!important;justify-content:center;z-index:21}
   #bar.tight #bAdd,#bar.tight #bUndo,#bar.tight #bTurns,#bar.tight #bSet{height:56px;width:52px}
-  #bAdd{left:12px} #bUndo{left:66px} #bSet{right:12px} #bTurns{right:66px} #bar.tight #bUndo{left:70px} #bar.tight #bTurns{right:70px}
+  #bAdd{left:12px} #bUndo{left:66px} #bSet{right:12px} #bar.tight #bUndo{left:70px}
+  #bTurns,#bDice{position:fixed;width:48px;height:44px;padding:0!important;flex:none!important;justify-content:center;z-index:21;top:64px} #bTurns{left:12px} #bDice{right:12px}
+  #bar.tight #bTurns,#bar.tight #bDice{top:76px;width:52px;height:48px} #bDice .t{display:none!important}
+  body:has(#panel.open) #bDice{right:376px}
+  #initbar{left:72px!important;max-width:calc(100vw - 150px)!important} body:has(#panel.open) #initbar{max-width:calc(100vw - 450px)!important}
   #bAdd .t,#bUndo .t,#bTurns .t,#bSet .t,#bFit .t,#bar.tight #bAdd .t.tightonly,#bar.tight #bFit .t.tightonly{display:none!important}
   #bFit{position:fixed;right:14px;bottom:calc(196px + env(safe-area-inset-bottom));width:48px;height:48px;border-radius:50%;padding:0!important;flex:none!important;justify-content:center;background:#1c191e;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.5);z-index:30}
   body:has(#panel.open) #bFit{right:376px}
@@ -2421,10 +2425,10 @@ function hitObj(c){ // objects win a tap: on their footprint, or (in 3D) anywher
   for(const [id,d] of draws){ if(d.kind!=='obj'||(d.hid&&!amDM())) continue; const F=objFrame(d); if(Math.hypot(c.x-F.ax,c.y-F.ay)>8*F.s+objTop(d)*t+2) continue; const b=objBox(d), top=t?objTop(d):0, pad=.12;
     for(let z=0;z<=top+.001;z+=.2){ const x=c.x+vx*z, y=c.y+vy*z; if(x>=b[0]-pad&&x<=b[2]+pad&&y>=b[1]-pad&&y<=b[3]+pad){ const sc=num(d.at); if(!best||sc>bat){ best=id; bat=sc; } break; } } }
   return best; }
-function hitDraw(c){
+function hitDraw(c,noTerr){
   const ho=hitObj(c); if(ho) return ho;
   const h=hctx(); h.setTransform(1,0,0,1,0,0);
-  const list=[...draws.entries()].filter(([,d])=>!d.hid||amDM()).sort((a,b)=>drawLayer(b[1])-drawLayer(a[1])||num(b[1].at)-num(a[1].at));
+  const list=[...draws.entries()].filter(([,d])=>(!d.hid||amDM())&&!(noTerr&&d.tex==='terrain')).sort((a,b)=>drawLayer(b[1])-drawLayer(a[1])||num(b[1].at)-num(a[1].at));
   for(const [id,d] of list){ const [x0,y0,x1,y1]=drawBox(d), pad=drawPad(d)+.25; if(c.x<x0-pad||c.x>x1+pad||c.y<y0-pad||c.y>y1+pad) continue;
     const p=drawPath(d); if(drawIsFill(d)&&h.isPointInPath(p,c.x,c.y)) return id; h.lineWidth=Math.max(d.w,.3)+.25; if(h.isPointInStroke(p,c.x,c.y)) return id; }
   return null;
@@ -2446,7 +2450,8 @@ function drawDown(e,c){
     if(id){ toast('That drawing is someone else’s.'); }
     drawSel=null; fillEnv(); renderDraws(); return false; // empty: let the map move
   }
-  if(drawTool==='erase'){ if(terrainZ(c.x,c.y)>.05&&amDM()){ drawAct={pid:e.pointerId,k:1,d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],tex:'terrain',w:clamp(num(ls.get('carveW',1.5),1.5),.4,6),fill:false,c:'#000000',at:Date.now(),by:myPid,cv:true,el:terrCvDepth()}}; queueDrawPreview(); return true; }
+  if(drawTool==='erase'||(drawTex==='terrain'&&terrCarving()&&!['select','text','pan'].includes(drawTool))) c=terrSurf(c);
+  if(drawTool==='erase'){ if(terrList().some(P=>!P.cv)&&(terrainZ(c.x,c.y)>.05||terrSurf.hit)&&amDM()){ drawAct={pid:e.pointerId,k:1,d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],tex:'terrain',w:clamp(num(ls.get('carveW',1.5),1.5),.4,6),fill:false,c:'#000000',at:Date.now(),by:myPid,cv:true,el:terrCvDepth()}}; queueDrawPreview(); return true; }
     drawAct={pid:e.pointerId,erase:true}; eraseDrawAt(c); return true; }
   if(drawTool==='text'){ const id=hitDraw(c); const d=id&&draws.get(id);
     if(d&&d.kind==='text'&&canEditDraw(d)){ selectDraw(id); if(d.lock){ fillEnv(); renderDraws(); return true; } drawAct={pid:e.pointerId,move:true,id,ids:[id],start:c,dx:0,dy:0}; fillEnv(); renderDraws(); return true; }
@@ -2473,7 +2478,7 @@ function textPrompt(c,sx,sy){ // type straight onto the map
 }
 let drawRaf=0; function queueDrawPreview(){ if(drawRaf) return; drawRaf=requestAnimationFrame(()=>{ drawRaf=0; if(drawAct&&drawAct.d) drawAct.k++; renderDrawsNow(); }); }
 function drawMove(e,c){
-  const a=drawAct; if(!a) return;
+  const a=drawAct; if(!a) return; if(a.d&&a.d.cv) c=terrSurf(c);
   if(a.erase){ eraseDrawAt(c); return; }
   if(a.move){ let dx=c.x-a.start.x, dy=c.y-a.start.y; a.rx=dx; a.ry=dy; if(cam.tilt) draw3dSoon(); if(snap&&!altHeld){ dx=Math.round(dx); dy=Math.round(dy); } if(dx!==a.dx||dy!==a.dy){ a.dx=dx; a.dy=dy; renderDraws(); } return; }
   const q=a.d.pts;
@@ -2501,7 +2506,7 @@ function coversOthers(d){ return d.tex!=='terrain'&&d.kind!=='obj'&&d.tex!=='ink
 function coveredBy(nd,nid){ // older drawings the new paint hides completely (maps never count)
   if(!coversOthers(nd)) return [];
   const B=drawBox(nd), pb=drawPad(nd), out=[];
-  for(const [id,od] of draws){ if(id===nid||od.kind==='text'||od.lock||!!od.hid!==!!nd.hid||!canEditDraw(od)) continue;
+  for(const [id,od] of draws){ if(id===nid||od.kind==='text'||od.tex==='terrain'||od.lock||!!od.hid!==!!nd.hid||!canEditDraw(od)) continue;
     const A=drawBox(od), pa=drawPad(od); if(A[0]-pa<B[0]-pb||A[1]-pa<B[1]-pb||A[2]+pa>B[2]+pb||A[3]+pa>B[3]+pb) continue; // must sit inside the new one's box
     if(fullyCovered(od,nd,[A[0]-pa,A[1]-pa,A[2]+pa,A[3]+pa])) out.push(id); }
   return out;
@@ -2516,8 +2521,7 @@ function fullyCovered(od,nd,box){
   const px=g.getImageData(0,0,W,H).data; let left=0; for(let i=3;i<px.length;i+=4) if(px[i]>60) left++;
   return left<=Math.max(2,W*H*.002);
 }
-function eraseDrawAt(c){ const id=hitDraw(c); if(!id) return; const d=draws.get(id); if(!canEditDraw(d)) return; if(d.tex==='terrain'&&!d.cv) return; // terrain is carved, not wiped: select it to delete it
-  if(d.lock){ toast('🔒 That one’s locked — select it and unlock it first.'); return; } grouped(()=>delDraw(id)); }
+function eraseDrawAt(c){ const id=hitDraw(c,true); if(!id) return; const d=draws.get(id); if(!canEditDraw(d)) return; if(d.lock){ toast('🔒 That one’s locked — select it and unlock it first.'); return; } grouped(()=>delDraw(id)); } // terrain and its cuts are never wiped by the eraser: it carves instead (Undo, or Select → Delete, removes them)
 // ---- the Draw half of the Build panel ----
 function fillDraw(){
   const sel=drawSel&&draws.get(drawSel);
@@ -6149,6 +6153,11 @@ function terrCarve(P,x,y){ const b=P.box; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) ret
   const soft=P.closed?.5:Math.min(.6,P.half*.7), t=Math.min(1,sd/soft); return t*t*(3-2*t); } // 0..1: how much of the cut reaches here
 function terrainZ(x,y){ const L=terrList(); if(!L.length) return 0; let z=0; for(const P of L){ if(P.cv){ if(z>0){ const k=terrCarve(P,x,y); if(k>0) z=P.all?z*(1-k):Math.max(0,z-P.el*k); } } else z+=terrOne(P,x,y); } return z; }
 function terrainAt(x,y){ const L=terrList(); let top=null; for(const P of L){ if(P.cv) continue; const b=P.box; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) continue; if(terrSd(P,x,y)>0) top=P; } return top; }
+function terrSurf(c){ // the spot on the terrain's surface under a touch (the touch arrives as the point on the flat ground behind it)
+  terrSurf.hit=false; const L=terrList(); if(!cam.tilt||!L.length) return c; let H=0; for(const P of L) if(!P.cv&&P.el>0) H+=P.el*1.9; if(H<=0) return c; H=Math.min(H,60);
+  const t=Math.tan(cam.tilt*Math.PI/180), a=cam.rot*Math.PI/180, vx=Math.sin(a)*t, vy=Math.cos(a)*t, st=Math.max(.08,H/260);
+  for(let z=H;z>0;z-=st){ const x=c.x+vx*z, y=c.y+vy*z; if(terrainZ(x,y)>=z){ let lo=z, hi=z+st; for(let k=0;k<5;k++){ const m=(lo+hi)/2; if(terrainZ(c.x+vx*m,c.y+vy*m)>=m) lo=m; else hi=m; } terrSurf.hit=true; return {...c,x:c.x+vx*lo,y:c.y+vy*lo}; } }
+  return c; }
 function terrBase(d){ if(!terrList().length) return 0; const b=drawBox(d); return terrainZ((b[0]+b[2])/2,(b[1]+b[3])/2); }
 function paintTerrain(g,d){ const path=drawPath(d), f=drawIsFill(d), sk=TERR_SKINS[terrSkin(d)], e=terrEl(d); g.save(); g.lineJoin=g.lineCap='round';
   if(d.cv){ g.strokeStyle='rgba(20,14,10,.38)'; g.fillStyle='rgba(20,14,10,.3)'; if(f) g.fill(path); else { g.lineWidth=Math.max(.3,d.w); g.stroke(path); } g.restore(); return; }
