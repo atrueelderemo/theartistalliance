@@ -642,7 +642,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   <button class="btn primary" id="bAdd" title="Add a token" aria-label="Add a token"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t tightonly">Add</span></button>
   <button class="btn" id="bMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span class="t">Map</span></button>
   <button class="btn" id="bFog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h11a4 4 0 0 0 .5-7.97A6 6 0 0 0 7.1 8.6 3.5 3.5 0 0 0 7 15z"/><path d="M4 19h10M17 19h3"/></svg><span class="t">Fog</span></button>
-  <button class="btn" id="bEnv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.6.7-2.8 1.6-3.7.2 1.4 1 2.2 1.9 2.4C11 8 11 5.5 12 3z"/><path d="M5 20h14"/></svg><span class="t">Paint</span></button>
+  <button class="btn" id="bWx" title="Weather and mood for the whole map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><path d="M8 2v1M2 8h1M3.8 3.8l.7.7M12.2 3.8l-.7.7"/><path d="M9 19h8a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8 13.5 2.8 2.8 0 0 0 9 19z"/></svg><span class="t">Weather</span></button>
+  <button class="btn" id="bEnv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.6.7-2.8 1.6-3.7.2 1.4 1 2.2 1.9 2.4C11 8 11 5.5 12 3z"/><path d="M5 20h14"/></svg><span class="t">Build</span></button>
   <button class="btn" id="bCast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 14 10"/><path d="M15 3v3M15 12v3M10.5 7.5h-3M22.5 7.5h-3M18.2 4.3l-1.6 1.6M11.8 10.7l1.6-1.6"/></svg><span class="t">Cast</span></button>
   <button class="btn" id="bBank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="t">Library</span></button>
   <button class="btn" id="bMeasure" title="Measure (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg><span class="t">Measure</span></button>
@@ -890,7 +891,7 @@ function applyLocal(p){
   else if(p.t==='env'&&env.has(p.type)){ for(const c of p.chunks||[]) env.get(p.type).set(c.k,fromHex(c.b)); envVer++; }
   else if(p.t==='envclear'){ for(const [type,mm] of env) if(!p.type||p.type===type) mm.clear(); envVer++; }
 }
-function refreshPanels(){ if(mode==='cast'){ if(!castAim) fillCast(); } else if(mode==='env') fillEnv(); else if(mode==='lib') fillLibrary(); else if(mode==='account') fillAccount(); else if(mode==='fog') fillFog(); else if(mode==='map') fillMap(); else if(mode==='turns') fillTurns(); else if(mode==='dice') renderLog(); else if(mode==='token') fillToken(); }
+function refreshPanels(){ if(mode==='cast'){ if(!castAim) fillCast(); } else if(mode==='wx') fillWx(); else if(mode==='env') fillEnv(); else if(mode==='lib') fillLibrary(); else if(mode==='account') fillAccount(); else if(mode==='fog') fillFog(); else if(mode==='map') fillMap(); else if(mode==='turns') fillTurns(); else if(mode==='dice') renderLog(); else if(mode==='token') fillToken(); }
 
 function sanitizeGame(){
   game.cell=clamp(num(game.cell,70),10,400); game.offX=num(game.offX); game.offY=num(game.offY);
@@ -987,7 +988,7 @@ function applyRole(){
     ro.append(document.createTextNode('This table doesn’t have a DM yet. '),el('button',{class:'chip on',style:'margin-left:8px;height:32px',text:'Claim DM',onclick:()=>sendLive({t:'claimdm'})}));
     ro.style.display='block';
   } else ro.style.display='none';
-  for(const b of ['#bMap','#bFog']) $(b).style.display=dm?'':'none';
+  for(const b of ['#bMap','#bFog','#bWx']) $(b).style.display=dm?'':'none';
   $('#eMap').style.display=dm?'':'none';
   $('#eHint').textContent=dm?'Pick a ready-made map or upload your own, then add tokens for your party.':'The DM is setting up the map. Add your character with + Token.';
   if(!dm&&(mode==='map'||mode==='fog')) closePanel();
@@ -2515,7 +2516,7 @@ function fullyCovered(od,nd,box){
   return left<=Math.max(2,W*H*.002);
 }
 function eraseDrawAt(c){ const id=hitDraw(c); if(!id) return; const d=draws.get(id); if(!canEditDraw(d)) return; if(d.lock){ toast('🔒 That one’s locked — select it and unlock it first.'); return; } grouped(()=>delDraw(id)); }
-// ---- the Draw half of the Paint panel ----
+// ---- the Draw half of the Build panel ----
 function fillDraw(){
   const sel=drawSel&&draws.get(drawSel);
   const texs=el('div',{class:'chips'});
@@ -3118,7 +3119,7 @@ $('#panel header').addEventListener('click',e=>{ if(e.target.closest('#pclose')|
 vp.addEventListener('pointerdown',()=>{ if(phone()&&panel.classList.contains('open')&&!panel.classList.contains('mini')) miniPanel(true); },true);
 function openPanel(m,title){ miniPanel(false); if(measuring) setMeasuring(false); // another tool: unlocked rulers fade if(m!=='env'&&envSel){ envSel=null; startEnvLoop(); }
   mode=m; $('#bAcct').classList.remove('on'); render(); ptitle.textContent=title; panel.classList.add('open'); pbody.textContent=''; pbody.scrollTop=0;
-  for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bEnv','env'],['#bCast','cast'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bSet','account']]) $(b).classList.toggle('on',k===m||(b==='#bSet'&&(m==='invite'||m==='keys'||m==='view')));
+  for(const [b,k] of [['#bMap','map'],['#bFog','fog'],['#bWx','wx'],['#bEnv','env'],['#bCast','cast'],['#bBank','lib'],['#bDice','dice'],['#bTurns','turns'],['#bSet','account']]) $(b).classList.toggle('on',k===m||(b==='#bSet'&&(m==='invite'||m==='keys'||m==='view')));
 }
 function closePanel(){ if(drawSel||drawAct){ drawSel=null; drawAct=null; setTimeout(renderDraws,0); } setTimeout(()=>{ if(typeof fillMultiBar==='function') fillMultiBar(); },0); if(envSel){ envSel=null; startEnvLoop(); } castAim=null; if(castPreview){ castPreview=null; startCastLoop(); } mode=null; selMap=null; endCalib(); panel.classList.remove('open'); render(); for(const b of ['#bMap','#bFog','#bEnv','#bCast','#bBank','#bDice','#bTurns','#bAcct','#bSet']) $(b).classList.remove('on'); if(selected){selected=null;render();} }
 $('#pclose').onclick=closePanel;
@@ -3173,6 +3174,7 @@ $('#bMap').onclick=()=>mode==='map'?closePanel():showMap();
 $('#bDice').onclick=()=>mode==='dice'?closePanel():showDice();
 $('#bTurns').onclick=()=>mode==='turns'?closePanel():showTurns();
 $('#bFog').onclick=()=>mode==='fog'?closePanel():showFog();
+$('#bWx').onclick=()=>mode==='wx'?closePanel():showWx();
 $('#bBank').onclick=()=>mode==='lib'?closePanel():showLibrary();
 $('#bEnv').onclick=()=>mode==='env'?closePanel():showEnv();
 $('#bCast').onclick=()=>mode==='cast'?closePanel():showCast();
@@ -3883,7 +3885,7 @@ const libObjs=()=>account?library.filter(i=>i.kind==='object'&&i.data&&OBJS[i.da
 const objSummary=o=>[(OBJS[o.obj]||{}).label,`×${num(o.w,1)}`,(OBJS[o.obj]||{}).skin&&SKINS[o.skin]?SKINS[o.skin].label:'',o.obj==='door'?(o.open?'open':'closed'):''].filter(Boolean).join(' · ');
 function fillLibObjects(){
   const items=libObjs();
-  if(!items.length) pbody.append(el('p',{class:'hint',text:'Nothing saved yet. Place an object (Paint › Objects), select it, and tap ★ Save to my library. Then you can drop it on any table.'}));
+  if(!items.length) pbody.append(el('p',{class:'hint',text:'Nothing saved yet. Place an object (Build › Objects), select it, and tap ★ Save to my library. Then you can drop it on any table.'}));
   for(const it of items){ let armed=false; const o=it.data;
     const del=el('button',{text:'✕','aria-label':'Remove',onclick:()=>{ if(!armed){ armed=true; del.textContent='Remove?'; setTimeout(()=>{armed=false;del.textContent='✕';},2500); return; } libDel(it.id); }});
     pbody.append(el('div',{class:'bankrow'},[el('div',{class:'pic',style:'display:flex;align-items:center;justify-content:center;font-size:22px',text:(OBJS[o.obj]||{icon:'🏛'}).icon}),
@@ -4213,7 +4215,7 @@ function fillMap(){
 /* ---- Elements panel (DM) ---- */
 let envType='fire', envTool='paint', envBrush=clamp(num(ls.get('envr',1),1),0.25,6), envErase=false, envEraseAll=false;
 let envStroke=null, envCircle=null, envPending=null;
-function showEnv(){ select(null); openPanel('env','Paint'); render(); fillEnv(); }
+function showEnv(){ select(null); openPanel('env','Build'); render(); fillEnv(); }
 // Select: tap an element to pick up its whole connected patch, then drag it, change it or delete it.
 let envSel=null, envSelDrag=null; // envSel: {type, cells:[x,y,...], set:Set, path:Path2D}
 function envFineAt(c){ return {x:Math.floor(c.x*FOGR),y:Math.floor(c.y*FOGR)}; }
@@ -4283,7 +4285,6 @@ function fillEnv(){
   pbody.append(selBox||'',
     el('p',{class:'hint',style:'margin:0 0 12px',text:'Paint fire, ice, snow, smoke, poison gas, lightning or a lightning storm onto the map. Everyone sees it move live; fog of war still hides it.'}),
     el('div',{class:'sec'},[el('label',{text:'Element'}),kinds]),
-    weatherSection(),
     el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
     (envTool==='paint'||envTool==='erase')?el('div',{class:'sec'},[el('label',{text:'Brush size'}),sl,lab,envTool==='erase'?eraseWhat:null]):null,
     amDM()?el('div',{class:'row'},[el('button',{class:'big',text:'Clear all '+ENV_KINDS[envType].label.toLowerCase(),onclick:()=>envClearType(envType)}),clearAll]):el('p',{class:'hint',text:'Only the DM can clear everything at once; you can erase with the brush.'})
@@ -5906,13 +5907,12 @@ function wxTick(now){ wxRaf=0; const w=wxOn()?weatherNow():'clear'; if(w!=='rain
   if(storm){ if(!wxNextBolt) wxNextBolt=now+4000+Math.random()*9000; if(now>wxNextBolt){ wxFlash=1; wxNextBolt=now+5000+Math.random()*12000; if(Math.random()<.5) setTimeout(()=>{ wxFlash=Math.max(wxFlash,.7); },140); }
     if(wxFlash>0){ g.fillStyle=`rgba(225,232,255,${wxFlash*.55})`; g.fillRect(0,0,W,H); if(G3&&G3.sun){ G3.sun.intensity=MOODS[moodNow()].sun[1]*.4+wxFlash*4; draw3dSoon(); } wxFlash=Math.max(0,wxFlash-dt*2.6); if(!wxFlash) wxApply(); } }
   if(G3&&G3.water&&G3.water.children.length&&LOWFX) draw3dSoon(); }
-function weatherSection(){ if(!amDM()) return ''; const cw=weatherNow(), cm=moodNow();
-  return el('div',{class:'sec',style:'margin-top:18px;border-top:1px solid var(--line);padding-top:14px'},[
-    el('label',{text:'Weather (whole map, everyone sees it)'}),
-    el('div',{class:'chips'},Object.entries(WEATHERS).map(([k,v])=>el('button',{class:'chip'+(cw===k?' on':''),text:v.icon+' '+v.label,onclick:()=>{ saveGame({weather:k}); fillEnv(); }}))),
-    el('label',{style:'margin-top:12px',text:'Mood & colour'}),
-    el('div',{class:'chips'},Object.entries(MOODS).map(([k,v])=>el('button',{class:'chip'+(cm===k?' on':''),text:v.icon+' '+v.label,onclick:()=>{ saveGame({mood:k}); fillEnv(); }}))),
-    el('span',{class:'hint',style:'margin:6px 0 0',text:'Night makes campfires the main light. Anyone can turn these effects off for their own device in Settings › Display.'})]); }
+function showWx(){ select(null); openPanel('wx','Weather'); render(); fillWx(); }
+function fillWx(){ if(mode!=='wx') return; pbody.textContent=''; if(!amDM()){ pbody.append(el('p',{class:'hint',text:'Only the DM sets the weather.'})); return; } const cw=weatherNow(), cm=moodNow();
+  pbody.append(el('p',{class:'hint',style:'margin:0 0 14px',text:'Sets the weather and the light for the whole map. Everyone at the table sees it.'}),
+    el('div',{class:'sec'},[el('label',{text:'Weather'}),el('div',{class:'chips'},Object.entries(WEATHERS).map(([k,v])=>el('button',{class:'chip'+(cw===k?' on':''),text:v.icon+' '+v.label,onclick:()=>{ saveGame({weather:k}); fillWx(); }})))]),
+    el('div',{class:'sec'},[el('label',{text:'Mood & colour'}),el('div',{class:'chips'},Object.entries(MOODS).map(([k,v])=>el('button',{class:'chip'+(cm===k?' on':''),text:v.icon+' '+v.label,onclick:()=>{ saveGame({mood:k}); fillWx(); }})))]),
+    el('p',{class:'hint',style:'margin:6px 0 0',text:'Night makes campfires the main light. Anyone can turn these effects off for their own device in Settings › Display.'})); }
 
 /* ---------------- 3D engine: real plants and rocks (modelled trees, grass blades, stones, wind) ---------------- */
 function natRng(seed){ let a=seed>>>0||1; return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
