@@ -9,10 +9,13 @@
 //
 // Passwords and recovery codes are stored only as salted PBKDF2 hashes; session tokens only as SHA-256 hashes.
 
+import { cleanDraw } from "./room.js";
+
 const USER_RE = /^[a-z0-9_.-]{3,20}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const HEX_KEY = /^[0-9a-f]{32,64}$/;
-const KINDS = new Set(["character", "token", "spell", "object"]);
+const KINDS = new Set(["character", "token", "spell", "object", "build"]);
+const MAX_BUILD = 250000; // a saved piece of map
 const MAX_ITEMS = 300, MAX_ITEM = 40000; // a character with its full sheet
 const MAX_IMGS = 200, MAX_IMG = 3 * 1024 * 1024, CHUNK = 1024 * 1024;
 const ITER = 100000; // PBKDF2 rounds (the most Cloudflare Workers allow)
@@ -58,8 +61,16 @@ async function checkPassword(store, username, u, password) {
   if (u.fails || u.lockUntil) { u.fails = 0; u.lockUntil = 0; await store.put("user:" + username, u); }
   return null;
 }
+function cleanBuild(d) { // a saved area: only real drawings and painted elements, nothing else
+  const size = (v) => Math.max(1, Math.min(2000, Math.round(Number(v)) || 1));
+  const draws = (Array.isArray(d.draws) ? d.draws : []).slice(0, 1500).map((x) => cleanDraw(x, null)).filter(Boolean).map(({ by, at, ...o }) => o);
+  const env = (Array.isArray(d.env) ? d.env : []).slice(0, 20).filter((e) => Array.isArray(e) && /^[a-z]{2,16}$/.test(e[0]) && Array.isArray(e[1])).map(([t, r]) => [t, r.map(Number).filter(Number.isInteger)]);
+  const out = { name: clean(d.name, 40) || "Saved area", w: size(d.w), h: size(d.h), draws, env };
+  return (draws.length || env.length) && JSON.stringify(out).length <= MAX_BUILD ? out : null;
+}
 function cleanItem(kind, d) { // keep library items tidy and small
   if (!isObj(d)) return null;
+  if (kind === "build") return cleanBuild(d);
   const out = JSON.parse(JSON.stringify(d));
   out.name = clean(out.name, 40) || (kind === "spell" ? "Spell" : kind === "object" ? "Object" : "Token");
   if (typeof out.notes === "string") out.notes = clean(out.notes, 2000);

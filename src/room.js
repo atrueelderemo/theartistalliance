@@ -21,10 +21,10 @@ const CAST_SHAPES = new Set(["ray", "line", "cone", "burst", "self"]);
 const CAST_DMG = new Set(["fire", "cold", "lightning", "thunder", "poison", "acid", "radiant", "necrotic", "force", "psychic"]);
 const MAX_ENV_CHUNKS = 4000;
 // Drawings (pen, line, box, circle with a texture): stored as shapes so they can be moved, changed and deleted.
-const DRAW_TEX = new Set(["ink", "bushes", "trees", "boulders", "water", "grass", "dirt", "sand", "stone", "wood", "stairs", "obj", "terrain", "cobble", "planks"]);
+const DRAW_TEX = new Set(["ink", "bushes", "trees", "boulders", "water", "grass", "dirt", "sand", "stone", "wood", "stairs", "obj", "terrain", "cobble", "slabs", "planks"]);
 const DRAW_KINDS = new Set(["pen", "line", "rect", "ellipse", "text", "obj"]);
 const MAX_DRAWS = 3000;
-function cleanDraw(d, by) {
+export function cleanDraw(d, by) {
   if (!isObj(d) || !DRAW_KINDS.has(d.kind) || !DRAW_TEX.has(d.tex) || !Array.isArray(d.pts)) return null;
   const pts = d.pts.slice(0, d.kind === "pen" ? 4000 : 4).map(Number);
   if (pts.length < 4 || pts.length % 2 || !pts.every((v) => Number.isFinite(v) && Math.abs(v) < 1e5)) return null;
