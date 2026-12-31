@@ -506,6 +506,25 @@ body.cam3d .tok.dragging,body.cam3d .tok.rotating{filter:none} @media (min-width
 .tcwho{flex:1;min-width:0;display:flex;flex-direction:column} .tcwho b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .tcwho small{color:var(--mute);font-size:13px}
 .turnrow .eye{flex:none;width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:#120f14;padding:0;font-size:15px;line-height:1}
 .turnrow .eye.hid{border-style:dashed;border-color:var(--gold);background:#2a2113}
+#pbody:has(>.bbot){padding:0;overflow:hidden;display:flex;flex-direction:column;flex:1;min-height:0}
+.btop{flex:none;max-height:58%;overflow:auto;padding:12px 12px 12px;-webkit-overflow-scrolling:touch}
+.bfold{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;border-radius:14px;background:#110e13}
+.bf{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:52px;border:0;border-radius:10px;background:none;color:var(--mute);font-size:11px;font-weight:600;padding:0;min-width:0}
+.bf::after{content:"";position:absolute;right:4px;bottom:4px;border:solid transparent;border-width:0 0 4px 4px;border-bottom-color:currentColor;opacity:.45}
+.bf.on{background:var(--gold);color:#1a1205} .bf.on::after{display:none}
+.bi{display:inline-flex} .bi svg{width:22px;height:22px;display:block}
+.bitems{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.bitem{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:3px 3px 6px;border:1px solid transparent;border-radius:12px;background:none;color:var(--text);font-size:11.5px;font-weight:600;line-height:1.15;min-width:0;text-align:center}
+.bthumb{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border-radius:9px;overflow:hidden;background:var(--panel2);color:var(--gold2)} .bthumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.bitem.on{background:var(--gold);color:#1a1205;border-color:var(--gold2)} .bitem.was{border-color:rgba(227,174,85,.55)}
+.bbot{flex:1;min-height:0;overflow:auto;padding:0 16px 18px;background:#221e25;border-top:1px solid rgba(227,174,85,.35);-webkit-overflow-scrolling:touch}
+.bhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;margin:0 -16px 4px;padding:8px 16px 6px;background:#221e25} .bhead b{font-size:15px;color:var(--gold2)} .bhead .bthumb{width:34px;border-radius:7px;flex:none} .bhead .bi svg{width:16px;height:16px}
+.bseg{display:flex;gap:4px;padding:4px;border-radius:12px;background:#151217}
+.bs{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:46px;border:0;border-radius:9px;background:none;color:var(--text);font-size:11px;font-weight:600;padding:0;white-space:nowrap} .bs .bi svg{width:19px;height:19px} .bs.on{background:var(--gold);color:#1a1205}
+.bsel{margin-top:10px;padding:10px 12px;border:1px solid rgba(227,174,85,.45);border-radius:12px;background:#16131a}
+.bbot .sec:last-child{margin-bottom:0} .bf:focus-visible,.bitem:focus-visible,.bs:focus-visible{outline:2px solid var(--gold2);outline-offset:1px}
+@media (max-width:720px){ #panel:has(.bbot){max-height:56vh} #panel.mini:has(.bbot){max-height:56px} .btop{max-height:none;padding:6px 8px 8px} .bfold,.bitems{display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none} .bfold::-webkit-scrollbar,.bitems::-webkit-scrollbar{display:none} .bf{flex:0 0 62px;height:46px} .bitem{flex:0 0 74px} .bitems{margin-top:6px} }
+@media (min-width:721px) and (max-height:600px){ .bf{height:44px} .bthumb{aspect-ratio:16/9} }
 .ownerbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#16131a;margin-bottom:14px}
 
 #panel{top:66px;right:12px;bottom:12px;width:350px;max-width:calc(100vw - 24px);background:rgba(24,21,26,.97);
@@ -2488,6 +2507,7 @@ function drawDown(e,c){
     const id=hitDraw(c);
     if(id&&canEditDraw(draws.get(id))){ selectDraw(id); if(draws.get(id).lock){ fillEnv(); renderDraws(); return false; } drawAct={pid:e.pointerId,move:true,id,ids:selIds(),start:c,dx:0,dy:0}; fillEnv(); renderDraws(); return true; }
     if(id){ toast('That drawing is someone else’s.'); }
+    else if(envAny()&&selectEnvAt(c)){ drawSel=null; paintMode='elements'; envTool='select'; envType=envSel.type; renderDraws(); fillEnv(); return false; }
     drawSel=null; fillEnv(); renderDraws(); return false; // empty: let the map move
   }
   if(drawTool==='erase'||(drawTex==='terrain'&&terrCarving()&&!['select','text','pan'].includes(drawTool))) c=terrSurf(c);
@@ -2562,19 +2582,53 @@ function fullyCovered(od,nd,box){
   return left<=Math.max(2,W*H*.002);
 }
 function eraseDrawAt(c){ const id=hitDraw(c,true); if(!id) return; const d=draws.get(id); if(!canEditDraw(d)) return; if(d.lock){ toast('🔒 That one’s locked — select it and unlock it first.'); return; } grouped(()=>delDraw(id)); } // terrain and its cuts are never wiped by the eraser: it carves instead (Undo, or Select → Delete, removes them)
+// ---- the Build panel: the top half is what you're building (folders, each holding its own things), the bottom half is how ----
+const BI={land:'M2 19h20M4 19l6-11 4 7 2-3 4 7',nature:'M12 21v-6M12 3 6 11h3l-4 5h14l-4-5h3z',walls:'M3 5h18v14H3zM3 9.7h18M3 14.3h18M9 5v4.7M15 9.7v4.6M9 14.3V19',doors:'M6 21V7a6 6 0 0 1 12 0v14M3 21h18M14.5 13v1.5',furniture:'M7 3v18M7 12h10v9M7 15.5h10M7 3h0',dungeon:'M5 3h14M5 21h14M7 6h10M7 18h10M8.5 6v12M15.500 6v12M12 6v12',boats:'M3 16h18l-2.500 5h-13zM12 3v13M12 4l7 9h-7',elements:'M12 21c4 0 6.500-2.700 6.500-6.300 0-4.200-3.500-5.700-3.500-9.200 0 0-3 1-3.500 5C10 9.500 9.500 8 9.500 8 7.500 10 5.500 12 5.500 14.900 5.500 18.500 8 21 12 21z',draw:'M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3',saved:'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1.100 5.900-5.300-2.900-5.300 2.900 1.100-5.900L3.500 9.700l5.900-.8z',
+  build:'M12 5v14M5 12h14',select:'M6 3l12 9-5.200 1 3 6-2.600 1.300-3-6L6 18z',erase:'M4 15l9-9 7 7-6 6H8zM9 10l7 7M8 19h12',pan:'M12 3v18M3 12h18M12 3 9.500 5.500M12 3l2.500 2.500M12 21l-2.500-2.500M12 21l2.500-2.500M3 12l2.500-2.500M3 12l2.500 2.500M21 12l-2.500-2.500M21 12l-2.500 2.500',
+  pen:'M3 17c3-8 5-8 6-3s3 5 5 0 4-5 7-3',lasso:'M12 5c5 0 8.500 2.200 8.500 5.500S17 16 12 16s-8.500-2.200-8.500-5.500S7 5 12 5zM7.500 15c-1.500 1.500-.5 3 1 3s2 1.500.5 3',line:'M5 19 19 5',rect:'M4 6h16v12H4z',ellipse:'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z',circle:'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z',paint:'M14.500 4.500 20 3l-1.500 5.500-6 6-4-4zM8 11.500c-2.500.5-3 2-3.200 4S3.500 19 3 19.500c3 1 8 .5 8.500-4'};
+const bIcon=k=>{ const w=el('span',{class:'bi'}); w.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${BI[k]||BI.build}"/></svg>`; return w; };
+const BUILD_FOLDERS=[['land','Land',['terrain','water','grass','dirt','sand','cobble','slabs','planks']],['nature','Nature',['trees','bushes','boulders']],['walls','Walls',['stone','wood','stairs']],['doors','Doors',['o:door','o:arch']],['furniture','Furniture',['o:table','o:chair','o:bed','o:barrel','o:crate','o:chest']],
+  ['dungeon','Dungeon',['o:pillar','o:statue','o:campfire','o:well']],['boats','Boats',['o:rowboat','o:ship']],['elements','Elements',Object.keys(ENV_KINDS).map(k=>'e:'+k)],['draw','Draw',['ink','hl','text']],['saved','Saved',[]]];
+const ITEM_LABEL={terrain:'Hills & pits',water:'Water',grass:'Grass',dirt:'Dirt path',sand:'Sand',cobble:'Cobbles',slabs:'Stone slabs',planks:'Wood floor',stone:'Stone wall',wood:'Wood wall',ink:'Pen',hl:'Highlighter',text:'Text'};
+const itemLabel=k=>k.startsWith('o:')?(OBJS[k.slice(2)]||{}).label:k.startsWith('e:')?(ENV_KINDS[k.slice(2)]||{}).label.replace('Lightning storm','Storm'):k.startsWith('s:')?String((library.find(i=>i.id===k.slice(2))||{data:{}}).data.name||(library.find(i=>i.id===k.slice(2))||{}).name||'Saved'):ITEM_LABEL[k]||(TEX[k]||{}).label||k;
+const folderOf=k=>k.startsWith('s:')?'saved':(BUILD_FOLDERS.find(f=>f[2].includes(k))||['land'])[0];
+const itemOfDraw=d=>d.kind==='text'?'text':d.tex==='ink'?(d.hl?'hl':'ink'):d.kind==='obj'?'o:'+d.obj:d.tex;
+let markItem=ls.get('markItem','ink'), buildOpen=null, buildSeen='';
+function buildItem(){ if(paintMode==='elements') return 'e:'+envType; if(drawTex==='obj') return objTpl?'s:'+objTpl.id:'o:'+drawObj; if(drawTex==='ink') return drawTool==='text'||(markItem==='text'&&['select','erase','pan'].includes(drawTool))?'text':inkHl?'hl':'ink'; return drawTex; }
+const DRAW_AS={pen:'Freehand',lasso:'Fill area',line:'Line',rect:'Box',ellipse:'Circle'};
+const itemTools=k=>k.startsWith('o:')||k.startsWith('s:')?['pen']:k==='text'?['text']:k==='stairs'?['line','rect']:k==='stone'||k==='wood'?['line','pen','rect','ellipse']:['pen','lasso','line','rect','ellipse'];
+function itemTool(k){ const L=itemTools(k), was=ls.get('bt:'+k,''); return L.includes(was)?was:k==='stone'||k==='wood'||k==='stairs'?'line':TEX[k]&&TEX[k].fill?'lasso':L[0]; }
+function setDrawTool(t){ drawTool=t; ls.set('drawTool',t); if(!['select','erase','pan'].includes(t)) ls.set('bt:'+buildItem(),t); if(t!=='select') drawSel=null; renderDraws(); fillEnv(); }
+function pickItem(k){ // choose what to build; how you last built it comes back with it
+  if(k.startsWith('s:')){ const it=library.find(i=>i.id===k.slice(2)); if(!it) return; if(it.kind==='build'){ placeBuild(it.data,it.data.name||'it'); return; } }
+  const f=folderOf(k); ls.set('bf:'+f,k); buildOpen=null; setEnvSel(null); envChangeOpen=false; drawSel=null;
+  if(k.startsWith('e:')){ paintMode='elements'; envType=k.slice(2); if(!['paint','circle'].includes(envTool)) envTool='paint'; }
+  else { objTpl=null; const o=k.startsWith('o:'), sv=k.startsWith('s:'), mk=['ink','hl','text'].includes(k), was=buildItem(); paintMode=o||sv||['stone','wood','stairs'].includes(k)?'objects':mk?'markup':'terrain';
+    if(sv){ const it=library.find(i=>i.id===k.slice(2)); objTpl={id:it.id,...it.data}; drawObj=it.data.obj; } else if(o){ drawObj=k.slice(2); ls.set('drawObj',drawObj); }
+    drawTex=o||sv?'obj':mk?'ink':k; ls.set('drawTex',drawTex); ls.set('tabTex:'+paintMode,drawTex); if(k!==was){ drawFill=TEX[drawTex].fill; drawW=TEX[drawTex].w; }
+    if(mk){ markItem=k; ls.set('markItem',k); if(k!=='text'){ inkHl=k==='hl'; ls.set('inkHl',inkHl); drawW=inkHl?.8:TEX.ink.w; if(inkHl&&['#3b2a1a','#111111'].includes(drawColor)){ drawColor='#ffe14d'; ls.set('drawColor',drawColor); } } }
+    drawTool=itemTool(k); ls.set('drawTool',drawTool); }
+  ls.set('paintMode',paintMode); renderDraws(); render(); fillEnv(); }
+const thumbKey=k=>k.startsWith('s:')?(i=>i&&i.kind==='object'?'o-'+i.data.obj:'')(library.find(i=>i.id===k.slice(2))):k.replace(':','-');
+function itemPic(k){ const t=thumbKey(k), w=el('span',{class:'bthumb'}); if(t){ const im=el('img',{alt:'',draggable:'false',decoding:'async',src:'/build/'+t+'.webp'}); im.onerror=()=>im.remove(); w.append(im); } else w.append(bIcon('saved')); return w; }
+function buildTop(cur,selBox){ const now=buildOpen||folderOf(cur), F=BUILD_FOLDERS.find(f=>f[0]===now), items=now==='saved'?(account?library.filter(i=>(i.kind==='object'&&i.data&&OBJS[i.data.obj])||(i.kind==='build'&&i.data)).map(i=>'s:'+i.id):[]):F[2];
+  const busy=paintMode==='elements'?['select','erase','pan'].includes(envTool):['select','erase','pan'].includes(drawTool);
+  return el('div',{class:'btop'},[el('div',{class:'bfold',role:'tablist'},BUILD_FOLDERS.map(([k,l,its])=>el('button',{class:'bf'+(k===now?' on':''),role:'tab','aria-selected':k===now?'true':'false',onclick:()=>{ if(k===now&&!selBox) return; if(k==='saved'){ setEnvSel(null); drawSel=null; renderDraws(); buildOpen='saved'; fillEnv(); return; } const l=ls.get('bf:'+k,''); pickItem(its.includes(l)?l:its[0]); }},[bIcon(k),el('span',{text:l})]))),
+    selBox||(items.length?el('div',{class:'bitems'},items.map(k=>el('button',{class:'bitem'+(k===cur&&!busy?' on':k===cur?' was':''),onclick:()=>pickItem(k)},[itemPic(k),el('span',{text:itemLabel(k)})]))):
+      el('p',{class:'hint',style:'margin:2px 2px 0',text:account?'Nothing saved yet. Tap something on the map and choose “Save to my library”, or use Lasso to save a whole area.':'Sign in to keep your own objects and areas here.'}))]); }
+const segRow=(list,on,go)=>el('div',{class:'bseg'},list.map(([k,l])=>el('button',{class:'bs'+(k===on?' on':''),'aria-label':l,onclick:()=>go(k)},[bIcon(k),el('span',{text:l})])));
+function buildSplit(cur,selBox,kids,title){ if(buildOpen==='saved'&&!selBox){ kids=[el('p',{class:'hint',style:'margin:0',text:'Pick something you saved to place it, or open another folder.'})]; title='Saved'; }
+  const old=pbody.querySelector('.bbot'), key=(selBox?'sel':cur)+'', keep=old&&buildSeen===key?old.scrollTop:0, ot=pbody.querySelector('.btop'), tk=ot?ot.scrollTop:0; buildSeen=key;
+  const top=buildTop(cur,selBox), bot=el('div',{class:'bbot'},[el('div',{class:'bhead'},[title==='Saved'?el('span',{class:'bthumb'},[bIcon('saved')]):itemPic(cur),el('b',{text:title||itemLabel(cur)})]),...kids.flat().filter(Boolean)]); pbody.replaceChildren(top,bot); bot.scrollTop=keep; top.scrollTop=tk;
+  const on=top.querySelector('.bf.on'), it=top.querySelector('.bitem.on,.bitem.was'); for(const e of [on,it]) if(e&&e.parentNode.scrollWidth>e.parentNode.clientWidth) e.parentNode.scrollLeft=e.offsetLeft-e.parentNode.clientWidth/2+e.offsetWidth/2; }
+function pickedBox(title,lock,hid,note,del){ return el('div',{class:'bsel'},[el('div',{class:'row'},[el('b',{style:'flex:1;font-size:15px',text:title}),el('button',{class:'chip on',text:'Done',onclick:()=>{ setEnvSel(null); drawSel=null; renderDraws(); fillEnv(); }})]),el('div',{class:'chips',style:'margin-top:8px'},[lock,hid,del].filter(Boolean)),note?el('p',{class:'hint',style:'margin:6px 0 0',text:note}):'']); }
 // ---- the Draw half of the Build panel ----
 function fillDraw(){
   const sel=drawSel&&draws.get(drawSel);
   const tab=paintMode, texChip=k=>{ const on=(sel?sel.tex:drawTex)===k; return el('button',{class:'chip'+(on?' on':''),onclick:()=>{
       if(sel){ putSel(d=>({...d,tex:k,fill:d.kind==='line'?false:d.fill})); selectDraw(drawSel); fillEnv(); return; }
       drawTex=k; ls.set('drawTex',k); ls.set('tabTex:'+tab,k); drawFill=TEX[k].fill; drawW=TEX[k].w; if(drawTool==='select'||drawTool==='erase'||drawTool==='text'){ drawTool=TEX[k].fill?'lasso':'pen'; ls.set('drawTool',drawTool); } fillEnv(); }},[el('span',{class:'texsw',style:`background:${TEX[k].c}`}),document.createTextNode(TEX[k].label)]); };
-  let texs;
-  if(tab==='terrain'&&!sel) texs=el('div',{},TERR_GROUPS.map(([lab,ks])=>el('div',{style:'margin-bottom:10px'},[el('div',{class:'hint',style:'margin:0 0 5px;font-weight:700',text:lab}),el('div',{class:'chips'},ks.map(texChip))])));
-  else if(tab==='markup') texs=el('div',{class:'chips'},[[false,'🖊 Ink'],[true,'🖍 Highlighter']].map(([h,l])=>el('button',{class:'chip'+((sel?!!sel.hl:inkHl)===h?' on':''),text:l,onclick:()=>{ if(sel){ putSel(d=>d.tex==='ink'&&d.kind!=='text'?(h?{...d,hl:true}:(({hl,...r})=>r)(d)):d); fillEnv(); return; } inkHl=h; ls.set('inkHl',h); drawW=h?.8:TEX.ink.w; if(h&&['#3b2a1a','#111111'].includes(drawColor)){ drawColor='#ffe14d'; ls.set('drawColor',drawColor); } if(drawTool==='select'||drawTool==='erase'||drawTool==='text'){ drawTool='pen'; ls.set('drawTool','pen'); } fillEnv(); }})));
-  else texs=el('div',{class:'chips'},(TAB_TEX[tab]||[]).filter(k=>k!=='obj'&&k!=='stairs'&&k!=='terrain').map(texChip));
-  const tools=el('div',{class:'chips'});
-  for(const [k,l] of [['select','👆 Select'],['pen','✏️ Pen'],['lasso','🪢 Fill area'],['line','╱ Line'],['rect','▭ Box'],['ellipse','◯ Circle'],['text','🔤 Text'],['erase','🧽 Erase'],['pan','✋ Move map']].filter(([k])=>k!=='text'||tab==='markup'))
-    tools.append(el('button',{class:'chip'+(drawTool===k?' on':''),text:l,onclick:()=>{ drawTool=k; ls.set('drawTool',k); if(k!=='select') drawSel=null; renderDraws(); fillEnv(); }}));
+  const cur=sel?itemOfDraw(sel):buildItem(), action=['select','erase','pan'].includes(drawTool)?drawTool:'build', idle=!sel&&action!=='build', texs=sel&&tab==='terrain'&&sel.tex!=='terrain'?el('div',{class:'chips'},TAB_TEX.terrain.filter(k=>k!=='terrain').map(texChip)):sel&&(sel.tex==='stone'||sel.tex==='wood')?el('div',{class:'chips'},['stone','wood'].map(texChip)):'';
   const shapeTool=sel?sel.kind!=='line':['rect','ellipse'].includes(drawTool);
   const fillNow=sel?sel.fill:drawFill;
   const fills=el('div',{class:'chips'},[['fill','◼ Filled'],['line','▢ Outline / line']].map(([k,l])=>el('button',{class:'chip'+((k==='fill')===!!fillNow?' on':''),text:l,onclick:()=>{ const v=k==='fill'; if(sel){ putSel(d=>({...d,fill:d.kind==='line'?false:v})); } else drawFill=v; fillEnv(); }})));
@@ -2590,7 +2644,7 @@ function fillDraw(){
     ts.addEventListener('input',()=>{ const v=Math.round(num(ts.value,.8)*10)/10; tl.textContent=`Text size ${v} square${v===1?'':'s'}`; if(!sel){ textSize=v; ls.set('textSize',v); } });
     ts.addEventListener('change',()=>{ if(sel){ putDraw(drawSel,{...sel,w:Math.round(num(ts.value,.8)*10)/10}); renderDraws(); } });
     const ed=sel?el('textarea',{class:'in',rows:'2',style:'width:100%;margin-bottom:8px'}):''; if(ed){ ed.value=sel.txt||''; ed.addEventListener('change',()=>{ putDraw(drawSel,{...draws.get(drawSel),txt:ed.value.slice(0,300)}); renderDraws(); }); }
-    textSec=el('div',{class:'sec'},[el('label',{text:sel?'Text':'Text size'}),ed||'',ts,tl,sel?'':el('p',{class:'hint',style:'margin:6px 0 0',text:'Tap the map where the label goes and type. Tap a label to move or change it.'})]); }
+    textSec=el('div',{class:'sec'},[el('label',{text:sel?'Text':'Text size'}),ed||'',ts,tl]); }
   const wallNow=sel?isBuilt(sel):(drawTex==='stone'||drawTex==='wood'||drawTex==='stairs'), stairNow=sel?sel.tex==='stairs':drawTex==='stairs'; let wallSec='';
   if(wallNow&&!isText){ const curSkin=sel?skinOf(sel):(drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex)), curH=sel?wallHOf(sel):(drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6));
     const chips=el('div',{class:'chips'}); for(const k in SKINS) chips.append(el('button',{class:'chip'+(curSkin===k?' on':''),onclick:()=>{ if(sel){ putSel(d=>isBuilt(d)?{...d,skin:k}:d); } else { drawSkin[drawTex]=k; ls.set('drawSkin',JSON.stringify(drawSkin)); } fillEnv(); }},
@@ -2598,33 +2652,37 @@ function fillDraw(){
     const hl=el('span',{class:'hint',style:'margin:4px 0 0',text:`${curH} square${curH===1?'':'s'} tall (${Math.round(curH*5)} ft) — shows in the 3D view`}), hs=el('input',{type:'range',min:'0.2',max:'10',step:'0.1'}); hs.value=curH;
     hs.addEventListener('input',()=>{ const v=Math.round(num(hs.value,1.6)*10)/10; hl.textContent=`${v} square${v===1?'':'s'} tall (${Math.round(v*5)} ft) — shows in the 3D view`; if(!sel){ drawWallH[drawTex]=v; ls.set('drawWallH',JSON.stringify(drawWallH)); } });
     hs.addEventListener('change',()=>{ if(sel){ const v=Math.round(num(hs.value,1.6)*10)/10; putSel(d=>isBuilt(d)?{...d,h:v}:d); fillEnv(); } });
-    wallSec=el('div',{},[stairNow?el('p',{class:'hint',style:'margin:0 0 10px',text:'Draw stairs from the bottom step to the top (Line or Box). The arrow points up.'}):'',el('div',{class:'sec'},[el('label',{text:stairNow?'Stair look':'Wall look'}),chips]),el('div',{class:'sec'},[el('label',{text:stairNow?'How high they climb':'Wall height'}),hs,hl])]); }
+    wallSec=el('div',{},['',el('div',{class:'sec'},[el('label',{text:stairNow?'Stair look':'Wall look'}),chips]),el('div',{class:'sec'},[el('label',{text:stairNow?'How high they climb':'Wall height'}),hs,hl])]); }
   if((sel?sel.tex:drawTex)==='terrain'&&!isText) wallSec=terrainSection(sel&&sel.tex==='terrain'?sel:null);
-  const hideSec=amDM()?el('div',{class:'sec'},[sel?el('button',{class:'big'+(sel.hid?' gold':''),style:'width:100%',text:sel.hid?'🙈 Hidden from players — tap to show them':'👁 Players can see this — tap to hide it',onclick:()=>{ const d=draws.get(drawSel); if(!d) return; const h=!d.hid; putSel(x=>({...x,hid:h})); renderDraws(); fillEnv(); }})
-    :el('label',{class:'tog'},[el('span',{},[el('b',{text:'🙈 Hide new drawings & text from players'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Reveal them later, one at a time'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=hideDrawNew; c.addEventListener('change',()=>{ hideDrawNew=c.checked; ls.set('hideDrawNew',hideDrawNew); }); return c; })()])]):'';
+  const hideSec=amDM()&&!sel?el('div',{class:'sec'},[el('label',{class:'tog'},[el('span',{},[el('b',{text:'Hide what I build from players'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Reveal it later, one piece at a time'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=hideDrawNew; c.addEventListener('change',()=>{ hideDrawNew=c.checked; ls.set('hideDrawNew',hideDrawNew); }); return c; })()])]):'';
   const objNow=sel?sel.kind==='obj':drawTex==='obj', objTab=paintMode==='objects';
   const inkNow=sel?sel.tex==='ink':drawTex==='ink', cols=el('div',{class:'swatches',style:'margin-top:6px'});
   for(const col of ['#3b2a1a','#111111','#ffffff','#ffe14d',...COLORS]) cols.append(el('button',{class:'sw'+(((sel?sel.c:drawColor)===col)?' on':''),style:`background:${col}`,title:col,onclick:()=>{ if(sel){ putSel(d=>({...d,c:col})); } else { drawColor=col; ls.set('drawColor',col); } fillEnv(); }}));
-  const hint={select:sel?'Drag it to move it (snaps to whole squares with snapping on). Change it below.':'Tap a drawing to select it.',pen:'Draw a line freehand, like a marker — a river, a hedge, a winding wall. Set how thick below.',lasso:'Draw around an area; when you let go it fills with the texture — a pond, a forest, a field.',line:'Drag a straight line — great for walls. With snapping on it snaps to grid corners.',rect:'Drag a box. Filled for floors, ponds, fields; Outline for a room’s walls or a fence.',ellipse:'Drag a circle or oval — a pond, a grove, a round tower.',erase:'Tap or drag over drawings to delete them.',pan:'Drag to move around the map.'}[drawTool];
+  const hint={select:'Tap anything on the map to pick it up, move it or change it.',text:'Tap the map where the label goes and type.',pen:'Draw a line freehand, like a marker — a river, a hedge, a winding wall. Set how thick below.',lasso:'Draw around an area; when you let go it fills in — a pond, a forest, a field.',line:'Drag a straight line — great for walls. With snapping on it snaps to grid corners.',rect:'Drag a box. Filled for floors, ponds, fields; Outline for a room’s walls or a fence.',ellipse:'Drag a circle or oval — a pond, a grove, a round tower.',erase:'Tap or drag over things to delete them.',pan:'Drag to move around the map.'}[drawTool];
   let armed=false;
-  const tabName=(BUILD_TABS.find(t=>t[0]===tab)||[,''])[1].replace(/^\S+\s/,''), mine=()=>[...draws.entries()].filter(([,d])=>tabOfDraw(d)===tab&&!d.lock).map(([id])=>id), clearTxt=`Clear everything in ${tabName}`;
-  const clearAll=el('button',{class:'big',text:clearTxt,onclick:()=>{ if(!armed){ armed=true; clearAll.textContent='Tap again to clear (locked things stay)'; setTimeout(()=>{ if(clearAll.isConnected){ armed=false; clearAll.textContent=clearTxt; } },2500); return; }
+  const fold=folderOf(cur), tabName=(BUILD_FOLDERS.find(f=>f[0]===fold)||[,''])[1], mine=()=>[...draws.entries()].filter(([,d])=>folderOf(itemOfDraw(d))===fold&&!d.lock).map(([id])=>id), clearTxt=`Clear everything in ${tabName}`;
+  const clearAll=el('button',{class:'big',style:'width:100%',text:clearTxt,onclick:()=>{ if(!armed){ armed=true; clearAll.textContent='Tap again to clear (locked things stay)'; setTimeout(()=>{ if(clearAll.isConnected){ armed=false; clearAll.textContent=clearTxt; } },2500); return; }
     drawSel=null; grouped(()=>{ for(const id of mine()) delDraw(id); }); renderDraws(); fillEnv(); }});
-  pbody.append(
-    sel?el('div',{class:'ownerbox'},[el('div',{style:'font-weight:700;font-size:16px',text:sel.kind==='obj'?`${(OBJS[sel.obj]||{icon:'🏛'}).icon} ${(OBJS[sel.obj]||{label:'Object'}).label}`:sel.kind==='text'?'🔤 Text label':`${TEX[sel.tex].icon} ${TEX[sel.tex].label} · ${{pen:'freehand',line:'line',rect:'box',ellipse:'circle'}[sel.kind]}`}),
-      el('button',{class:'big'+(sel.lock?' gold':''),style:'width:100%;margin-top:10px',text:(sel.obj==='door'||sel.obj==='chest')?(sel.lock?'🔒 Locked — players can’t open it or move it (tap to unlock)':'🔓 Lock it (players can’t open or move it)'):sel.lock?'🔒 Locked in place — tap to unlock':'🔓 Lock in place',onclick:()=>{ const d=draws.get(drawSel); if(!d) return; const l=!d.lock; putSel(x=>({...x,lock:l})); fillEnv(); }}),
-      el('p',{class:'hint',style:'margin:6px 0 0',text:sel.lock?'It can’t be dragged or erased until you unlock it.':'Drag it to move it. Lock it so it can’t be moved or erased by accident.'}),
-      el('div',{class:'row',style:'margin-top:10px'},[el('button',{class:'big',text:'🗑 Delete it',disabled:sel.lock?'disabled':null,onclick:()=>{ delSel(); renderDraws(); fillEnv(); }}),el('button',{class:'big',text:'Done',onclick:()=>{ drawSel=null; renderDraws(); fillEnv(); }})])]):'',
-    hideSec,
-    objTab||objNow||(isText&&sel)||(sel&&sel.tex==='stairs')?'':(sel&&(sel.tex==='terrain'||sel.kind==='text'))?'':el('div',{class:'sec'},[el('label',{text:tab==='markup'?'Pen':sel?'Change it to':'What to put down'}),texs]),
-    objNow||(objTab&&!sel)?objPanel(objNow?sel||null:null):'',
-    sel||objNow||objTab?'':el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
+  const door=sel&&(sel.obj==='door'||sel.obj==='chest'), chipB=(on,t,fn,dis)=>el('button',{class:'chip'+(on?' on':''),text:t,disabled:dis?'disabled':null,onclick:fn});
+  const box=sel?pickedBox(sel.kind==='obj'?`${sel.name||(OBJS[sel.obj]||{label:'Object'}).label}`:sel.kind==='text'?'Text label':`${itemLabel(cur)} · ${{pen:'freehand',line:'line',rect:'box',ellipse:'circle'}[sel.kind]}`,
+    chipB(sel.lock,sel.lock?'🔒 Locked':'🔓 Lock',()=>{ const d=draws.get(drawSel); if(!d) return; const l=!d.lock; putSel(x=>({...x,lock:l})); fillEnv(); }),
+    amDM()?chipB(sel.hid,sel.hid?'🙈 Hidden from players':'👁 Players see it',()=>{ const d=draws.get(drawSel); if(!d) return; const h=!d.hid; putSel(x=>({...x,hid:h})); renderDraws(); fillEnv(); }):null,
+    sel.lock?(door?'Players can’t open or move it until you unlock it.':'It can’t be moved or erased until you unlock it.'):door?'Drag it to move it. Lock it to keep players from opening it.':'Drag it to move it.',
+    chipB(false,'🗑 Delete',()=>{ delSel(); renderDraws(); fillEnv(); },sel.lock)):null;
+  const shapes=itemTools(cur), obj=cur.startsWith('o:')||cur.startsWith('s:');
+  const how=sel?'':el('div',{class:'sec'},[segRow([['build',obj||cur==='text'?'Place':'Draw'],['select','Select'],['erase','Erase'],['pan','Move map']],action,k=>setDrawTool(k==='build'?itemTool(cur):k)),
+    !idle&&shapes.length>1?el('div',{style:'margin-top:8px'},[segRow(shapes.map(k=>[k,DRAW_AS[k]]),drawTool,setDrawTool)]):'',
+    el('p',{class:'hint',style:'margin:8px 2px 0',text:action==='build'&&obj?(fold==='doors'?'Tap a wall to put it in. Drag along the wall to line it up.':'Tap the map to place it. Drag as you place it to turn it.'):action==='build'&&cur==='terrain'&&!terrCarving()?(drawTool==='pen'||drawTool==='line'?'Drag to raise a ridge.':'Mark out an area. The land rises from its edge toward the middle.'):action==='build'&&cur==='stairs'?'Draw from the bottom step to the top.':hint})]);
+  buildSplit(cur,box,[how,...(idle?[]:[
+    texs?el('div',{class:'sec'},[el('label',{text:'Change it to'}),texs]):'',
+    objNow?objPanel(sel||null):'',
     textSec,
     objNow?'':wallSec,
-    shapeTool&&!isText&&!objNow&&!stairNow?el('div',{class:'sec'},[el('label',{text:'Shape'}),fills]):'',
+    shapeTool&&!isText&&!objNow&&!stairNow&&texNow!=='terrain'?el('div',{class:'sec'},[el('label',{text:'Shape'}),fills]):'',
     showW&&!objNow?el('div',{class:'sec'},[el('label',{text:texNow==='trees'?'Tree size':texNow==='boulders'?'Boulder size':'Thickness'}),sl,wl]):'',
     inkNow||isText?el('div',{class:'sec'},[el('label',{text:isText?'Text color':'Ink color'}),cols]):'',
-    amDM()&&mine().length?clearAll:'');
+    hideSec]),
+    amDM()&&!sel&&mine().length?clearAll:'']);
 }
 /* ---------------- view & render ---------------- */
 function contentBounds(){
@@ -2951,6 +3009,7 @@ vp.addEventListener('pointerdown',e=>{
     if(envTool==='select'){
       const f=envFineAt(c), on=envSel&&[...Array(9).keys()].some(i=>envSel.set.has((f.x+i%3-1)+','+(f.y+(i/3|0)-1)));
       if(on||selectEnvAt(c)){ fillEnv(); envSelBegin(e.pointerId,c); return; }
+      const hid=hitDraw(c); if(hid&&canEditDraw(draws.get(hid))){ setPaintMode(tabOfDraw(draws.get(hid))); drawTool='select'; ls.set('drawTool','select'); selectDraw(hid); renderDraws(); fillEnv(); return; }
       fillEnv(); gesture={type:'pan',pid:e.pointerId,sx:e.clientX,sy:e.clientY,tx:view.tx,ty:view.ty,moved:true}; return; // empty spot: move the map
     }
     startEnvAction(e.pointerId,c); return;
@@ -4397,15 +4456,10 @@ let envChangeOpen=false;
 function envSelChange(to){ envChangeOpen=false; if(!envSel||to===envSel.type) return; const S=envSel.cells; envBegin(); for(let i=0;i<S.length;i+=2){ envSet(envSel.type,S[i],S[i+1],0); envSet(to,S[i],S[i+1],1); } envEnd(); envChanged(); queueEnvSend(); setEnvSel(to,S); envType=to; fillEnv(); }
 function envSelDelete(){ if(!envSel) return; const S=envSel.cells; envBegin(); for(let i=0;i<S.length;i+=2) envSet(envSel.type,S[i],S[i+1],0); envEnd(); envChanged(); queueEnvSend(); setEnvSel(null); fillEnv(); }
 function fillEnv(){
-  if(mode!=='env') return; pbody.textContent='';
+  if(mode!=='env') return;
   { const s0=drawSel&&draws.get(drawSel); if(s0&&paintMode!=='elements'&&tabOfDraw(s0)!==paintMode){ paintMode=tabOfDraw(s0); ls.set('paintMode',paintMode); } }
-  pbody.append(el('div',{class:'paintseg four'},BUILD_TABS.map(([k,l])=>el('button',{class:'chip'+(paintMode===k?' on':''),text:l,onclick:()=>{ setPaintMode(k); setEnvSel(null); drawSel=null; renderDraws(); render(); fillEnv(); }}))));
   if(paintMode!=='elements'){ if(!TAB_TEX[paintMode].includes(drawTex)){ drawTex=TAB_TEX[paintMode][0]; drawFill=TEX[drawTex].fill; drawW=TEX[drawTex].w; } fillDraw(); return; }
   envErase=envTool==='erase';
-  const kinds=el('div',{class:'chips'});
-  for(const k in ENV_KINDS) kinds.append(el('button',{class:'chip'+(envType===k?' on':''),text:ENV_KINDS[k].icon+' '+ENV_KINDS[k].label,onclick:()=>{ envType=k; if(envTool==='erase'&&!envEraseAll){} fillEnv(); }}));
-  const tools=el('div',{class:'chips'});
-  for(const [k,l] of [['select','👆 Select'],['paint','🖌 Paint'],['circle','◯ Circle'],['erase','🧽 Erase'],['pan','✋ Move map']]) tools.append(el('button',{class:'chip'+(envTool===k?' on':''),text:l,onclick:()=>{ envTool=k; if(k!=='select') setEnvSel(null); render(); fillEnv(); }}));
   const fmt=v=>`${(v*2).toFixed(v*2%1?1:0)} squares across (${Math.round(v*2*5)} ft)`;
   const lab=el('span',{class:'hint',style:'margin:6px 0 0',text:fmt(envBrush)});
   const sl=el('input',{type:'range',min:'0.25',max:'6',step:'0.25'}); sl.value=envBrush;
@@ -4414,23 +4468,15 @@ function fillEnv(){
   for(const [all,l] of [[false,'Only '+ENV_KINDS[envType].label.toLowerCase()],[true,'Everything']]) eraseWhat.append(el('button',{class:'chip'+(envEraseAll===all?' on':''),text:l,onclick:()=>{ envEraseAll=all; fillEnv(); }}));
   let armed=false;
   const clearAll=el('button',{class:'big',text:'Clear everything',onclick:()=>{ if(!armed){ armed=true; clearAll.textContent='Tap again to clear'; setTimeout(()=>{armed=false;clearAll.textContent='Clear everything';},2500); return; } envClearType('all'); }});
-  const hint={select:envSel?'Drag it to move it. Two fingers still zoom and move the map.':'Tap fire, ice, smoke or any element on the map to select that whole patch.',paint:'Drag on the map to paint. Two fingers (or the mouse wheel) zoom and move.',circle:'Drag out from the center of the area — the size shows in feet (a fireball is 20 ft). With snapping on, it snaps to whole squares.',erase:'Drag over the map to erase.',pan:'Drag to move around the map.'}[envTool];
-  let selBox=null;
-  if(envTool==='select'&&envSel){
-    const ch=el('div',{class:'chips'}); for(const k in ENV_KINDS) if(k!==envSel.type) ch.append(el('button',{class:'chip',text:ENV_KINDS[k].icon+' '+ENV_KINDS[k].label,onclick:()=>envSelChange(k)}));
-    const n=envSelSquares();
-    selBox=el('div',{class:'ownerbox'},[el('div',{style:'font-weight:700;font-size:16px',text:`${ENV_KINDS[envSel.type].icon} ${ENV_KINDS[envSel.type].label} · about ${n} square${n>1?'s':''}`}),
-      envChangeOpen?el('div',{},[el('span',{class:'lab',style:'margin-top:10px',text:`Turn this ${ENV_KINDS[envSel.type].label.toLowerCase()} into…`}),ch,el('button',{class:'chip',style:'margin-top:6px',text:'Cancel',onclick:()=>{ envChangeOpen=false; fillEnv(); }})])
-        :el('button',{class:'chip',style:'margin-top:10px',text:'🔄 Change it to another element…',onclick:()=>{ envChangeOpen=true; fillEnv(); }}),
-      el('div',{class:'row',style:'margin-top:10px'},[el('button',{class:'big',text:'🗑 Delete it',onclick:envSelDelete}),el('button',{class:'big',text:'Done',onclick:()=>{ setEnvSel(null); fillEnv(); }})])]);
-  }
-  pbody.append(selBox||'',
-    el('p',{class:'hint',style:'margin:0 0 12px',text:'Paint fire, ice, snow, smoke, poison gas, lightning or a lightning storm onto the map. Everyone sees it move live; fog of war still hides it.'}),
-    el('div',{class:'sec'},[el('label',{text:'Element'}),kinds]),
-    el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
-    (envTool==='paint'||envTool==='erase')?el('div',{class:'sec'},[el('label',{text:'Brush size'}),sl,lab,envTool==='erase'?eraseWhat:null]):null,
-    amDM()?el('div',{class:'row'},[el('button',{class:'big',text:'Clear all '+ENV_KINDS[envType].label.toLowerCase(),onclick:()=>envClearType(envType)}),clearAll]):el('p',{class:'hint',text:'Only the DM can clear everything at once; you can erase with the brush.'})
-  );
+  const hint={select:'Tap anything on the map to pick it up, move it or change it.',paint:'Drag on the map to paint. Two fingers (or the mouse wheel) zoom and move.',circle:'Drag out from the center of the area — the size shows in feet (a fireball is 20 ft). With snapping on, it snaps to whole squares.',erase:'Drag over the map to erase.',pan:'Drag to move around the map.'}[envTool];
+  const S=envTool==='select'&&envSel, cur='e:'+(S?envSel.type:envType), n=envSelSquares(), act=['paint','circle'].includes(envTool)?'build':envTool;
+  const box=S?pickedBox(`${ENV_KINDS[S.type].label} · about ${n} square${n>1?'s':''}`,null,null,'Drag it to move it.',el('button',{class:'chip',text:'🗑 Delete',onclick:envSelDelete})):null;
+  const into=S?el('div',{class:'chips'},Object.keys(ENV_KINDS).filter(k=>k!==S.type).map(k=>el('button',{class:'chip',text:ENV_KINDS[k].label,onclick:()=>envSelChange(k)}))):'';
+  buildSplit(cur,box,[
+    S?el('div',{class:'sec'},[el('label',{text:'Change it to'}),into]):el('div',{class:'sec'},[segRow([['build','Paint'],['select','Select'],['erase','Erase'],['pan','Move map']],act,k=>{ envTool=k==='build'?'paint':k; setEnvSel(null); render(); fillEnv(); }),
+      act==='build'?el('div',{style:'margin-top:8px'},[segRow([['paint','Brush'],['circle','Circle']],envTool,k=>{ envTool=k; render(); fillEnv(); })]):'',el('p',{class:'hint',style:'margin:8px 2px 0',text:hint})]),
+    !S&&(envTool==='paint'||envTool==='erase')?el('div',{class:'sec'},[el('label',{text:'Brush size'}),sl,lab,envTool==='erase'?eraseWhat:null]):'',
+    S?'':amDM()?el('div',{class:'row'},[el('button',{class:'big',text:'Clear all '+ENV_KINDS[envType].label.toLowerCase(),onclick:()=>envClearType(envType)}),clearAll]):el('p',{class:'hint',text:'Only the DM can clear everything at once; you can erase with the brush.'})]);
 }
 function startEnvAction(pid,c){
   if(envTool==='circle'){
@@ -5780,24 +5826,8 @@ function deckAt(x,y){ const tz=terrainZ(x,y); let best=tz, by=null;
       const z=(Math.min(G.N-1,Math.floor(t/G.L*G.N))+1)/G.N*wallHOf(d)+terrBase(d); if(z>best){ best=z; by=id; } } }
   return {z:best,by};
 }
-function objPanel(sel){ // the Objects part of the Draw panel
-  const wrap=el('div',{});
-  const placing=!['select','erase','pan'].includes(drawTool);
-  wrap.append(el('div',{class:'sec'},[el('label',{text:'Tool'}),el('div',{class:'chips'},[['select','👆 Select / move'],['erase','🧽 Erase'],['pan','✋ Move map']].map(([k,l])=>el('button',{class:'chip'+(drawTool===k?' on':''),text:l,onclick:()=>{ drawTool=drawTool===k?'pen':k; ls.set('drawTool',drawTool); renderDraws(); fillEnv(); }}))),el('p',{class:'hint',style:'margin:6px 0 0',text:placing?'Placing: tap the map to put the highlighted object down.':'Pick an object below to place it.'})]));
-  const pick=()=>{ drawTool='pen'; ls.set('drawTool','pen'); drawSel=null; renderDraws(); };
-  if(sel&&sel.tex==='stairs') return wrap;
-  if(!sel&&libObjs().length){ const row=el('div',{class:'chips'}); for(const it of libObjs()) row.append(el('button',{class:'chip'+(placing&&objTpl&&objTpl.id===it.id?' on':''),text:`${(OBJS[it.data.obj]||{icon:'🏛'}).icon} ${String(it.data.name||'').slice(0,24)}`,onclick:()=>{ objTpl={id:it.id,...it.data}; drawObj=it.data.obj; drawTex='obj'; pick(); fillEnv(); }}));
-    wrap.append(el('div',{class:'sec'},[el('label',{text:'Your saved objects'}),row])); }
-  if(!sel){ const st=drawTex==='stairs'&&placing, wl=(drawTex==='stone'||drawTex==='wood')&&placing, bChip=(k,l,tools)=>el('button',{class:'chip'+(drawTex===k&&placing?' on':''),text:l,onclick:()=>{ objTpl=null; drawTex=k; ls.set('tabTex:objects',k); drawFill=false; drawW=k==='stairs'?(drawW>=.5?drawW:1):TEX[k].w; if(!tools.includes(drawTool)){ drawTool='line'; ls.set('drawTool','line'); } drawSel=null; renderDraws(); fillEnv(); }});
-    const sub=st?[['line','╱ Draw as a line'],['rect','▭ Draw as a box']]:wl?[['line','╱ Straight'],['pen','✏️ Freehand'],['rect','▭ Box room'],['ellipse','◯ Round']]:null;
-    wrap.append(el('div',{class:'sec'},[el('label',{text:'Building'}),el('div',{class:'chips'},[bChip('stone','🧱 Stone wall',['line','pen','rect','ellipse']),bChip('wood','🪵 Wooden wall',['line','pen','rect','ellipse']),bChip('stairs','🪜 Stairs',['line','rect'])]),
-      sub?el('div',{class:'chips',style:'margin-top:6px'},sub.map(([k,l])=>el('button',{class:'chip'+(drawTool===k?' on':''),text:l,onclick:()=>{ drawTool=k; ls.set('drawTool',k); fillEnv(); }}))):'',
-      wl?el('p',{class:'hint',style:'margin:6px 0 0',text:'Drag on the map to build the wall. Set its look, height and thickness below.'}):'']));
-  }
-  if(!sel){ for(const grp of OBJ_GROUPS){ const row=el('div',{class:'chips'}); for(const [k,o] of Object.entries(OBJS)) if(o.group===grp) row.append(el('button',{class:'chip'+(placing&&drawTex==='obj'&&!objTpl&&drawObj===k?' on':''),text:`${o.icon} ${o.label}`,onclick:()=>{ objTpl=null; drawObj=k; ls.set('drawObj',k); drawTex='obj'; pick(); fillEnv(); }}));
-      wrap.append(el('div',{class:'sec'},[el('label',{text:grp}),row])); }
-    wrap.append(el('p',{class:'hint',style:'margin:0 0 10px',text:'Tap the map to place it. Drag while placing to point it a way (doorways: drag along the wall). Shows flat from above, and stands up in the 3D view.'})); }
-  if(!sel&&drawTex==='stairs') return wrap; // stairs have their own look/height/width below
+function objPanel(sel){ // an object's own controls: size, height, name, turning, look
+  const wrap=el('div',{}); if(sel&&sel.tex==='stairs') return wrap;
   const cur=sel||{obj:drawObj,w:objScale};
   const sz=el('input',{type:'range',min:'0.3',max:'6',step:'0.1'}); sz.value=num(cur.w,1); const sl=el('span',{class:'hint',style:'margin:4px 0 0',text:`Size ×${num(cur.w,1)}`});
   sz.addEventListener('input',()=>{ const v=Math.round(num(sz.value,1)*10)/10; sl.textContent=`Size ×${v}`; if(!sel){ objScale=v; ls.set('objScale',v); } });
@@ -6560,7 +6590,7 @@ function terrainSection(sel){ const carve=sel?!!sel.cv:terrCarving(), slider=(mi
   const modeChips=sel?'':el('div',{class:'sec'},[el('label',{text:'What the brush does'}),el('div',{class:'chips'},[['raise','⛰ Raise or lower'],['carve','⛏ Carve away']].map(([k,l])=>el('button',{class:'chip'+((carve?'carve':'raise')===k?' on':''),text:l,onclick:()=>{ ls.set('terrMode',k); fillEnv(); }})))]);
   if(carve){ const dv=sel?clamp(num(sel.el,30),.5,30):terrCvDepth(), sayD=v=>v>=20.5?'All the way down to the ground':`Cuts ${v} square${v===1?'':'s'} deep (${Math.round(v*5)} ft)`;
     const [r,lab]=slider(.5,20.5,.5,dv>=30?20.5:dv,sayD,(v,isSel)=>{ const el2=v>=20.5?30:v; if(isSel) putSel(d=>d.tex==='terrain'&&d.cv?{...d,el:el2}:d); else ls.set('terrCv',el2); });
-    return el('div',{},[modeChips,sel?'':el('p',{class:'hint',style:'margin:0 0 10px',text:'Draw across a hill or mountain to cut into it: Pen or Line for gullies, paths and tunnels (the Width slider is the brush), or Fill area, Box or Circle to scoop out a whole chunk. It only cuts raised terrain, never the flat ground. The Erase tool carves too when you drag it over terrain.'}),
+    return el('div',{},[modeChips,sel?'':el('p',{class:'hint',style:'margin:0 0 10px',text:'Draw across raised land to cut into it: Freehand or Line for paths and tunnels, the other shapes to scoop out an area.'}),
       el('div',{class:'sec'},[el('label',{text:'Carve depth'}),r,lab])]); }
   const cur=sel||{el:num(ls.get('terrEl',2),2),sl:num(ls.get('terrSl',3),3),ro:num(ls.get('terrRo',.6),.6),skin:ls.get('terrSkin','grass')}, k=terrSkin(cur);
   const say=v=>v===0?'Level with the ground':`About ${Math.abs(v)} square${Math.abs(v)===1?'':'s'} ${v<0?'down':'up'} (${Math.abs(Math.round(v*5))} ft ${v<0?'deep':'high'})`, saySl=v=>v<=.15?'Sheer cliff':`Slopes over ${v} square${v===1?'':'s'} (${Math.round(v*5)} ft)`, sayRo=v=>v<=0?'Perfectly smooth and even':v<.35?'Gently uneven':v<.7?'Natural: rolling rises, dips and a ragged edge':'Rugged and craggy';
@@ -6568,7 +6598,7 @@ function terrainSection(sel){ const carve=sel?!!sel.cv:terrCarving(), slider=(mi
   const [ss,sl]=slider(0,6,.25,terrSl(cur),saySl,(v,isSel)=>{ if(isSel) putSel(d=>d.tex==='terrain'&&!d.cv?{...d,sl:v}:d); else ls.set('terrSl',v); });
   const [rs,rl]=slider(0,1,.05,clamp(num(cur.ro,.6),0,1),sayRo,(v,isSel)=>{ if(isSel) putSel(d=>d.tex==='terrain'&&!d.cv?{...d,ro:v}:d); else ls.set('terrRo',v); });
   const chips=el('div',{class:'chips'}); for(const n in TERR_SKINS) chips.append(el('button',{class:'chip'+(k===n?' on':''),onclick:()=>{ if(sel) putSel(d=>d.tex==='terrain'?{...d,skin:n}:d); else ls.set('terrSkin',n); fillEnv(); }},[el('span',{class:'texsw',style:`background:${TERR_SKINS[n].c}`}),document.createTextNode(TERR_SKINS[n].label)]));
-  return el('div',{},[modeChips,sel?'':el('p',{class:'hint',style:'margin:0 0 10px',text:'Outline an area with Fill area, Box or Circle (or draw a ridge with Pen or Line). The land rises from the edge toward the middle with natural rises and dips, so a box becomes a hill, not a block. It shows in the 3D view; pieces, trees and objects stand on it.'}),
+  return el('div',{},[modeChips,
     el('div',{class:'sec'},[el('label',{text:'Height'}),hs,hl]),el('div',{class:'sec'},[el('label',{text:'Edge'}),ss,sl]),el('div',{class:'sec'},[el('label',{text:'Roughness'}),rs,rl]),el('div',{class:'sec'},[el('label',{text:'Surface'}),chips])]); }
 function terrMat(kind,hid){ const T=G3.T, same=kind==='same'&&scatterGrid&&scatterGrid.cv, k='terr:'+(same?'same'+scatterKey:kind)+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k);
   let map=null; if(same){ map=new T.CanvasTexture(scatterGrid.cv); map.colorSpace=T.SRGBColorSpace; map.flipY=false; } const sk=PBR[kind]?kind:'grass', K=PBR[sk], tx=same?pbrTex('dirt'):pbrTex(sk), rk=pbrTex('stone'), U=pbrU();
