@@ -170,7 +170,7 @@ body.dropping #dropHint{display:flex}
   radial-gradient(ellipse at 80% 90%,rgba(90,60,20,.25),transparent 60%),
   #cdb88f}
 #tokens,#fx{position:absolute;inset:0}
-#fx{pointer-events:none}
+#fx{pointer-events:none;transform-origin:0 0}
 
 .tok{position:absolute;touch-action:none;cursor:grab;transition:left .14s ease-out,top .14s ease-out}
 .tok.dragging{transition:none;cursor:grabbing;z-index:50!important;filter:drop-shadow(0 10px 14px rgba(0,0,0,.55))}
@@ -2640,7 +2640,7 @@ let envDrawnView=null, castDrawnView=null;
 function applyView(){
   if(lassoSvg) lassoStroke();
   if(cam.tilt&&!inDoRender) draw3dSoon();
-  const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=`translate(${view.tx}px,${view.ty}px) scale3d(${view.s},${view.s},${view.s})`; /* heights zoom with the map in 3D */ mapsLayer.style.transform=t; drawsLayer.style.transform=t; drawsTop.style.transform=t;
+  const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=`translate(${view.tx}px,${view.ty}px) scale3d(${view.s},${view.s},${view.s})`; /* heights zoom with the map in 3D */ mapsLayer.style.transform=t; drawsLayer.style.transform=t; drawsTop.style.transform=t; if(fx.parentNode!==stage2) stage2.append(fx); fx.style.transform=t;
   followView(envCv,envDrawnView); followView(castCv,castDrawnView); viewMovedAt=performance.now(); startEnvLoop();
   if(!viewRaf) viewRaf=requestAnimationFrame(()=>{ viewRaf=0; if(rulers.size) redrawRulers(); drawGrid(); drawFog(); });
   clearTimeout(viewSettle); viewSettle=setTimeout(()=>{ drawFog(); },200); // sharp fog once you stop
@@ -4425,7 +4425,7 @@ function fillFog(){
   const cover=el('button',{class:'big',text:'☁ Cover everything again',onclick:()=>{ if(!armed){ armed=true; cover.textContent='Tap again to cover all'; setTimeout(()=>{armed=false;cover.textContent='☁ Cover everything again';},2500); return; } fogClearAll(); }});
   pbody.append(
     el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:(fogTool==='pan'?'Drag to move around the map.':fogTool.startsWith('box')?'Drag a box over the area.':'Drag on the map to paint.')+' Two fingers (or the mouse wheel) always zoom and move.'})]),
-    (fogTool==='reveal'||fogTool==='hide')?el('div',{class:'sec'},[el('label',{text:'Brush'}),styleSw,el('div',{style:'margin-top:10px'},[sizes])]):null,
+    (fogTool==='reveal'||fogTool==='hide')?el('div',{class:'sec'},[el('label',{text:'Brush'}),styleSw,el('div',{style:'margin-top:10px'},[sizes])]):'',
     el('div',{class:'sec'},[el('label',{class:'tog'},[el('span',{text:'See through the fog (DM view — just you)'}),dm]),
       el('p',{class:'hint',text:'With DM view on, fog is see-through for you and hidden tokens show faded. Turn it off to check what your players see.'})]),
     el('div',{class:'row'},[cover,el('button',{class:'big',text:'Turn fog off',onclick:()=>{ saveGame({fog:false}); fillFog(); }})])
@@ -5877,47 +5877,107 @@ function g3Object(d,hid,allowLight){ const T=G3.T, grp=new T.Group(), F=objFrame
     if(mesh){ mesh.castShadow=true; mesh.receiveShadow=true; grp.add(mesh); } }
   return grp; }
 // ---- tokens: a picture card standing exactly where the (invisible) real token stands, so taps still land on it
-function g3TokTexture(id,t,sel){ const cut=isCut(t)&&tokFit(t), ol=clamp(Math.round(num(t.ol,0)),0,2), nm=true, key=[t.img,t.color,t.name,t.hp,t.maxHp,t.shape,sel?1:0,cut?1:0,tokImg(t.img)?1:0,ol,nm?1:0].join('|'), cur=G3.tokMeshes.get(id); if(cur&&cur.userData.key===key) return null;
+function tokLook(t){ const v=tokVis(t), c=Array.isArray(t.conds)?t.conds:[]; return (num(t.maxHp)>0&&num(t.hp)<=0&&t.kind!=='object'?'d':'')+(c.includes('Petrified')?'s':'')+(v==='ghost'?'g':'')+(v==='invis'||v==='hidden'?(canEdit(t)?'i':v==='invis'?'x':''):''); }
+function tokFinish(c,look){ // greys, darkens and marks the finished picture without touching what's see-through
+  if(!look||look==='x') return c; const S=c.width, g=c.getContext('2d'), o=document.createElement('canvas'); o.width=S; o.height=S; o.getContext('2d').drawImage(c,0,0); const wash=(op,col)=>{ g.globalCompositeOperation=op; g.fillStyle=col; g.fillRect(0,0,S,S); };
+  if(look.includes('d')||look.includes('s')) wash('saturation','#808080'); if(look.includes('d')) wash('multiply','#8a8a8a'); else if(look.includes('s')) wash('multiply','#cfc9bd'); if(look.includes('g')){ wash('saturation','rgba(128,128,128,.55)'); wash('screen','rgba(120,200,255,.38)'); }
+  g.globalCompositeOperation='destination-in'; g.drawImage(o,0,0); g.globalCompositeOperation='source-over';
+  if(look.includes('d')){ g.lineCap='round'; const m=S*.5, r=S*.17; for(const [w,k] of [[S*.085,'rgba(0,0,0,.75)'],[S*.05,'#ff5a50']]){ g.lineWidth=w; g.strokeStyle=k; g.beginPath(); g.moveTo(m-r,m-r); g.lineTo(m+r,m+r); g.moveTo(m+r,m-r); g.lineTo(m-r,m+r); g.stroke(); } }
+  return c; }
+function g3TokTexture(id,t,sel){ const cut=isCut(t)&&tokFit(t), ol=clamp(Math.round(num(t.ol,0)),0,2), nm=true, key=[t.img,t.color,t.name,t.hp,t.maxHp,t.shape,sel?1:0,cut?1:0,tokImg(t.img)?1:0,ol,t.kind,isMine(t)?1:0,tokLook(t)].join('|'), cur=G3.tokMeshes.get(id); if(cur&&cur.userData.key===key) return null;
+  if(tokLook(t).includes('x')){ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'), gr=g.createRadialGradient(64,64,0,64,64,60); gr.addColorStop(0,'rgba(225,240,255,1)'); gr.addColorStop(.7,'rgba(200,225,250,.8)'); gr.addColorStop(1,'rgba(200,225,250,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128); return {c,key}; } // someone unseen: only a shimmer in the air, no picture and no letters
   if(cut){ const im=tokImg(t.img), I=cut.i; if(!im) return null; const S=512, c=document.createElement('canvas'); c.width=S; c.height=S; const g=c.getContext('2d'), o=ol?(ol===1?7:14):0, sh=1-2*o/S, fx=cut.w*S*sh, fy=cut.h*S*sh, put=(dx,dy)=>g.drawImage(im,I.l*im.naturalWidth,I.t*im.naturalHeight,(I.r-I.l)*im.naturalWidth,(I.b-I.t)*im.naturalHeight,(S-fx)/2+dx,S-fy-o+dy,fx,fy);
     if(o){ for(let i=0;i<20;i++) put(Math.cos(i/20*6.283)*o,Math.sin(i/20*6.283)*o); g.globalCompositeOperation='source-in'; g.fillStyle=okColor(t.color)?t.color:'#e3ae55'; g.fillRect(0,0,S,S); g.globalCompositeOperation='source-over'; } // the outline follows the picture's edge
-    put(0,0); if(sel){ g.globalCompositeOperation='source-atop'; g.fillStyle='rgba(243,198,107,.18)'; g.fillRect(0,0,S,S); } return {c,key}; }
+    put(0,0); if(sel){ g.globalCompositeOperation='source-atop'; g.fillStyle='rgba(243,198,107,.18)'; g.fillRect(0,0,S,S); } return {c:tokFinish(c,tokLook(t)),key}; }
   const S=256, c=document.createElement('canvas'); c.width=S; c.height=S; const g=c.getContext('2d'), col=okColor(t.color)?t.color:'#e3ae55', r=S*.44, cx=S/2, cy=S/2, round=(t.shape||'circle')!=='square';
   g.save(); g.beginPath(); if(round) g.arc(cx,cy,r,0,7); else g.rect(cx-r,cy-r,r*2,r*2); g.clip(); const im=tokImg(t.img);
   if(im){ const k=Math.max(r*2/im.width,r*2/im.height); g.drawImage(im,cx-im.width*k/2,cy-im.height*k/2,im.width*k,im.height*k); } else { g.fillStyle=col; g.fill(); g.fillStyle='#fff'; g.font=`700 ${r*.7}px Cinzel,serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(String(t.name||'?').slice(0,2).toUpperCase(),cx,cy); }
   g.restore(); if((ol||sel)&&!im){ g.lineWidth=S*(ol===2?.115:.075); g.strokeStyle='rgba(12,10,14,.75)'; g.beginPath(); if(round) g.arc(cx,cy,r-S*.02,0,7); else g.rect(cx-r+S*.02,cy-r+S*.02,r*2-S*.04,r*2-S*.04); g.stroke(); } // plain tokens: a dark edge so the outline stands out from the fill
   if(ol||sel){ g.lineWidth=S*(ol===2?.075:sel?.045:.03); g.strokeStyle=sel?'#f3c66b':col; g.beginPath(); if(round) g.arc(cx,cy,r,0,7); else g.rect(cx-r,cy-r,r*2,r*2); g.stroke(); }
-  return {c,key}; }
+  if(tokLook(t).includes('i')){ g.setLineDash([S*.06,S*.045]); g.lineWidth=S*.022; g.strokeStyle='rgba(220,240,255,.95)'; g.beginPath(); if(round) g.arc(cx,cy,r*.97,0,7); else g.rect(cx-r*.97,cy-r*.97,r*1.94,r*1.94); g.stroke(); g.setLineDash([]); }
+  return {c:tokFinish(c,tokLook(t)),key}; }
 // name tags and health bars tuck away by themselves when the map is zoomed far out
 const TAG_PX=32, pxSq=()=>game.cell*view.s*(cam.S||1); // how many screen pixels one square takes up in the middle of the view
 
-function g3Label(t,named){ const txt=named?String(t.name||'').slice(0,18):''; if(!txt&&!(num(t.maxHp)>0)) return null; const c=document.createElement('canvas'); c.width=256; c.height=64; const g=c.getContext('2d');
+function g3Label(t,named){ const hpOn=num(t.maxHp)>0&&t.kind!=='object', txt=named?(isMine(t)?'★ ':'')+String(t.name||'').slice(0,18):''; if(!txt&&!(hpOn)) return null; const c=document.createElement('canvas'); c.width=256; c.height=64; const g=c.getContext('2d');
   g.font='600 26px Inter,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; const tw=Math.min(250,g.measureText(txt).width+18);
-  if(num(t.maxHp)>0){ const p=clamp(num(t.hp)/num(t.maxHp),0,1); g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(28,2,200,9); g.fillStyle=p>.5?'#5fbf6a':p>.25?'#e3ae55':'#e0574f'; g.fillRect(28,2,200*p,9); }
+  if(hpOn){ const p=clamp(num(t.hp)/num(t.maxHp),0,1); g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(28,2,200,9); g.fillStyle=p>.5?'#5fbf6a':p>.25?'#e3ae55':'#e0574f'; g.fillRect(28,2,200*p,9); }
   if(txt){ g.fillStyle='rgba(15,12,18,.82)'; g.fillRect(128-tw/2,18,tw,40); g.fillStyle='#f1e7d6'; g.fillText(txt,128,39); } return c; }
 function tokWet(t){ const x=num(t.x)+tokW(t)/2, y=num(t.y)+tokH(t)*.85, key=x+','+y+','+drawSeqN+','+draws.size; let c=tokWet.c||(tokWet.c=new Map()); if(c.get(t)&&c.get(t).k===key) return c.get(t).v; // is water the top surface under their feet?
   let v=false, at=-1; const g=hctx(); g.setTransform(1,0,0,1,0,0); for(const d of draws.values()){ if(!GROUND_TEX[d.tex]||(d.hid&&!amDM())) continue; const b=drawBox(d), p=drawPad(d); if(x<b[0]-p||x>b[2]+p||y<b[1]-p||y>b[3]+p||num(d.at)<at) continue; const pth=drawPath(d); g.lineWidth=Math.max(d.w,.1); if((drawIsFill(d)&&g.isPointInPath(pth,x,y))||(!drawIsFill(d)&&g.isPointInStroke(pth,x,y))){ at=num(d.at); v=d.tex==='water'; } }
   if(c.size>600) c.clear(); c.set(t,{k:key,v}); return v; }
-function g3Tokens(){ const T=G3.T, seen=new Set(), c=game.cell, t0on=pov&&tokens.get(pov.id)?tokens.get(pov.id).on:null;
+/* What sits around a token: light, aura, glow, orbiting orbs, whose turn it is, condition icons, drag distance and the turning handle */
+const TOKDISC=`uniform vec3 uC; uniform float uK, uT, uA, uE; varying vec2 vP; varying vec2 vWp;
+  void main(){ if(fMode>0.5&&fMode<1.5&&fogSeen(vWp)<0.5) discard; float d=length(vP), a=0.0; if(d>1.0) discard; float px=fwidth(d);
+    if(uK<0.5){ a=0.13*(1.0-smoothstep(0.30,0.60,d))+0.075*(1.0-smoothstep(0.35,1.0,d)); }                       // light: bright inside, dim to twice as far
+    else if(uK<2.5){ float ed=smoothstep(uE+px,uE*0.35,1.0-d)*smoothstep(0.0,px*1.5,1.0-d); if(uK>1.5){ float an=atan(vP.y,vP.x)+uT*0.21; ed*=smoothstep(-0.1,0.1,sin(an*floor(10.0+7.0/max(uE*12.0,0.4)))); } a=max(0.13+0.22*pow(d,6.0),ed*0.9); } // aura: soft fill, clear edge
+    else if(uK<3.5){ float r=abs(d-0.84); a=smoothstep(0.075,0.04,r)+0.55*smoothstep(0.2,0.0,r); a*=0.72+0.28*sin(uT*3.9); }  // whose turn it is
+    else { float an=atan(vP.y,vP.x)+uT*1.05; a=smoothstep(0.075,0.045,abs(d-0.86))*smoothstep(-0.15,0.15,sin(an*9.0)); }         // picked for a group
+    gl_FragColor=vec4(uC,a*uA); }`;
+function tokShared(){ if(G3.tokS) return G3.tokS; const T=G3.T, N=40, K=8, p=[], ix=[]; p.push(0,0,0); for(let k=1;k<=K;k++) for(let i=0;i<N;i++){ const a=i/N*6.2832; p.push(Math.cos(a)*k/K,Math.sin(a)*k/K,0); } for(let i=0;i<N;i++){ ix.push(0,1+i,1+(i+1)%N); for(let k=1;k<K;k++){ const a=1+(k-1)*N+i, b=1+(k-1)*N+(i+1)%N, c=a+N, d=b+N; ix.push(a,c,b,b,c,d); } }
+  const halo=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'), gr=g.createRadialGradient(64,64,0,64,64,64); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.3,'rgba(255,255,255,.62)'); gr.addColorStop(.62,'rgba(255,255,255,.18)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128); return new T.CanvasTexture(c); })();
+  const hc=document.createElement('canvas'); hc.width=hc.height=96; { const g=hc.getContext('2d'); g.fillStyle='#f5cf86'; g.beginPath(); g.arc(48,48,44,0,7); g.fill(); g.strokeStyle='#1a1205'; g.lineWidth=9; g.lineCap='round'; g.beginPath(); g.arc(48,48,22,-1.1,3.9); g.stroke(); g.fillStyle='#1a1205'; g.beginPath(); g.moveTo(52,12); g.lineTo(74,28); g.lineTo(50,42); g.fill(); }
+  const ht=new T.CanvasTexture(hc); ht.colorSpace=T.SRGBColorSpace; return G3.tokS={disc:p,ix,halo,plane:new T.PlaneGeometry(1,1),ball:new T.SphereGeometry(1,LOWFX?10:16,LOWFX?8:12),handle:ht}; }
+function tokExtrasGone(m){ const x=m.userData.ex; if(!x) return; G3.toks.remove(x); x.traverse(o=>{ if(o.isMesh){ if(o.userData.own) o.geometry.dispose(); if(o.material.map&&o.userData.map) o.material.map.dispose(); o.material.dispose(); } }); m.userData.ex=null; }
+function g3TokExtras(id,t,e,m,M,o){ const T=G3.T, S=tokShared(), {c,now,calm}=o, U=m.userData, unseen=o.look.includes('x'), list=unseen?[]:cleanFx(t.fx), turn=game.turn===id&&!unseen, grp=multi.has(id), size=tokW(t), sel=selected===id;
+  const key=JSON.stringify([list.map(f=>[f.k,f.c,f.r,f.n,f.s]),size,turn,grp]); let X=U.ex;
+  if(!X||X.userData.key!==key){ tokExtrasGone(m); X=U.ex=new T.Group(); X.userData={key,parts:[]}; G3.toks.add(X); const P=X.userData.parts, seen={};
+    const disc=(k,col,rad,op,add,order)=>{ const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(S.disc,3)); g.setIndex(S.ix); const mt=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,blending:add?T.AdditiveBlending:T.NormalBlending,uniforms:{...g3FogU(),uC:{value:new T.Color().setStyle(col,T.LinearSRGBColorSpace)},uK:{value:k},uT:{value:0},uA:{value:op},uE:{value:Math.min(.3,.1/rad)}},
+        vertexShader:'varying vec2 vP; varying vec2 vWp; void main(){ vP=position.xy; vec4 w=modelMatrix*vec4(position,1.0); vWp=w.xy; gl_Position=projectionMatrix*viewMatrix*w; }',fragmentShader:FOG_GLSL+TOKDISC}); const q=new T.Mesh(g,mt); q.frustumCulled=false; q.renderOrder=order; q.userData.own=true; X.add(q); P.push({t:'disc',q,rad,k}); };
+    for(const f of list){ const n=seen[f.k]=(seen[f.k]===undefined?0:seen[f.k]+1), r=clamp(num(f.r,10),0,120)/5;
+      if(f.k==='light') disc(0,f.c,size/2+2*r,1,true,-.4); else if(f.k==='aura') disc(f.s==='dash'?2:1,f.c,size/2+r+n*.06,1,false,-.3+n*.01);
+      else if(f.k==='glow'){ const q=new T.Mesh(S.plane,new T.MeshBasicMaterial({map:S.halo,color:new T.Color(f.c),transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})); q.frustumCulled=false; q.renderOrder=-.2; X.add(q); P.push({t:'glow',q,w:size*(2+.4*n),n}); disc(0,f.c,size*(1.05+.2*n),.9,true,-.35); }
+      else if(f.k==='orbs'){ const k=clamp(Math.round(num(f.n,3)),1,8), col=new T.Color(f.c); for(let i=0;i<k;i++){ const b=new T.Mesh(S.ball,new T.MeshBasicMaterial({color:col.clone().lerp(new T.Color(1,1,1),.3)})), h=new T.Mesh(S.plane,new T.MeshBasicMaterial({map:S.halo,color:col,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})); b.frustumCulled=h.frustumCulled=false; h.renderOrder=.5; b.scale.setScalar(size*.062); X.add(b); X.add(h); P.push({t:'orb',b,h,a:(i/k+n*.13)*6.2832,n}); } } }
+    if(turn) disc(3,'#f3b94d',size*.72,1,false,-.1); if(grp) disc(4,'#f5cf86',size*.74,1,false,-.09);
+  }
+  const p=m.geometry.attributes.position, mid=[0,1,2].map(k=>(p.getComponent(0,k)+p.getComponent(2,k))/2), gx=(o.L+o.w/2-game.offX)/c+o.ox, gy=(o.Tp+o.h/2-game.offY)/c+o.oy, fy=(o.Tp+o.h*.92-game.offY)/c+o.oy-size*.12, rz=VR()*Math.PI/180, rx=VT()*.9*Math.PI/180, ground=Math.max(0,o.z), spin=calm?0:now, me=pov&&id===pov.id; X.visible=true;
+  const V=[Math.sin(rz)*Math.sin(rx),-Math.cos(rz)*Math.sin(rx),Math.cos(rx)], face=q=>{ q.rotation.set(0,0,0); q.rotateZ(rz); q.rotateX(rx); };
+  for(const A of X.userData.parts){
+    if(A.t==='disc'){ const y=A.k>2.5?fy:gy, hills=terrList().length>0, dk=[gx.toFixed(2),y.toFixed(2),ground.toFixed(2),hills?drawSeqN:0].join(); A.q.material.uniforms.uT.value=spin; A.q.position.set(gx,-y,0); A.q.scale.set(A.rad,A.rad,1);
+      if(A.dk!==dk){ A.dk=dk; const a=A.q.geometry.attributes.position; for(let i=0;i<a.count;i++) a.setZ(i,hills?Math.max(terrainZ(gx+a.getX(i)*A.rad,y-a.getY(i)*A.rad),i===0||A.k>2.5?ground:-99)+.075:(A.rad<size*1.2?ground:0)+.075); a.needsUpdate=true; } if(A.k>1.5) G3.tokBusy=true; }
+    else if(A.t==='glow'){ const k=calm?1:1+.08*Math.sin(now*2.6+A.n*1.6); A.q.visible=!me; A.q.position.set(mid[0]-V[0]*.06,mid[1]-V[1]*.06,mid[2]-V[2]*.06); face(A.q); A.q.scale.setScalar(A.w*k); A.q.material.opacity=calm?.9:.78+.2*Math.sin(now*2.6+A.n*1.6); G3.tokBusy=true; }
+    else { const a=A.a+spin*1.2566*(A.n%2?-1:1), r=size*(.78+.2*A.n), x=mid[0]+Math.cos(a)*r, y=mid[1]+Math.sin(a)*r, z=Math.max(ground+.12,mid[2]+size*(.1*Math.sin(a*2+A.n)+.04)); A.b.position.set(x,y,z); A.h.position.set(x,y,z); face(A.h); A.h.scale.setScalar(size*(.42+(calm?0:.04*Math.sin(now*5+A.a*3)))); G3.tokBusy=true; } }
+  if(!unseen) for(const f of list) if(f.k==='light') G3.tokLit.push({x:gx,y:-gy,z:ground+Math.max(.7,tokH(t)*.8),r:clamp(num(f.r,10),0,120)/5,c:f.c});
+  // icons and notes above the head
+  const conds=unseen?[]:(Array.isArray(t.conds)?t.conds:[]).filter(x=>typeof x==='string').slice(0,24), vis=tokVis(t), tag=o.look.includes('i')?(vis==='hidden'?'🙈 Hidden':'🫥 Invisible'):'', turning=rotDrag&&rotDrag.id===id, drag=localDrag&&localDrag.id===id&&localDrag.moved, note=turning?Math.round((rotDrag.a%360+360)%360)+'°':drag?e.children[4].textContent:'';
+  const nk=conds.join('|')+'~'+tag+'~'+note; if(U.nk!==nk){ U.nk=nk; const old=U.top; if(!conds.length&&!tag&&!note){ if(old) old.visible=false; } else { const cv=document.createElement('canvas'); cv.width=512; cv.height=256; const g=cv.getContext('2d'); g.textAlign='center'; g.textBaseline='middle'; let y=252; const pill=(w,h,bg,bd)=>{ g.fillStyle=bg; g.strokeStyle=bd; g.lineWidth=3; g.beginPath(); g.roundRect(256-w/2,y-h,w,h,h/2); g.fill(); g.stroke(); };
+        if(conds.length){ const ic=conds.slice(0,5).map(condIcon), ex=conds.length>5?'+'+(conds.length-5):'', w=ic.length*70+(ex?60:0)+26; pill(w,82,'rgba(18,16,22,.9)','rgba(255,255,255,.4)'); g.font='54px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillStyle='#fff'; ic.forEach((x,i)=>g.fillText(x,256-w/2+13+35+i*70,y-38)); if(ex){ g.font='700 36px Inter,sans-serif'; g.fillText(ex,256+w/2-42,y-40); } y-=90; }
+        if(tag){ g.font='700 38px Inter,"Apple Color Emoji","Noto Color Emoji",sans-serif'; const w=g.measureText(tag).width+44; pill(w,58,'rgba(20,24,40,.9)','rgba(200,230,255,.55)'); g.fillStyle='#dff2ff'; g.fillText(tag,256,y-28); y-=66; }
+        if(note){ g.font='800 48px Inter,sans-serif'; const w=g.measureText(note).width+48; pill(w,70,'#e3ae55','rgba(0,0,0,.4)'); g.fillStyle='#1a1205'; g.fillText(note,256,y-33); }
+        const tx=new T.CanvasTexture(cv); tx.colorSpace=T.SRGBColorSpace; let q=old; if(!q){ q=U.top=new T.Mesh(S.plane,new T.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide})); q.frustumCulled=false; q.renderOrder=12; } else if(q.material.map) q.material.map.dispose(); q.material.map=tx; q.material.needsUpdate=true; } }
+  const top=U.top; if(top){ if(!top.parent) G3.toks.add(top); const on=(conds.length||tag||note)&&!me&&(!!pov||sel||note||size*pxSq()>=24); top.visible=!!on; if(on){ const w=Math.max(size*1.25,1.25,pov?0:Math.min(2.4,104/pxSq())), hh=w/2, low=Math.min(...[0,1,2,3].map(i=>0)), hi=pov?o.h*.92+c*.42:o.h*.92, q=M.transformPoint(new DOMPoint(0,-hi-hh*c/2-c*.02,0)); top.position.set((q.x-game.offX)/c+o.ox,-(q.y-game.offY)/c-o.oy,q.z/c); face(top); top.scale.set(w,hh,1); if(top.material.depthTest!==!!pov){ top.material.depthTest=!!pov; top.material.needsUpdate=true; } } }
+  // the handle that turns it
+  const want=sel&&canEdit(t)&&!pov; if(want&&!U.han){ U.han=new T.Mesh(S.plane,new T.MeshBasicMaterial({map:S.handle,transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide})); U.han.frustumCulled=false; U.han.renderOrder=13; G3.toks.add(U.han); } if(U.han){ U.han.visible=want; if(want){ const u=Math.min(size,tokH(t))*c, hs=Math.max(22,u*.3), q=M.transformPoint(new DOMPoint(-o.w*.64+hs/2,-o.h*1.06+hs/2,0)); U.han.position.set((q.x-game.offX)/c+o.ox,-(q.y-game.offY)/c-o.oy,q.z/c); face(U.han); U.han.scale.setScalar(hs/c); } } }
+function tokLamps(){ // carried lights really light what's around them; the nearest few to where you're looking
+  const L=G3.tokLit||[], T=G3.T; if(!G3.lamps){ if(!L.length) return; G3.lamps=Array.from({length:LOWFX?2:4},()=>{ const l=new T.PointLight(0xffffff,0,20,1.6); G3.scene.add(l); return l; }); }
+  const r=vp.getBoundingClientRect(), f=flatXY(r.left+r.width/2,r.top+r.height/2), q=toCells(f.x,f.y), k={night:1.35,dusk:1,gloomy:1}[moodNow()]||.55; L.sort((a,b)=>Math.hypot(a.x-q.x,-a.y-q.y)-Math.hypot(b.x-q.x,-b.y-q.y)); const now=performance.now();
+  G3.lamps.forEach((l,i)=>{ const a=L[i]; if(!a||a.r<=0){ l.intensity=0; return; } l.color.set(a.c); l.position.set(a.x,a.y,a.z); l.distance=a.r*2.6+1; l.intensity=clamp(4+a.r*a.r*1.1,4,60)*k*(CALM()?1:1+.05*Math.sin(now*.009+i*2)+.03*Math.sin(now*.023+i)); }); }
+function g3Tokens(){ G3.tokBusy=false; G3.tokLit=[]; g3Tokens0(); tokLamps(); }
+function g3Tokens0(){ const T=G3.T, seen=new Set(), c=game.cell, t0on=pov&&tokens.get(pov.id)?tokens.get(pov.id).on:null;
   for(const e of tokLayer.children){ if(!e.classList.contains('tok')) continue; const id=e.dataset.id, t=tokens.get(id); if(!t) continue; seen.add(id);
     let m=G3.tokMeshes.get(id); const vis=e.style.display!=='none';
     if(!m){ const geo=new T.BufferGeometry(); geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(12),3)); geo.setAttribute('uv',new T.Float32BufferAttribute([0,1,1,1,1,0,0,0],2)); geo.setIndex([0,3,2,0,2,1]);
       const mat=new T.MeshBasicMaterial({transparent:true,alphaTest:.4,side:T.DoubleSide}); m=new T.Mesh(geo,mat); m.castShadow=true; m.frustumCulled=false;
       const lab=new T.Mesh(new T.PlaneGeometry(1,.25),new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,depthTest:false})); lab.frustumCulled=false; lab.renderOrder=10; m.userData.lab=lab; G3.toks.add(m); G3.toks.add(lab); G3.tokMeshes.set(id,m); }
-    m.visible=vis; m.userData.lab.visible=vis; if(!vis) continue; m.material.color.setScalar(G3.tokTint||1);
+    m.visible=vis; m.userData.lab.visible=vis; if(!vis) for(const k of ['ex','top','han']) if(m.userData[k]) m.userData[k].visible=false; if(!vis) continue; m.material.color.setScalar(G3.tokTint||1);
     const tx=g3TokTexture(id,t,selected===id||multi.has(id)); if(tx){ if(m.material.map) m.material.map.dispose(); const tt=new T.CanvasTexture(tx.c); tt.colorSpace=T.SRGBColorSpace; m.material.map=tt; m.material.needsUpdate=true; m.userData.key=tx.key;
       m.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tt,alphaTest:.4});
-      const lc=g3Label(t,true), lm=m.userData.lab.material; if(lm.map) lm.map.dispose(); lm.map=lc?new T.CanvasTexture(lc):null; if(lm.map) lm.map.colorSpace=T.SRGBColorSpace; lm.needsUpdate=true; m.userData.lab.visible=!!lc; }
+      const lc=tokLook(t).includes('x')?null:g3Label(t,!!t.name&&(t.kind!=='object'||selected===id||multi.has(id))), lm=m.userData.lab.material; if(lm.map) lm.map.dispose(); lm.map=lc?new T.CanvasTexture(lc):null; if(lm.map) lm.map.colorSpace=T.SRGBColorSpace; lm.needsUpdate=true; m.userData.lab.visible=!!lc; }
     // same box and turn as the CSS token: origin 50% 92%, lifted, turned to face you
     const L=parseFloat(e.style.left)||0, Tp=parseFloat(e.style.top)||0, w=parseFloat(e.style.width)||c, h=parseFloat(e.style.height)||c, lift=parseFloat(e.style.getPropertyValue('--lift'))||0;
     const ti=VT()*.9*Math.PI/180, feet=h*.08*Math.sin(ti)+.03*c, wade=G3.water&&G3.water.children.length&&!lift&&!t.on&&tokWet(t)?Math.min(.5*c,h*.24)*Math.min(1,VT()/48):0; // stand on the ground, not in it; only water takes them in a little
-    const M=new DOMMatrix().translate(L+w/2,Tp+h*.92,lift+feet-wade+(pov?0:Math.max(0,1-cam.tilt/25)*.32*c)).rotate(0,0,-VR()).rotate(-VT()*.9,0,0), pos=m.geometry.attributes.position;
+    const look=tokLook(t), now=performance.now()/1000, calm=CALM(), fogged=e.classList.contains('infog'), see=look.includes('x')?(calm?.1:.10+.06*Math.sin(now*2.4)):look.includes('i')?.4:look.includes('g')?.62:fogged?.55:1; if(look.includes('x')||look.includes('g')) G3.tokBusy=true;
+    { const mt=m.material, at=.4*see; mt.opacity=see; mt.alphaTest=at; if(mt.depthWrite!==(see>.99)) mt.depthWrite=see>.99; m.castShadow=see>.99; }
+    const bob=look.includes('g')&&!calm?(.05+.05*Math.sin(now*1.85))*h:0, prone=Array.isArray(t.conds)&&t.conds.includes('Prone'), turnA=((rotDrag&&rotDrag.id===id?rotDrag.a:num(t.rot))+(prone?90:0))*Math.PI/180;
+    const M=new DOMMatrix().translate(L+w/2,Tp+h*.92,lift+feet+bob-wade+(pov?0:Math.max(0,1-cam.tilt/25)*.32*c)).rotate(0,0,-VR()).rotate(-VT()*.9,0,0), pos=m.geometry.attributes.position;
     const off=G3.tokOff&&G3.tokOff.ids.has(id)?G3.tokOff:null, ox=off?off.dx:0, oy=off?off.dy:0;
     const corner=(lx,ly,i)=>{ const p=M.transformPoint(new DOMPoint(lx,ly,0)); pos.setXYZ(i,(p.x-game.offX)/c+ox,-(p.y-game.offY)/c-oy,p.z/c); };
-    corner(-w/2,-h*.92,0); corner(w/2,-h*.92,1); corner(w/2,h*.08,2); corner(-w/2,h*.08,3); pos.needsUpdate=true; m.geometry.computeBoundingSphere();
+    { const ca=Math.cos(turnA), sa=Math.sin(turnA), k=prone?.9:1, my=-h*.42, q=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>[(x*ca-y*sa)*k,(x*sa+y*ca)*k]), solid=turnA&&(isCut(t)||t.shape==='square'), dn=solid?Math.max(...q.map(p=>p[1]))-h/2:prone?-(h/2)*(1-k):0; q.forEach((p,i)=>corner(p[0],my+p[1]-dn,i)); } pos.needsUpdate=true; // turned or knocked over, its lowest edge still rests on the ground m.geometry.computeBoundingSphere();
     if(m.userData.lab.material.map) m.userData.lab.visible=selected===id||multi.has(id)||!!pov||Math.max(1,tokW(t))*pxSq()>=TAG_PX; else m.userData.lab.visible=false;
     const lab=m.userData.lab, lw=Math.max(w,c*1.4)/c; const pl=M.transformPoint(new DOMPoint(0,pov?-h*.92-c*.2:h*.08+h*.16,0)); lab.position.set((pl.x-game.offX)/c+ox,-(pl.y-game.offY)/c-oy,pl.z/c);
-    lab.scale.set(lw,lw,1); lab.rotation.set(0,0,0); lab.rotateZ(VR()*Math.PI/180); lab.rotateX(VT()*.9*Math.PI/180); if(lab.material.depthTest!==!!pov){ lab.material.depthTest=!!pov; lab.material.needsUpdate=true; } if(pov){ if(id===pov.id||id===t0on) m.visible=lab.visible=false; } }
-  for(const [id,m] of G3.tokMeshes) if(!seen.has(id)){ G3.toks.remove(m); G3.toks.remove(m.userData.lab); m.geometry.dispose(); if(m.material.map) m.material.map.dispose(); G3.tokMeshes.delete(id); } }
+    lab.scale.set(lw,lw,1); lab.rotation.set(0,0,0); lab.rotateZ(VR()*Math.PI/180); lab.rotateX(VT()*.9*Math.PI/180); if(lab.material.depthTest!==!!pov){ lab.material.depthTest=!!pov; lab.material.needsUpdate=true; } if(pov){ if(id===pov.id||id===t0on) m.visible=lab.visible=false; }
+    g3TokExtras(id,t,e,m,M,{L,Tp,w,h,c,ox,oy,look,now,calm,z:(lift-wade)/c}); }
+  for(const [id,m] of G3.tokMeshes) if(!seen.has(id)){ tokExtrasGone(m); G3.toks.remove(m); G3.toks.remove(m.userData.lab); for(const k of ['top','han']){ const o=m.userData[k]; if(o){ G3.toks.remove(o); if(k==='top'&&o.material.map) o.material.map.dispose(); o.material.dispose(); } } m.geometry.dispose(); if(m.material.map) m.material.map.dispose(); G3.tokMeshes.delete(id); } }
 // ---- every frame
 function g3Render(){
   const {T,renderer,scene,camera}=G3, r=vp.getBoundingClientRect(), W=r.width, H=r.height, dpr=LOWFX?1:Math.min(2,window.devicePixelRatio||1);
@@ -5943,6 +6003,7 @@ function g3Render(){
   pbrFrame(); leafSee(); if(G3.waterMat){ const u=G3.waterMat.uniforms, a=VR()*Math.PI/180, ti=Math.min(80,VT())*Math.PI/180; u.time.value=performance.now()/1000; u.uView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); } if(G3.windU) G3.windU.value=performance.now()/1000;
   const fxMoving=fx3Frame(), tickN=G3.tickN=(G3.tickN||0)+1, cheap=g3Tick&&(LOWFX||tickN%4); if(!cheap) g3MirrorPass(); renderer.shadowMap.autoUpdate=!cheap;
   renderer.render(scene,camera);
+  if(!fxMoving&&G3.tokBusy&&!document.hidden){ clearTimeout(G3.fxT); G3.fxT=setTimeout(g3TickSoon,LOWFX?34:12); }
   if(fxMoving&&!document.hidden){ clearTimeout(G3.fxT); G3.fxT=setTimeout(g3TickSoon,LOWFX?26:6); }
   if(!LOWFX&&((G3.water&&G3.water.children.length)||(G3.natGrp&&G3.natGrp.children.length)||(G3.inst&&G3.inst.children.length))){ clearTimeout(g3Render.t); g3Render.t=setTimeout(draw3dSoon,60); } // keep the water moving
 }
@@ -5954,7 +6015,7 @@ function g3MirrorPass(){ const {T,renderer,scene,camera}=G3; if(!G3.water||!G3.w
   if(!G3.rt||G3.rt.width!==w||G3.rt.height!==h){ if(G3.rt) G3.rt.dispose(); G3.rt=new T.WebGLRenderTarget(w,h); G3.rt.texture.colorSpace=T.SRGBColorSpace; }
   const saveP=camera.projectionMatrix.clone(); camera.projectionMatrix.multiply(new T.Matrix4().makeScale(1,1,-1)); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   const flipped=[]; scene.traverse(o=>{ const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; for(const m of ms) if(m&&m.side===T.FrontSide){ m.side=T.BackSide; flipped.push(m); } });
-  G3.water.visible=false; if(G3.ground) G3.ground.visible=false; if(G3.terrAux) G3.terrAux.visible=false; if(G3.base) G3.base.visible=false; if(G3.fogMesh) G3.fogMesh.visible=false; G3.catcher.visible=false; const off=[]; for(const o of [...[...G3.tokMeshes.values()].map(m=>m.userData.lab),...(G3.tags||[]),G3.inst,G3.blades]) if(o&&o.visible){ o.visible=false; off.push(o); } // left out of the reflection, then put back exactly as they were
+  G3.water.visible=false; if(G3.ground) G3.ground.visible=false; if(G3.terrAux) G3.terrAux.visible=false; if(G3.base) G3.base.visible=false; if(G3.fogMesh) G3.fogMesh.visible=false; G3.catcher.visible=false; const off=[]; for(const o of [...[...G3.tokMeshes.values()].flatMap(m=>[m.userData.lab,m.userData.ex,m.userData.top,m.userData.han]),...(G3.tags||[]),G3.inst,G3.blades]) if(o&&o.visible){ o.visible=false; off.push(o); } // left out of the reflection, then put back exactly as they were
   const sh=renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate=false; renderer.setRenderTarget(G3.rt); renderer.setClearColor(0,0); renderer.clear(); renderer.render(scene,camera); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate=sh;
   for(const m of flipped) m.side=T.FrontSide; G3.water.visible=true; if(G3.ground) G3.ground.visible=true; if(G3.terrAux) G3.terrAux.visible=true; if(G3.base) G3.base.visible=true; if(G3.fogMesh) G3.fogMesh.visible=!!game.fog; G3.catcher.visible=baseGround()==='none'; for(const o of off) o.visible=true;
   camera.projectionMatrix.copy(saveP); camera.projectionMatrixInverse.copy(saveP).invert();
@@ -6034,7 +6095,7 @@ function natSmooth(g){ const p=g.attributes.position, T=G3.T, acc=new Map(), key
 // wind: everything leans and flutters a little; storms push harder
 const SEE_N=LOWFX?12:24; // characters standing under leaves: a clearing is cut between each one and the viewer
 function leafU(){ return G3.leafU||(G3.leafU={uSee:{value:Array.from({length:SEE_N},()=>new G3.T.Vector4(0,0,0,1))},uSeeN:{value:0},pView:pbrU().pView}); }
-function leafSee(){ const u=leafU(), c=game.cell, mid=toCells(...(()=>{ const r=vp.getBoundingClientRect(), f=flatXY(r.left+r.width/2,r.top+r.height/2); return [f.x,f.y]; })()), L=[]; if(!pov) for(const [id,m] of G3.tokMeshes){ if(!m.visible) continue; const t=tokens.get(id), p=m.geometry.attributes.position; if(!t||(t.on&&tokens.has(t.on))) continue; const x=(p.getX(0)+p.getX(2))/2, y=(p.getY(0)+p.getY(2))/2, z=(p.getZ(0)+p.getZ(2))/2; L.push([x,y,z,Math.max(.8,Math.max(tokW(t),tokH(t))*.92),Math.hypot(x-mid.x,-y-mid.y)]); }
+function leafSee(){ const u=leafU(), c=game.cell, mid=toCells(...(()=>{ const r=vp.getBoundingClientRect(), f=flatXY(r.left+r.width/2,r.top+r.height/2); return [f.x,f.y]; })()), L=[]; if(!pov) for(const [id,m] of G3.tokMeshes){ if(!m.visible) continue; const t=tokens.get(id), p=m.geometry.attributes.position; if(!t||(t.on&&tokens.has(t.on))||tokLook(t).includes('x')) continue; const x=(p.getX(0)+p.getX(2))/2, y=(p.getY(0)+p.getY(2))/2, z=(p.getZ(0)+p.getZ(2))/2; L.push([x,y,z,Math.max(.8,Math.max(tokW(t),tokH(t))*.92),Math.hypot(x-mid.x,-y-mid.y)]); }
   L.sort((a,b)=>a[4]-b[4]); u.uSeeN.value=Math.min(SEE_N,L.length); L.slice(0,SEE_N).forEach((q,i)=>u.uSee.value[i].set(q[0],q[1],q[2],q[3])); }
 function natWind(mat,amp,fl,fixN,key){ mat.onBeforeCompile=sh=>{ sh.uniforms.uT=G3.windU; sh.uniforms.uW=G3.windS;
     sh.vertexShader='uniform float uT; uniform float uW;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
