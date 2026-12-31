@@ -2451,18 +2451,22 @@ function flushDrawGone(){ if(drawPending) { clearTimeout(flushDrawGone.t); flush
 // ---- saving ----
 function putDraw(id,d){ record({k:'draw',id,before:draws.has(id)?{...draws.get(id)}:null}); draws.set(id,d); bumpDraw(id); send({t:'draw',id,d}); renderDraws(); }
 function delDraw(id){ if(!draws.has(id)) return; record({k:'draw',id,before:{...draws.get(id)}}); draws.delete(id); if(drawSel===id) drawSel=null; send({t:'drawdel',id}); renderDraws(); }
+function viewRay(c){ // from a touch (as the point it lands on in the flat ground) to where that same line of sight is z squares up
+  const t=cam.tilt?Math.tan(cam.tilt*Math.PI/180):0, a=cam.rot*Math.PI/180, vx=Math.sin(a)*t, vy=Math.cos(a)*t, plain=z=>({x:c.x+vx*z,y:c.y+vy*z});
+  try{ if(!t||pov||!g3Ready()||!G3.camera) return plain; const T=G3.T, n=new T.Vector3(c.x,-c.y,0).project(G3.camera), A=new T.Vector3(n.x,n.y,-.5).unproject(G3.camera), B=new T.Vector3(n.x,n.y,.5).unproject(G3.camera), dz=B.z-A.z; if(!(Math.abs(dz)>1e-6)) return plain;
+    const kx=(B.x-A.x)/dz, ky=-(B.y-A.y)/dz; if(!Number.isFinite(kx+ky)||Math.hypot(kx,ky)>60) return plain; return z=>({x:c.x+kx*z,y:c.y+ky*z}); }catch(_){ return plain; } }
 function hitObj(c){ // objects win a tap: on their footprint, or (in 3D) anywhere on the standing shape you can see
-  const t=cam.tilt?Math.tan(cam.tilt*Math.PI/180):0, a=cam.rot*Math.PI/180, vx=Math.sin(a)*t, vy=Math.cos(a)*t; let best=null, bz=-1, bat=-1;
-  for(const [id,d] of draws){ if(d.kind!=='obj'||(d.hid&&!amDM())||(!amDM()&&drawFogged(d))) continue; const F=objFrame(d); if(Math.hypot(c.x-F.ax,c.y-F.ay)>8*F.s+objTop(d)*t+2) continue; const b=objBox(d), top=t?objTop(d):0, pad=.12;
-    for(let z=0;z<=top+.001;z+=.2){ const x=c.x+vx*z, y=c.y+vy*z; if(x>=b[0]-pad&&x<=b[2]+pad&&y>=b[1]-pad&&y<=b[3]+pad){ const sc=num(d.at); if(!best||sc>bat){ best=id; bat=sc; } break; } } }
+  const t=cam.tilt?Math.tan(cam.tilt*Math.PI/180):0, a=cam.rot*Math.PI/180, ray=viewRay(c); let best=null, bz=-1, bat=-1;
+  for(const [id,d] of draws){ if(d.kind!=='obj'||(d.hid&&!amDM())||(!amDM()&&drawFogged(d))) continue; const F=objFrame(d); if(Math.hypot(c.x-F.ax,c.y-F.ay)>8*F.s+objTop(d)*t*2+2) continue; const b=objBox(d), top=t?objTop(d):0, pad=.12;
+    for(let z=0;z<=top+.001;z+=.2){ const {x,y}=ray(z); if(x>=b[0]-pad&&x<=b[2]+pad&&y>=b[1]-pad&&y<=b[3]+pad){ const sc=num(d.at); if(!best||sc>bat){ best=id; bat=sc; } break; } } }
   return best; }
 function hitPlant(c){ // trees, bushes and boulders: anywhere on the standing plant you can see, nearest to you first
-  const t=cam.tilt?Math.tan(cam.tilt*Math.PI/180):0, a=cam.rot*Math.PI/180, vx=Math.sin(a)*t, vy=Math.cos(a)*t; let best=null, bd=-1e9;
-  for(const [id,d] of draws){ if(!STAMP_TEX[d.tex]||(d.hid&&!amDM())||(!amDM()&&drawFogged(d))) continue; const b=drawBox(d), far=num(d.w,1)*1.6*(1+t)+2; if(c.x<b[0]-far||c.x>b[2]+far||c.y<b[1]-far||c.y>b[3]+far) continue;
-    for(const [x,y,r] of (d.tex==='bushes'?bushSpots(d):stampSpots(d))){ const H=d.tex==='trees'?2.5*r:d.tex==='bushes'?1.6*r:.9*r, z0=terrainZ(x,y); for(let z=0;z<=H;z+=.15){ const w=d.tex==='trees'?(z<H*.35?.3*r+.12:.95*r):.95*r, dx=c.x+vx*(z+z0)-x, dy=c.y+vy*(z+z0)-y; if(dx*dx+dy*dy<w*w){ const near=x*Math.sin(a)+y*Math.cos(a); if(near>bd){ bd=near; best=id; } break; } } } }
+  const t=cam.tilt?Math.tan(cam.tilt*Math.PI/180):0, a=cam.rot*Math.PI/180, ray=viewRay(c); let best=null, bd=-1e9;
+  for(const [id,d] of draws){ if(!STAMP_TEX[d.tex]||(d.hid&&!amDM())||(!amDM()&&drawFogged(d))) continue; const b=drawBox(d), far=num(d.w,1)*1.6*(1+t)+2+(terrList().length?12*t:0); if(c.x<b[0]-far||c.x>b[2]+far||c.y<b[1]-far||c.y>b[3]+far) continue;
+    for(const [x,y,r] of (d.tex==='bushes'?bushSpots(d):stampSpots(d))){ const H=d.tex==='trees'?2.5*r:d.tex==='bushes'?1.6*r:.9*r, z0=terrainZ(x,y); for(let z=0;z<=H;z+=.15){ const w=d.tex==='trees'?(z<H*.35?.3*r+.12:.95*r):.95*r, rp=ray(z+z0), dx=rp.x-x, dy=rp.y-y; if(dx*dx+dy*dy<w*w){ const near=x*Math.sin(a)+y*Math.cos(a); if(near>bd){ bd=near; best=id; } break; } } } }
   return best; }
 function hitDraw(c,noTerr){
-  const ho=hitObj(c)||hitPlant(c); if(ho) return ho;
+  const ho=hitObj(c)||hitPlant(c); if(ho) return ho; if(!noTerr) c=terrSurf(c); // the hillside under your finger, not the flat ground behind it
   const h=hctx(); h.setTransform(1,0,0,1,0,0); h.lineCap=h.lineJoin='round';
   const list=[...draws.entries()].filter(([,d])=>(!d.hid||amDM())&&!(noTerr&&d.tex==='terrain')).sort((a,b)=>drawLayer(b[1])-drawLayer(a[1])||num(b[1].at)-num(a[1].at));
   for(const [id,d] of list){ const [x0,y0,x1,y1]=drawBox(d), pad=drawPad(d)+.25; if(c.x<x0-pad||c.x>x1+pad||c.y<y0-pad||c.y>y1+pad) continue;
@@ -3658,7 +3662,7 @@ function fillRide(u,t){
         const [x0,y0,x1,y1]=objBox(hd); let best=null; for(let y=Math.floor(y0)-1;y<=Math.ceil(y1)+1;y++) for(let x=Math.floor(x0)-1;x<=Math.ceil(x1)+1;x++){ const sx=x+.5, sy=y+.5; if(deckAt(sx,sy).z>0||!free(sx,sy)) continue; const dd=Math.hypot(sx-cx,sy-cy); if(!best||dd<best[2]) best=[sx,sy,dd]; }
         if(best){ moveTo(best[0],best[1]); toast(`${String(t.name||'Token').slice(0,24)} got off ${objName(hd)}`); } }}):''])); }
     else if(can){ const near=[...draws.entries()].filter(([,d])=>d.kind==='obj'&&(!d.hid||amDM())).map(([oid,d])=>{ const [x0,y0,x1,y1]=objBox(d); return [oid,d,Math.max(0,x0-cx,cx-x1,y0-cy,cy-y1)]; })
-        .filter(([oid,d,dd])=>dd<=1.6&&objPrims(d).some(pr=>pr.t==='p'||(pr.t==='b'&&Math.min(pr.w,pr.d)>=.45&&pr.z+pr.h>=.3))).sort((a,b)=>a[2]-b[2]).slice(0,4);
+        .filter(([oid,d,dd])=>dd<=1.6&&(OBJS[d.obj]||{}).group!=='Doors'&&objPrims(d).some(pr=>pr.t==='p'||(pr.t==='b'&&Math.min(pr.w,pr.d)>=.45&&pr.z+pr.h>=.3))).sort((a,b)=>a[2]-b[2]).slice(0,4);
       if(near.length){ const ch=el('div',{class:'chips',style:'margin-top:6px'}); for(const [oid,d] of near) ch.append(el('button',{class:'chip',text:`${icon(d)} Get on ${objName(d)}`,onclick:()=>{
           const [x0,y0,x1,y1]=objBox(d); let best=null; for(let y=y0+.25;y<=y1;y+=.5) for(let x=x0+.25;x<=x1;x+=.5){ const dk=deckAt(x,y); if(dk.by!==oid||!free(x,y)) continue; const dd=Math.hypot(x-cx,y-cy)-dk.z*.01; if(!best||dd<best[2]) best=[x,y,dd]; }
           if(!best){ toast(`No room on ${objName(d)}`); return; } moveTo(best[0],best[1]); toast(`${icon(d)} ${String(t.name||'Token').slice(0,24)} got on ${objName(d)}`); }})); box.append(ch); } }
@@ -5588,14 +5592,18 @@ function fairPts(P,n){ const N=P.length, out=[], S=i=>P[(i+N)%N], sharp=i=>{ con
   for(let i=0;i<N;i++){ const b=S(i), c=S(i+1), a=sharp(i)?[2*b[0]-c[0],2*b[1]-c[1]]:S(i-1), d=sharp(i+1)?[2*c[0]-b[0],2*c[1]-b[1]]:S(i+2); for(let j=0;j<n;j++){ const t=j/n, q=k=>.5*(2*b[k]+(c[k]-a[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(3*b[k]-a[k]-3*c[k]+d[k])*t*t*t); out.push([q(0),q(1)]); } } return out; }
 // ---- materials: a scanned surface, tinted to the object's own colour
 const OBJ_TILE={wood:1.7,cloth:.8,metal:.9,stone:1.9}, OBJ_PIC={wood:'planks',cloth:'cloth',metal:'metal',stone:'stone'};
-function objMat(kind,color,hid){ const C=G3.matCache, key='obj:'+kind+color+(hid?'h':''); if(C.has(key)) return C.get(key); const T=G3.T, pic=OBJ_PIC[kind]; G3.windU||(G3.windU={value:0}); G3.windS||(G3.windS={value:1});
+function objMat(kind,color,hid,see){ const C=G3.matCache, key='obj:'+kind+color+(hid?'h':'')+(see?'s':''); if(C.has(key)) return C.get(key); const T=G3.T, pic=OBJ_PIC[kind]; G3.windU||(G3.windU={value:0}); G3.windS||(G3.windS={value:1});
   const o={side:T.DoubleSide}; if(hid){ o.transparent=true; o.opacity=.45; }
   if(!pic){ const m=new T.MeshStandardMaterial({...o,color:new T.Color(color),...(kind==='gold'?{metalness:.45,roughness:.28,emissive:new T.Color(color),emissiveIntensity:.16}:{roughness:.12,metalness:.1,emissive:new T.Color(color),emissiveIntensity:color==='#17303a'?.05:.28})}); C.set(key,m); return m; }
   const X=pbrTex(pic), a=new T.Color(PBR[pic].avg), c=new T.Color(color); if(kind==='metal'||kind==='cloth'){ const l=(a.r+a.g+a.b)/3; a.setRGB(l,l,l); } c.setRGB(c.r/a.r,c.g/a.g,c.b/a.b); const gold=color===GOLD;
   const m=new T.MeshStandardMaterial({...o,color:c,map:X.c,normalMap:X.n,normalScale:new T.Vector2(1,1).multiplyScalar(kind==='cloth'?.7:1.2),roughness:kind==='metal'?(gold?.34:.5):kind==='cloth'?.97:.8,metalness:kind==='metal'?(gold?.6:.4):0});
-  m.userData.kind=kind; objPatch(m,kind); C.set(key,m); return m; }
-function objPatch(m,kind){ const cloth=kind==='cloth'; m.customProgramCacheKey=()=>'obj1:'+(cloth?'c':'s');
-  m.onBeforeCompile=sh=>{ if(cloth){ Object.assign(sh.uniforms,leafU()); sh.uniforms.uT=G3.windU; sh.uniforms.uW=G3.windS;
+  m.userData.kind=kind; objPatch(m,kind,see); C.set(key,m); return m; }
+function objPatch(m,kind,see){ const cloth=kind==='cloth'; m.customProgramCacheKey=()=>'obj1:'+(cloth?'c':'s')+(see?'t':'');
+  m.onBeforeCompile=sh=>{ if(see&&!cloth){ Object.assign(sh.uniforms,leafU()); sh.vertexShader='varying vec3 vLW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vLW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+      sh.fragmentShader='varying vec3 vLW; uniform vec4 uSee['+SEE_N+']; uniform int uSeeN; uniform vec3 pView;\n'+sh.fragmentShader.replace('#include <map_fragment>',`{ float cut=0.0; for(int i=0;i<${SEE_N};i++){ if(i>=uSeeN) break; vec3 sd=vLW-uSee[i].xyz; float al=dot(sd,pView); if(al<0.05) continue; cut=max(cut,1.0-smoothstep(0.55,0.85,length(sd-pView*al)/uSee[i].w)); }
+        if(cut>0.0&&fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711,0.00584))))<cut*0.8) discard; }
+      #include <map_fragment>`); }
+    if(cloth){ Object.assign(sh.uniforms,leafU()); sh.uniforms.uT=G3.windU; sh.uniforms.uW=G3.windS;
       sh.vertexShader='uniform float uT; uniform float uW; attribute vec4 aS; attribute vec3 aP; varying vec3 vP; varying vec3 vLW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vLW=(modelMatrix*vec4(transformed,1.0)).xyz;').replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
         float sL=length(aS.xyz); vec3 sD=sL>0.0001?aS.xyz/sL:vec3(0.0); float sG=uT*(1.6+uW)+aS.w, sWv=sin(sG)+0.5*sin(sG*1.9+position.x*3.0);
         if(sL>0.0001) objectNormal=normalize(objectNormal+vec3(0.0,0.0,1.0)*cos(sG)*sL*uW*0.9);`).replace('#include <begin_vertex>','#include <begin_vertex>\n vP=aP; transformed+=sD*sL*(sWv*0.11*uW+0.12*sin(uT*0.55)*uW);');
@@ -5705,13 +5713,14 @@ function drawObjTag(g,it,P){ const d=it.d; if(!d.name||(OBJS[d.obj]||{}).group==
 // what something stands on: deck height (squares) at a spot, and which drawing holds it up
 function standAt(x,y,w,h){ // where a piece stands: the highest deck under its middle, its feet or either side, so a piece on the edge steps up instead of sinking into the hull
   let b=deckAt(x+w/2,y+h/2); for(const [fx,fy] of [[.5,.9],[.2,.6],[.8,.6],[.5,.15]]){ const d=deckAt(x+w*fx,y+h*fy); if(d.z>b.z) b=d; } return b; }
+const HEADROOM=.85; // squares: anything whose underside is higher than this is overhead, and you walk under it
 function deckAt(x,y){ const tz=terrainZ(x,y); let best=tz, by=null;
   for(const [id,d] of draws){ if(d.hid&&!amDM()) continue;
-    if(d.kind==='obj'){ const F=objFrame(d); const dx=x-F.ax, dy=y-F.ay, u=(dx*F.rx+dy*F.ry)/F.s, v=(dx*F.fx+dy*F.fy)/F.s; if(Math.hypot(u,v)>6) continue; const sunk=boatSink(d)-terrainZ(F.ax,F.ay);
-      for(const pr of objPrims(d)){ if(pr.t==='f') continue; let inside=false;
+    if(d.kind==='obj'){ if((OBJS[d.obj]||{}).group==='Doors') continue; const F=objFrame(d); const dx=x-F.ax, dy=y-F.ay, u=(dx*F.rx+dy*F.ry)/F.s, v=(dx*F.fx+dy*F.fy)/F.s; if(Math.hypot(u,v)>6) continue; const sunk=boatSink(d)-terrainZ(F.ax,F.ay);
+      const zk=F.s*objHk(d); let on=0; for(const pr of objPrims(d).sort((a,b)=>a.z-b.z)){ if(pr.t==='f') continue; let inside=false;
         if(pr.t==='c'){ if(pr.r<.28) continue; inside=Math.hypot(u-pr.x,v-pr.y)<=pr.r; }
         else { const poly=primPolys(pr); if(pr.t==='b'&&Math.min(pr.w,pr.d)<.2) continue; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,yi]=poly[i],[xj,yj]=poly[j]; if((yi>v)!==(yj>v)&&u<(xj-xi)*(v-yi)/(yj-yi)+xi) inside=!inside; } }
-        if(!inside) continue; const z=(pr.deck!=null?pr.deck:pr.z+(pr.roof?pr.h:pr.h))*F.s*objHk(d)-sunk; if(z>best){ best=z; by=id; } } }
+        if(!inside) continue; const z=(pr.deck!=null?pr.deck:pr.z+(pr.roof?pr.h:pr.h))*zk-sunk; if(num(pr.z)*zk>on+HEADROOM) continue; on=Math.max(on,z+sunk); if(z>best){ best=z; by=id; } } }
     else if(d.tex==='stairs'){ const G=stairGeom(d), px=x-G.A[0], py=y-G.A[1], t=px*G.ux+py*G.uy, o=px*G.nx+py*G.ny; if(t<0||t>G.L||Math.abs(o)>G.W/2) continue;
       const z=(Math.min(G.N-1,Math.floor(t/G.L*G.N))+1)/G.N*wallHOf(d)+terrBase(d); if(z>best){ best=z; by=id; } } }
   return {z:best,by};
@@ -5924,6 +5933,12 @@ function g3Block(B,x0,y0,x1,y1,th,z0,z1,u0){ const X0=x0,Y0=-y0,X1=x1,Y1=-y1, L=
   B.quad(A0,A1,B1,B0,[0,0,1],[u0,0],[u1,0],[u1,th],[u0,th]);    // top
   B.quad(b0,a0,A0,B0,[-ux,-uy,0],[0,z0],[th,z0],[th,z1],[0,z1]); // ends
   B.quad(a1,b1,B1,A1,[ux,uy,0],[0,z0],[th,z0],[th,z1],[0,z1]); }
+// a wall with a real opening wherever a door or archway stands in it
+function g3WallRun(B,x0,y0,x1,y1,th,H,u){ const L=Math.hypot(x1-x0,y1-y0); if(L<.01) return g3Block(B,x0,y0,x1,y1,th,0,H,u); const ux=(x1-x0)/L, uy=(y1-y0)/L, gaps=[];
+  for(const d of draws.values()){ if(d.kind!=='obj'||(OBJS[d.obj]||{}).group!=='Doors'||(d.hid&&!amDM())) continue; const F=objFrame(d), dx=F.ax-x0, dy=F.ay-y0, t=dx*ux+dy*uy; if(Math.abs(dy*ux-dx*uy)>th/2+.35*F.s||Math.abs(F.rx*ux+F.ry*uy)<.8) continue;
+    const hw=(d.obj==='arch'?.5:.45)*F.s, a=Math.max(0,t-hw), b=Math.min(L,t+hw); if(b-a>.02) gaps.push([a,b,(d.obj==='arch'?1.8:1.58)*F.s*objHk(d)]); }
+  if(!gaps.length) return g3Block(B,x0,y0,x1,y1,th,0,H,u); gaps.sort((a,b)=>a[0]-b[0]); const put=(a,b,z0)=>{ if(b-a>.01&&H-z0>.01) g3Block(B,x0+ux*a,y0+uy*a,x0+ux*b,y0+uy*b,th,z0,H,u+a); }; let at=0;
+  for(const [a,b,z] of gaps){ if(b<=at) continue; put(at,a,0); put(Math.max(at,a),b,z); at=b; } put(at,L,0); }
 // ---- build the standing world from the drawings
 function g3Key(){ let k=(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]||GROUND_TEX[d.tex]||d.tex==='terrain') k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
 function g3Clear(gr){ for(const c of [...gr.children]){ gr.remove(c); c.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.isLight&&o.dispose) o.dispose(); const m=o.material; if(m&&m.userData&&m.userData.own){ if(m.map&&m.userData.ownMap) m.map.dispose(); m.dispose(); } }); } }
@@ -5933,7 +5948,7 @@ function g3Build(){
   let lights=0;
   for(const [id,d] of draws){ if(d.hid&&!amDM()) continue; const hid=!!d.hid;
     if(isWall(d)){ const sk=SKINS[skinOf(d)], H=wallHOf(d), th=Math.max(.15,d.fill&&d.kind!=='line'?.25:d.w); const B=g3Builder(); let u=0;
-      for(const [a,b,c,e] of wallSegs(d)){ g3Block(B,a,b,c,e,th,0,H,u); u+=Math.hypot(c-a,e-b); grow(a,b); grow(c,e); }
+      for(const [a,b,c,e] of wallSegs(d)){ g3WallRun(B,a,b,c,e,th,H,u); u+=Math.hypot(c-a,e-b); grow(a,b); grow(c,e); }
       const mesh=new T.Mesh(B.geo(),g3SkinMat(sk,hid)); mesh.castShadow=mesh.receiveShadow=true; mesh.position.z=terrBase(d); world.add(mesh); G3.fogList.push({o:mesh,d}); G3.walls.push({id,mesh}); }
     else if(d.tex==='stairs'){ const G=stairGeom(d), sk=SKINS[skinOf(d)]||SKINS.stone, H=wallHOf(d), B=g3Builder();
       for(let i=0;i<G.N;i++){ const t0=i/G.N*G.L, t1=(i+1)/G.N*G.L, z1=(i+1)/G.N*H; const cx0=G.A[0]+G.ux*t0, cy0=G.A[1]+G.uy*t0, cx1=G.A[0]+G.ux*t1, cy1=G.A[1]+G.uy*t1;
@@ -5970,7 +5985,7 @@ function g3Object(d,hid,allowLight){ const T=G3.T, grp=new T.Group(), F=objFrame
     if(pr.deckGeo){ const [P,z]=pr.deckGeo, g=new T.ShapeGeometry(new T.Shape(P.map(q=>new T.Vector2(q[0],q[1])))).toNonIndexed(), u=g.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,u.getX(i)/OBJ_TILE.wood,u.getY(i)/OBJ_TILE.wood); g.translate(0,0,z); add(g,'wood',pr.top||pr.c); } }
   for(const b of bins.values()){ let c=0; for(const g of b.gs) c+=g.attributes.position.count; const out=new T.BufferGeometry(); // everything made of the same stuff becomes one piece, so a whole ship is only a few things to draw
     for(const [k,sz] of [['position',3],['normal',3],['uv',2],...(b.kind==='cloth'?[['aS',4],['aP',3]]:[])]){ const A=new Float32Array(c*sz); let o=0; for(const g of b.gs){ const at=g.attributes[k]; if(at) A.set(at.array,o); o+=g.attributes.position.count*sz; if(k==='aS'&&at) grp.userData.sail=true; } out.setAttribute(k,new T.BufferAttribute(A,sz)); }
-    for(const g of b.gs) g.dispose(); const mesh=new T.Mesh(out,objMat(b.kind,b.color,hid)); mesh.castShadow=!hid; mesh.receiveShadow=!b.sail; grp.add(mesh); }
+    for(const g of b.gs) g.dispose(); const mesh=new T.Mesh(out,objMat(b.kind,b.color,hid,OBJS[d.obj]&&OBJS[d.obj].group==='Doors')); mesh.castShadow=!hid; mesh.receiveShadow=!b.sail; grp.add(mesh); }
   return grp; }
 // ---- tokens: a picture card standing exactly where the (invisible) real token stands, so taps still land on it
 function tokLook(t){ const v=tokVis(t), c=Array.isArray(t.conds)?t.conds:[]; return (num(t.maxHp)>0&&num(t.hp)<=0&&t.kind!=='object'?'d':'')+(c.includes('Petrified')?'s':'')+(v==='ghost'?'g':'')+(v==='invis'||v==='hidden'?(canEdit(t)?'i':v==='invis'?'x':''):''); }
@@ -6473,8 +6488,8 @@ function terrainZ(x,y){ const L=terrList(); if(!L.length) return 0; let z=0; for
 function terrainAt(x,y){ const L=terrList(); let top=null; for(const P of L){ if(P.cv) continue; const b=P.box; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) continue; if(terrSd(P,x,y)>0) top=P; } return top; }
 function terrSurf(c){ // the spot on the terrain's surface under a touch (the touch arrives as the point on the flat ground behind it)
   terrSurf.hit=false; const L=terrList(); if(!cam.tilt||!L.length) return c; let H=0; for(const P of L) if(!P.cv&&P.el>0) H+=P.el*1.9; if(H<=0) return c; H=Math.min(H,60);
-  const t=Math.tan(cam.tilt*Math.PI/180), a=cam.rot*Math.PI/180, vx=Math.sin(a)*t, vy=Math.cos(a)*t, st=Math.max(.08,H/260);
-  for(let z=H;z>0;z-=st){ const x=c.x+vx*z, y=c.y+vy*z; if(terrainZ(x,y)>=z){ let lo=z, hi=z+st; for(let k=0;k<5;k++){ const m=(lo+hi)/2; if(terrainZ(c.x+vx*m,c.y+vy*m)>=m) lo=m; else hi=m; } terrSurf.hit=true; return {...c,x:c.x+vx*lo,y:c.y+vy*lo}; } }
+  const ray=viewRay(c), Z=z=>{ const p=ray(z); return terrainZ(p.x,p.y); }, st=Math.max(.08,H/260);
+  for(let z=H;z>0;z-=st){ if(Z(z)>=z){ let lo=z, hi=z+st; for(let k=0;k<5;k++){ const m=(lo+hi)/2; if(Z(m)>=m) lo=m; else hi=m; } terrSurf.hit=true; return {...c,...ray(lo)}; } }
   return c; }
 function terrBase(d){ if(!terrList().length) return 0; const b=drawBox(d); return terrainZ((b[0]+b[2])/2,(b[1]+b[3])/2); }
 function paintTerrain(g,d){ const path=drawPath(d), f=drawIsFill(d), sk=TERR_SKINS[terrSkin(d)], e=terrEl(d); g.save(); g.lineJoin=g.lineCap='round';
