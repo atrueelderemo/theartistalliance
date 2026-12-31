@@ -47,7 +47,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 body:has(#placer) #empty{display:none!important}
 #placer{position:fixed;inset:0;z-index:60;cursor:crosshair;touch-action:none} #placebar{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:61;display:flex;align-items:center;gap:12px;background:rgba(24,21,26,.96);border:1px solid var(--gold);border-radius:14px;padding:8px 10px 8px 16px;color:var(--text);font-weight:600;box-shadow:0 8px 28px rgba(0,0,0,.5);max-width:calc(100vw - 24px)} #placebar .big{height:36px;padding:0 14px}
 .ghostmap.tk{border-style:solid;border-radius:14%} .ghostpic{position:fixed;z-index:61;pointer-events:none;transform:translate(-50%,-112%) scale(1.5);transform-origin:50% 100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))} #placebar .bpic{flex:none;width:34px;height:34px;font-size:13px}
-.bankrow button.go:disabled{background:#2a262d;color:#8d8590;border-color:#37313b;cursor:default;opacity:1}
+.chips.copies{margin:-2px 0 12px 6px} .bankrow button.go:disabled{background:#2a262d;color:#8d8590;border-color:#37313b;cursor:default;opacity:1}
 .ghostmap{position:absolute;box-sizing:border-box;border:4px dashed var(--gold2);background:rgba(243,198,107,.16);pointer-events:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;text-shadow:0 2px 8px #000;text-align:center}
 #stage2{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;z-index:2;display:none} body.cam3d #stage2{display:block} body.cam3d #draws{visibility:hidden} body.cam3d #c3d,body.cam3d #fog{display:none!important}
 .drawing.outl{object-fit:none;object-position:-99999px 0}
@@ -3901,7 +3901,7 @@ function fillSpellOn(u,t){
 
 // ---- Library panel ----
 let libTab='looks', spellDraft=null;
-let libSig=''; const libSigNow=()=>allLooks().map(l=>charOnMap(l)?1:0).join('');
+let libSig=''; const libSigNow=()=>allLooks().map(l=>charCopies(l).length).join();
 function libWatch(){ if(mode!=='lib'||libTab!=='looks') return; const n=libSigNow(); if(n!==libSig){ const y=pbody.scrollTop; fillLibrary(); pbody.scrollTop=y; } }
 function showLibrary(){ select(null); openPanel('lib','Your library'); fillLibrary(); }
 function fillLibrary(){
@@ -3946,8 +3946,9 @@ async function saveObjToLibrary(d){ if(!account){ toast('Sign in to keep a libra
 function lookRow(look,onDelete,extra){
   let armed=false;
   const del=el('button',{text:'✕','aria-label':'Remove',onclick:()=>{ if(!armed){ armed=true; del.textContent='Remove?'; setTimeout(()=>{armed=false;del.textContent='✕';},2500); return; } onDelete(); }});
-  return el('div',{class:'bankrow'},[lookPic(look),el('div',{class:'nm'},[el('b',{text:String(look.data.name||'Token').slice(0,40)}),el('small',{text:(look.kind==='character'?'Character · ':'')+lookSummary(look.data)})]),
+  const cp=copyBtns(look), row=el('div',{class:'bankrow'},[lookPic(look),el('div',{class:'nm'},[el('b',{text:String(look.data.name||'Token').slice(0,40)}),el('small',{text:(look.kind==='character'?'Character · ':'')+lookSummary(look.data)})]),
     charOnMap(look)?el('button',{class:'go',text:'On the map',disabled:'',title:'This character is already on the map'}):el('button',{class:'go',text:'+ Add',onclick:()=>addLook(look)}),extra,del]);
+  return cp?el('div',{},[row,cp]):row;
 }
 function fillSpellsTab(){
   if(spellDraft) return spellEditor();
@@ -6356,10 +6357,21 @@ const plain=(n,d)=>String(n||d).slice(0,30);
 function placeTok(name,size,pic){ const z=clamp(num(size,1),.25,20); return startPlacer({label:plain(name,'your token'),w:z,h:z,cls:'tk',pic,snap:z<1?.5:1}); }
 const picOf=d=>lookPic({src:'new',id:'',data:d});
 const isCharLook=l=>l.kind==='character'||(!!l.data&&l.data.kind==='pc');
-function charOnMap(look){ // this saved character already has a token here
-  if(!isCharLook(look)) return false; const nm=String(look.data.name||'').trim().toLowerCase();
-  for(const t of tokens.values()){ if(!t||t.kind!=='pc') continue; const mine=isMine(t)||(amDM()&&!ownersOf(t).length); if(look.src==='lib'&&t.lib===look.id&&(mine||amDM())) return true; if(mine&&nm&&String(t.name||'').trim().toLowerCase()===nm) return true; }
-  return false; }
+function charCopies(look){ // every token on this table that is this saved character
+  if(!isCharLook(look)) return []; const nm=String(look.data.name||'').trim().toLowerCase(), out=[];
+  for(const [id,t] of tokens){ if(!t||t.kind!=='pc') continue; const mine=isMine(t)||(amDM()&&!ownersOf(t).length); if((look.src==='lib'&&t.lib===look.id&&(mine||amDM()))||(mine&&nm&&String(t.name||'').trim().toLowerCase()===nm)) out.push(id); }
+  return out; }
+const charOnMap=look=>charCopies(look).length>0;
+function clearCopies(look,keepOne){ // keeps the one in the fight, or else the one nearest the middle of your screen
+  const ids=charCopies(look); let keep=null; if(!ids.length) return;
+  if(keepOne){ const c=centerCell(), d=id=>{ const t=tokens.get(id); return Math.hypot(num(t.x)-c.x,num(t.y)-c.y)-(t.init!==''&&t.init!=null?1e6:0); }; keep=ids.reduce((a,b)=>d(b)<d(a)?b:a); }
+  const gone=ids.filter(id=>id!==keep); grouped(()=>gone.forEach(deleteToken));
+  const nm=plain(look.data.name,'your character').replace(/[<>&]/g,'');
+  if(keep){ const t=tokens.get(keep), z=tokW(t)/2; centerOn(game.offX+(num(t.x)+z)*game.cell,game.offY+(num(t.y)+z)*game.cell); }
+  toast(keep?`Removed ${gone.length} extra ${gone.length>1?'copies':'copy'} of ${nm}. The one you kept is in the middle of your screen.`:`Took ${nm} off the map. Tap + Add to place it again.`); }
+function copyBtns(look){ const n=charCopies(look).length; if(!n) return null;
+  const b=(text,sure,one)=>{ let armed=false; const e=el('button',{class:'chip',text,onclick:()=>{ if(!armed){ armed=true; e.textContent=sure; setTimeout(()=>{ armed=false; e.textContent=text; },2500); return; } clearCopies(look,one); }}); return e; };
+  return el('div',{class:'chips copies'},[...(n>1?[b(`Keep one, remove ${n-1} extra`,'Tap again to remove',true)]:[]),b(n>1?`Remove all ${n}`:'Remove from map','Tap again to remove',false)]); }
 
 /* ---------------- 3D engine: the ground everywhere (grass by default), opened up where an uploaded map picture lies ---------------- */
 const BASE_GROUNDS={grass:'Grass',dirt:'Dirt',sand:'Sand',cobble:'Stone paving',planks:'Wood',snow:'Snow',stone:'Bare rock',none:'Nothing (dark)'};
