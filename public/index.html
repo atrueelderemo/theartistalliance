@@ -200,7 +200,9 @@ body.dropping #dropHint{display:flex}
 /* ---------- UI ---------- */
 .ui{position:fixed;z-index:20}
 #bar{top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100vw - 24px)}
-#bar.tight{flex-wrap:nowrap} #bar.tight .btn .t{display:none} #bar.tight .btn{padding:0 11px}
+.btn .t.tightonly{display:none!important} #bar.tight .btn .t.tightonly{display:block!important}
+#bar.tight{flex-wrap:nowrap;right:12px;max-width:none} #bar.tight .btn{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;height:56px;padding:5px 3px;justify-content:center;align-items:center}
+#bar.tight .btn .t{display:block;font-size:11px;font-weight:600;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #bar.tight .btn svg,#bar.tight .btn img{flex:none}
 .btn{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);
   background:rgba(28,25,30,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-weight:600;white-space:nowrap}
 .btn svg{width:18px;height:18px;flex:none}
@@ -628,7 +630,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div id="bar" class="ui">
   <span class="btn brand">⚔ Battle Map</span>
   <button class="btn dim" id="bUndo" title="Undo (Ctrl/⌘+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="t">Undo</span></button>
-  <button class="btn primary" id="bAdd" title="Add a token" aria-label="Add a token"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="btn primary" id="bAdd" title="Add a token" aria-label="Add a token"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="t tightonly">Add</span></button>
   <button class="btn" id="bMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span class="t">Map</span></button>
   <button class="btn" id="bFog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h11a4 4 0 0 0 .5-7.97A6 6 0 0 0 7.1 8.6 3.5 3.5 0 0 0 7 15z"/><path d="M4 19h10M17 19h3"/></svg><span class="t">Fog</span></button>
   <button class="btn" id="bEnv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.6.7-2.8 1.6-3.7.2 1.4 1 2.2 1.9 2.4C11 8 11 5.5 12 3z"/><path d="M5 20h14"/></svg><span class="t">Paint</span></button>
@@ -639,7 +641,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   <button class="btn" id="bTurns" title="Initiative: turns, hit points and conditions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="t">Initiative</span></button>
   <button class="btn" id="bAcct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="t">Sign in</span></button>
   <button class="btn" id="bSet" title="Settings: invite, table & account" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="t">Settings</span></button>
-  <button class="btn" id="bFit" title="Fit map to screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="btn" id="bFit" title="Fit map to screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="t tightonly">Fit map</span></button>
 </div>
 
 <div id="initbar" class="ui"></div>
