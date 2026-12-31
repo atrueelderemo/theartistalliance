@@ -432,6 +432,7 @@ body.spacepan #vp,body.spacepan #vp *{cursor:grab!important} body.panning #vp,bo
 @keyframes shaft{from{opacity:.45;transform:translateX(-12px)}to{opacity:1;transform:translateX(12px)}}
 #wxl.m-dusk .vig,#wxl.m-gloomy .vig,#wxl.w-storm .vig,#wxl.m-warm .vig{display:block;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(10,6,14,.42))}
 
+body.lite *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 #g3{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none} body.cam3d.g3on #g3{display:block}
 #props3d{display:none!important} #c3d{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none} body.cam3d #c3d{display:block}
 body.cam3d .tok{opacity:0}
@@ -1596,7 +1597,7 @@ function fogCutCanvas(g,W,H){ if(!game.fog||seeThrough()||!cam.tilt||!fogCv.widt
 function drawFog(){
   if(typeof propsFogSoon==='function') propsFogSoon();
   if(!game.fog){ fogCv.style.display='none'; return; }
-  const r=vp.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
+  const r=vp.getBoundingClientRect(), dpr=gfxQ>1?1:Math.min(2,window.devicePixelRatio||1);
   const W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
   if(fogCv.width!==W||fogCv.height!==H){ fogCv.width=W; fogCv.height=H; }
   fogCv.style.display='block'; fogCv.style.opacity=seeThrough()?'0.55':'1';
@@ -1710,7 +1711,7 @@ function envChanged(){ envBaseKey=''; envCellsVer=-1; startEnvLoop(); }
 // ---- drawing ----
 // Touch tablets/phones: draw spells & elements at normal (not Retina) resolution, fewer particles, 30fps
 const LOWFX=matchMedia('(pointer:coarse)').matches||/iPad|iPhone|iPod|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const fxDpr=()=>LOWFX?1:Math.min(2,window.devicePixelRatio||1);
+const fxDpr=()=>LOWFX||gfxQ>1?1:Math.min(2,window.devicePixelRatio||1);
 let viewMovedAt=0; const viewMoving=()=>performance.now()-viewMovedAt<180;
 const envCv=$('#env'); let envBase=null, envTmp=null, envBaseKey='', envMask=null, envTiles={};
 function envTile(type){
@@ -3046,7 +3047,7 @@ function applyView(){
 let viewRaf=0, viewSettle=0;
 // The grid is drawn line by line at the exact same spots the maps use, so it can't drift at any zoom.
 function drawGrid(){
-  const r=vp.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
+  const r=vp.getBoundingClientRect(), dpr=gfxQ>1?1:Math.min(2,window.devicePixelRatio||1);
   const W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
   if(cam.tilt&&(game.ground||'grass')!=='none'&&!maps.size){ if(gridEl.width){ gridEl.width=gridEl.height=0; } gridEl.style.display='none'; return; }
   if(gridEl.width!==W||gridEl.height!==H){ gridEl.width=W; gridEl.height=H; }
@@ -3855,15 +3856,21 @@ $('#bBank').onclick=()=>mode==='lib'?closePanel():showLibrary();
 $('#bEnv').onclick=()=>mode==='env'?closePanel():showEnv();
 $('#bCast').onclick=()=>mode==='cast'?closePanel():showCast();
 $('#bSet').onclick=()=>(mode==='account'||mode==='invite'||mode==='keys'||mode==='view')?closePanel():showAccount();
+const GFX_SOFT_TIP='This browser isn’t using the computer’s graphics chip, which makes the map very slow. In the browser’s Settings, search for “graphics acceleration”, turn it on, then relaunch the browser.';
+setTimeout(()=>{ if(gfxSoft&&!ls.get('softtip',0)){ ls.set('softtip',1); toast(GFX_SOFT_TIP); } },5000);
 function showDisplay(){ select(null); openPanel('view','Display'); $('#bSet').classList.add('on');
   const g0=num(localStorage.getItem('myGrid')??1,1), lab=el('span',{class:'hint',style:'margin:4px 0 0'}), sl=el('input',{type:'range',min:'0',max:'2',step:'0.05'}); sl.value=g0;
   const say=v=>lab.textContent=v<=0?'Grid lines off on this device':v<.6?`Faint (${Math.round(v*100)}% of the table’s grid)`:v<=1.05?`Normal (${Math.round(v*100)}% of the table’s grid)`:`Strong (${Math.round(v*100)}% of the table’s grid)`; say(g0);
   sl.addEventListener('input',()=>{ const v=Math.round(num(sl.value,1)*100)/100; try{ localStorage.setItem('myGrid',String(v)); }catch(_){} say(v); drawGrid(); });
   pbody.append(meTabs('view'),el('p',{class:'hint',style:'margin:0 0 12px',text:'These only change what this device shows. Everyone else keeps their own.'}),
     el('div',{class:'sec'},[el('label',{text:'Grid lines'}),sl,lab]),
-    (()=>{ const row=el('div',{class:'chips'}), say=el('p',{class:'hint',style:'margin:6px 0 0'}), opts=[['move','Moving','Trees and grass sway, water ripples.'],['still','Still','Same look, but nothing sways or ripples on its own. Much easier on an older computer.'],['simple','Simple','Still, with fewer leaves, less grass, plainer ground and no water reflections. For a computer that still lags.']];
-      const mark=()=>{ const m=plantMode(); opts.forEach((o,i)=>{ const on=o[0]===m; row.children[i].classList.toggle('on',on); row.children[i].setAttribute('aria-pressed',on); if(on) say.textContent=o[2]; }); };
-      for(const [k,l] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ setPlants(k); mark(); }})); mark(); return el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Trees, grass & water'}),row,say]); })(),
+    ...(()=>{ const chips=(opts,cur,pick)=>{ const row=el('div',{class:'chips'}), say=el('p',{class:'hint',style:'margin:6px 0 0'}), mark=()=>{ const m=cur(); opts.forEach((o,i)=>{ const on=o[0]===m; row.children[i].classList.toggle('on',on); row.children[i].setAttribute('aria-pressed',on); if(on) say.textContent=typeof o[2]==='function'?o[2]():o[2]; }); };
+        for(const [k,l] of opts) row.append(el('button',{class:'chip',text:l,onclick:()=>{ pick(k); marks.forEach(f=>f()); }})); marks.push(mark); return [row,say]; }, marks=[];
+      const g=chips([['','Auto',()=>'Picks by itself. Right now this device gets: '+['everything','everything but reflections','Light','Fastest'][gfxQ]+'.'],['full','Full','Everything on. For newer computers.'],['light','Light','Same look with simpler ground and shadows, and nothing swaying. For older computers.'],['fast','Fastest','Plain ground, simple trees and a slightly softer picture. For a computer that still lags.']],()=>gfxPick,setGfx);
+      const p=chips([['move','Moving','Trees and grass sway, water ripples.'],['still','Still','Same look, but nothing sways or ripples on its own.'],['simple','Simple','Still, with fewer leaves, less grass and no water reflections.']],plantMode,setPlants); marks.forEach(f=>f());
+      const chip=(/^ANGLE \([^,]*, ([^,]*?)( \(0x\w+\))?( Direct3D.*)?(,.*)?\)$/.exec(gfxChip)||[,gfxChip])[1];
+      return [el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Graphics'}),...g,gfxSoft?el('p',{class:'hint',style:'margin:8px 0 0;color:var(--gold,#e0b050)',text:GFX_SOFT_TIP}):'',chip?el('p',{class:'hint',style:'margin:6px 0 0',text:'Drawing with: '+chip}):'']),
+        el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Trees, grass & water'}),...p])]; })(),
     amDM()?el('div',{class:'sec',style:'margin-top:14px'},[el('label',{class:'tog'},[el('span',{},[el('b',{text:'Let me move things through walls'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Just you, the DM. Players are always stopped.'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=dmGhost; c.addEventListener('change',()=>setGhost(c.checked)); return c; })()])]):'',
     el('div',{class:'sec',style:'margin-top:14px'},[el('label',{class:'tog'},[el('span',{},[el('b',{text:'Follow big spells with the camera'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:CALM()?'Off while this device asks for less motion.':'Leveled spells and critical hits. You can always skip.'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=camOnPref(); c.addEventListener('change',()=>ls.set('spellcam',c.checked)); return c; })()])]),
     el('div',{class:'sec',style:'margin-top:14px'},[el('label',{text:'Camera angle'}),(()=>{ const row=el('div',{class:'chips'}), opts=[['Top view',TILT_TOP],['Normal',TILT_STD],['Low',TILT_LOW],['Eye level',TILT_MAX]], sl=el('input',{type:'range',id:'tiltRange',min:String(TILT_TOP),max:String(TILT_MAX),step:'1',style:'margin-top:10px'}); sl.value=cam.tilt;
@@ -6053,20 +6060,35 @@ function draw3d(){
     g3Wait(!g3Ready()); return; }
   g3Wait(true);
 }
-/* ---- how much the 3D view draws is automatic: full to start, then lighter if this device can't keep up ----
-   0 everything · 1 no mirror reflections, simpler depth in the ground · 2 fewer small plants. Kept for this visit only. */
-var gfxQ=(()=>{ try{ return Math.max(0,Math.min(2,+sessionStorage.getItem('bm_gfx3')||0)); }catch(_){ return 0; } })(), gfxT=[], gfxSlow=0, gfxFrom=0;
+/* ---- how much the 3D view draws on this device ----
+   gfxQ: 0 everything · 1 no mirror reflections, simpler depth in the ground, no extra-sharp pixels · 2 (Light) also fewer small plants, softer shadows redrawn only when something moves, fewer lamps and particles
+   · 3 (Fastest) also plain ground and materials, simple trees, three quarters of the pixels.
+   gfxPick is the person's own choice ('' = automatic: a guess from the graphics chip, then lighter if it can't keep up; remembered for three days). */
+const gfxChip=(()=>{ try{ const c=document.createElement('canvas'); c.width=c.height=1; const g=c.getContext('webgl'); if(!g) return ''; const x=g.getExtension('WEBGL_debug_renderer_info'), n=String(g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER)||''); const l=g.getExtension('WEBGL_lose_context'); if(l) l.loseContext(); return n; }catch(_){ return ''; } })();
+const gfxSoft=/swiftshader|llvmpipe|softpipe|basic render|software/i.test(gfxChip); // the browser is drawing on the processor, without the graphics chip
+function gfxGuess(){ if(LOWFX) return 0; if(gfxSoft) return 3; const n=gfxChip;
+  if(/GMA|Intel.*\bHD Graphics|UHD Graphics 60[05]|Mobile Intel|Radeon.*\bHD\b|Radeon(\(TM\))? R[2-7] Graphics|GeForce (G |GT )?[2-7]\d\dM?\b|GeForce (8[1-4]0|9[1-4]0)M/i.test(n)&&!/UHD Graphics 6[1-9]/i.test(n)) return 2;
+  if(/UHD Graphics|Radeon(\(TM\))? (Vega \d+ )?Graphics|GeForce MX/i.test(n)) return 1; return 0; }
+const GFX_PICKS={full:0,light:2,fast:3};
+var gfxPick=(()=>{ try{ const v=localStorage.getItem('bm_gfx'); return v in GFX_PICKS?v:''; }catch(_){ return ''; } })();
+function gfxAuto(){ let q=gfxGuess(); try{ const o=JSON.parse(localStorage.getItem('bm_gfxauto')||'null'); if(o&&Date.now()-o.at<2592e5) q=Math.max(q,Math.min(3,o.q|0)); if(!LOWFX&&localStorage.getItem('bm_plants')==='simple') q=Math.max(q,2); }catch(_){} return q; }
+var gfxQ=gfxPick?GFX_PICKS[gfxPick]:gfxAuto(), gfxT=[], gfxSlow=0, gfxFrom=0;
+const gfxBody=()=>document.body.classList.toggle('lite',gfxQ>1); gfxBody();
 const CALM=(()=>{ try{ const m=matchMedia('(prefers-reduced-motion: reduce)'); return ()=>m.matches; }catch(_){ return ()=>false; } })(); // the device asks for less motion: no lightning or spell flashes
-function gfxDrop(to){ if(to<=gfxQ||to>2) return; gfxQ=to; try{ sessionStorage.setItem('bm_gfx3',String(gfxQ)); }catch(_){} litCache.clear(); patCache.clear(); scatterKey=''; render(); draw3dSoon(); }
-function gfxWatch(t0){ // time from the start of one drawing to the next screen refresh; three slow stretches in a row and it eases off
-  if(gfxQ>=2) return; if(!gfxFrom) gfxFrom=t0+6000; if(t0<gfxFrom) return; // loading always stutters
-  requestAnimationFrame(()=>{ const ms=performance.now()-t0; if(document.hidden||ms>1500) return; gfxT.push(ms); if(gfxT.length<40) return;
-    const mid=gfxT.sort((a,b)=>a-b)[20]; gfxT=[]; gfxSlow=mid>70?gfxSlow+1:0; if(gfxSlow>=4){ gfxSlow=0; gfxFrom=performance.now()+4000; gfxDrop(gfxQ+1); } }); }
+function gfxDrop(to){ if(gfxPick||to<=gfxQ||to>3) return; try{ localStorage.setItem('bm_gfxauto',JSON.stringify({q:to,at:Date.now()})); }catch(_){} gfxApply(to); }
+function gfxApply(to){ if(to===gfxQ) return; const heavy=Math.max(to,gfxQ)>1; gfxQ=to; gfxT=[]; gfxSlow=0; gfxFrom=performance.now()+4000; gfxBody(); litCache.clear(); patCache.clear(); scatterKey=''; for(const e of mapEls.values()) applyRelief(e); if(heavy) g3Restart(); render(); draw3dSoon(); }
+function setGfx(v){ gfxPick=v; try{ v?localStorage.setItem('bm_gfx',v):localStorage.removeItem('bm_gfx'); localStorage.removeItem('bm_gfxauto'); localStorage.removeItem('bm_plants'); }catch(_){} plantPick=''; const to=v?GFX_PICKS[v]:gfxAuto(); if(to===gfxQ){ G3&&(G3.key=''); scatterKey=''; draw3dSoon(); } else gfxApply(to); }
+function g3Restart(){ // sharpness, smooth edges and materials are fixed when the 3D engine starts, so changing them means starting it again
+  const me=G3; if(!me||!me.renderer||me.lost) return; for(const k of ['fxT','shT']) clearTimeout(me[k]); clearTimeout(g3Render.t); G3=null; scatterKey=''; document.body.classList.remove('g3on'); try{ me.renderer.dispose(); me.renderer.forceContextLoss(); }catch(_){} me.canvas.remove(); }
+function gfxWatch(t0){ // time from the start of one drawing to the next screen refresh; slow stretches in a row and it eases off, very slow ones at once
+  if(gfxQ>=3||gfxPick) return; if(!gfxFrom) gfxFrom=t0+6000; if(t0<gfxFrom) return; // loading always stutters
+  requestAnimationFrame(()=>{ const ms=performance.now()-t0; if(document.hidden||ms>5000) return; gfxT.push(ms); if(gfxT.length<20) return;
+    const mid=gfxT.sort((a,b)=>a-b)[10]; gfxT=[]; gfxSlow=mid>60?gfxSlow+1:0; if((mid>180||gfxSlow>=3)&&!cine&&!pov&&!drawAct&&!localDrag){ gfxDrop(mid>180?3:gfxQ+1); } }); }
 // Trees, grass, water and sails on this device: '' picks by itself (moving, then still if the device struggles) · move · still · simple
 var plantPick=(()=>{ try{ const v=localStorage.getItem('bm_plants'); return ['move','still','simple'].includes(v)?v:''; }catch(_){ return ''; } })();
-function plantMode(){ return plantPick||(gfxQ>0?'still':'move'); }
+function plantMode(){ return plantPick||(gfxQ>2?'simple':gfxQ>0?'still':'move'); }
 function setPlants(v){ const was=plantMode()==='simple'; plantPick=v; try{ localStorage.setItem('bm_plants',v); }catch(_){} if(G3&&was!==(v==='simple')){ G3.key=''; scatterKey=''; } draw3dSoon(); }
-window.__gfx=()=>({plantMode:plantMode(),q:gfxQ,plants:scatterLevel(),mirror:waterReflections(),pbr:pbrOn(),calm:CALM()});
+window.__gfx=()=>({pick:gfxPick,chip:gfxChip,plantMode:plantMode(),q:gfxQ,plants:scatterLevel(),mirror:waterReflections(),pbr:pbrOn(),calm:CALM()});
 function waterReflections(){ return gfxQ<1&&plantMode()!=='simple'; }
 var reflCv=null, maskCv=null;
 function drawReflections(g,items,M,W,H,dpr){
@@ -6226,14 +6248,16 @@ function objPatch(m,kind,see){ const cloth=kind==='cloth'; m.customProgramCacheK
         if(sL>0.0001) objectNormal=normalize(objectNormal+vec3(0.0,0.0,1.0)*cos(sG)*sL*uW*0.9);`).replace('#include <begin_vertex>','#include <begin_vertex>\n vP=aP; transformed+=sD*sL*(sWv*0.11*uW+0.12*sin(uT*0.55)*uW);');
       sh.fragmentShader='varying vec3 vP; varying vec3 vLW; uniform vec4 uSee['+SEE_N+']; uniform int uSeeN; uniform vec3 pView;\n'+sh.fragmentShader; }
     sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      #ifdef USE_NORMALMAP
       float oH=texture2D(normalMap,vNormalMapUv).b; diffuseColor.rgb*=mix(0.62,1.14,oH);
+      #endif
       ${cloth?`if(vP.z>0.0){ float cut=0.0; for(int i=0;i<${SEE_N};i++){ if(i>=uSeeN) break; vec3 sd=vLW-uSee[i].xyz; float al=dot(sd,pView); if(al<-0.1) continue; cut=max(cut,1.0-smoothstep(0.7,1.15,length(sd-pView*al)/uSee[i].w)); }
         if(cut>0.0&&fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711,0.00584))))<cut*0.86) discard; // whoever stands behind the sail shows through it
         float cu=vP.x*vP.z/0.42, ce=min(min(vP.x,1.0-vP.x)*vP.z,min(vP.y,1.0-vP.y)*vP.z*0.9), aa=max(fwidth(cu),0.001), sm=abs(fract(cu)-0.5);
         diffuseColor.rgb*=1.0-0.3*smoothstep(0.5-max(0.045,aa),0.5,sm); // sewn-together strips of canvas
         diffuseColor.rgb*=0.9+0.13*sin(floor(cu)*12.9); float edge=1.0-smoothstep(0.03,0.05,ce); diffuseColor.rgb*=1.0-0.38*edge; // each strip its own shade, rope around the edge
         float rf=abs(vP.y-0.3)*vP.z; diffuseColor.rgb*=1.0-0.22*(1.0-smoothstep(0.02,0.035,rf)); diffuseColor.rgb*=1.0-0.2*smoothstep(0.55,1.0,vP.y)*(0.6+0.4*sin(vP.x*17.0+sin(vP.y*9.0)*2.0)); }`:''}`)
-      .replace('#include <normal_fragment_maps>','vec3 oN=vec3((texture2D(normalMap,vNormalMapUv).xy*2.0-1.0)*normalScale,1.0); normal=normalize(tbn*normalize(oN));');
+      .replace('#include <normal_fragment_maps>','#ifdef USE_NORMALMAP\n vec3 oN=vec3((texture2D(normalMap,vNormalMapUv).xy*2.0-1.0)*normalScale,1.0); normal=normalize(tbn*normalize(oN));\n#endif\n');
     if(cloth) sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
       if(vP.z>0.0) reflectedLight.directDiffuse+=directionalLights[0].color*BRDF_Lambert(material.diffuseColor)*0.4*max(0.0,dot(-normal,directionalLights[0].direction)); // sun coming through the cloth
@@ -6441,7 +6465,7 @@ function drawScatter(g,P,r){
    Each texture gets a height map, normals from it, and a roughness; lighting (diffuse + a specular highlight)
    is baked for a handful of light angles, and every wall face uses the bake nearest its own angle to the light.
    Map pictures get a relief layer worked out from their brightness, with glints on water (3D view only). */
-function pbrOn(){ return true; }
+function pbrOn(){ return gfxQ<3; }
 const MATS={stone:{bump:2.2,shine:14,spec:.14},w_brick:{bump:2.6,shine:10,spec:.1},w_dungeon:{bump:2.4,shine:22,spec:.26},w_sand:{bump:1.6,shine:8,spec:.05},w_castle:{bump:2,shine:12,spec:.1},
   wood:{bump:1.8,shine:20,spec:.14},w_log:{bump:2.4,shine:16,spec:.1},w_hedge:{bump:3,shine:6,spec:.03},w_ice:{bump:1.2,shine:70,spec:.65}};
 const litCache=new Map(), LIGHT={x:-.55,y:-.8,z:.55}; { const l=Math.hypot(LIGHT.x,LIGHT.y,LIGHT.z); LIGHT.x/=l; LIGHT.y/=l; LIGHT.z/=l; }
@@ -6493,15 +6517,17 @@ function g3Init(){ if(G3) return; G3={loading:true};
   import('/vendor/three.module.min.js').then(T=>{ try{ g3Setup(T); }catch(e){ console.error('3D engine',e); G3={failed:true}; } draw3dSoon(); })
     .catch(e=>{ console.error('3D engine load',e); G3={failed:true}; draw3dSoon(); }); }
 function g3Ready(){ return !!(G3&&G3.T&&!G3.failed&&!G3.lost); }
-function g3Setup(T){
+function g3Plain(T){ // Fastest: the same surfaces lit the simple way
+  return {...T,MeshStandardMaterial:class extends T.MeshLambertMaterial{ constructor({roughness,metalness,roughnessMap,metalnessMap,bumpMap,bumpScale,normalMap,normalScale,envMapIntensity,...o}={}){ super(o); } }}; }
+function g3Setup(T){ if(gfxQ>2) T=g3Plain(T);
   const canvas=el('canvas',{id:'g3'}); vp.append(canvas);
-  canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); if(G3){ G3.lost=true; g3Lite=true; gfxDrop(1); const me=G3; setTimeout(()=>{ if(G3===me&&me.lost&&g3Reborn++<8){ try{ me.renderer.dispose(); }catch(_){} me.canvas.remove(); G3=null; scatterKey=''; draw3dSoon(); } },4000); } document.body.classList.remove('g3on'); toast('Graphics ran out of memory — restarting 3D on lighter settings…'); draw3dSoon(); });
-  canvas.addEventListener('webglcontextrestored',()=>{ if(!G3) return; G3.lost=false; G3.key=''; G3.instKey=''; scatterKey=''; if(G3.rt){ G3.rt.dispose(); G3.rt=null; } G3.sun.shadow.mapSize.set(1024,1024); if(G3.sun.shadow.map){ G3.sun.shadow.map.dispose(); G3.sun.shadow.map=null; } draw3dSoon(); });
-  const renderer=new T.WebGLRenderer({canvas,alpha:true,stencil:true,antialias:!LOWFX,powerPreference:'high-performance',preserveDrawingBuffer:false});
-  renderer.setClearColor(0x000000,0); renderer.localClippingEnabled=true; renderer.shadowMap.enabled=true; renderer.shadowMap.type=LOWFX?T.PCFShadowMap:T.PCFSoftShadowMap;
+  canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); if(G3&&G3.canvas!==canvas) return; if(G3){ G3.lost=true; g3Lite=true; gfxDrop(1); const me=G3; setTimeout(()=>{ if(G3===me&&me.lost&&g3Reborn++<8){ try{ me.renderer.dispose(); }catch(_){} me.canvas.remove(); G3=null; scatterKey=''; draw3dSoon(); } },4000); } document.body.classList.remove('g3on'); toast('Graphics ran out of memory — restarting 3D on lighter settings…'); draw3dSoon(); });
+  canvas.addEventListener('webglcontextrestored',()=>{ if(!G3||G3.canvas!==canvas) return; G3.lost=false; G3.key=''; G3.instKey=''; scatterKey=''; if(G3.rt){ G3.rt.dispose(); G3.rt=null; } G3.sun.shadow.mapSize.set(1024,1024); if(G3.sun.shadow.map){ G3.sun.shadow.map.dispose(); G3.sun.shadow.map=null; } draw3dSoon(); });
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,stencil:true,antialias:!LOWFX&&gfxQ<2,powerPreference:'high-performance',preserveDrawingBuffer:false});
+  renderer.setClearColor(0x000000,0); renderer.localClippingEnabled=true; renderer.shadowMap.enabled=true; renderer.shadowMap.type=gfxQ>2?T.BasicShadowMap:LOWFX||gfxQ>1?T.PCFShadowMap:T.PCFSoftShadowMap;
   const scene=new T.Scene(), camera=new T.Camera(); camera.matrixAutoUpdate=false; camera.matrixWorldAutoUpdate=false;
   scene.add(new T.HemisphereLight(0xe6eeff,0x4a4234,1.6));
-  const sun=new T.DirectionalLight(0xfff1dc,2.2); sun.castShadow=true; sun.shadow.mapSize.set(g3Lite?1024:LOWFX?1536:2048,g3Lite?1024:LOWFX?1536:2048); sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.02; scene.add(sun); scene.add(sun.target);
+  const sun=new T.DirectionalLight(0xfff1dc,2.2); sun.castShadow=true; { const n=g3Lite?1024:LOWFX||gfxQ>1?1536:2048; sun.shadow.mapSize.set(n,n); } sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.02; scene.add(sun); scene.add(sun.target);
   const catcher=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShadowMaterial({opacity:.34,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc})); catcher.receiveShadow=true; catcher.renderOrder=-1; scene.add(catcher);
   const world=new T.Group(); scene.add(world); const toks=new T.Group(); scene.add(toks);
   G3={T,renderer,scene,camera,sun,catcher,world,toks,canvas,key:'',fogList:[],bills:[],tokMeshes:new Map(),texCache:new Map(),matCache:new Map(),clipPlane:new T.Plane(new T.Vector3(0,0,1),0)};
@@ -6676,7 +6702,7 @@ function g3TokExtras(id,t,e,m,M,o){ const T=G3.T, S=tokShared(), {c,now,calm}=o,
   // the handle that turns it
   const want=sel&&canEdit(t)&&!pov; if(want&&!U.han){ U.han=new T.Mesh(S.plane,new T.MeshBasicMaterial({map:S.handle,transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide})); U.han.frustumCulled=false; U.han.renderOrder=13; G3.toks.add(U.han); } if(U.han){ U.han.visible=want; if(want){ const u=Math.min(size,tokH(t))*c, hs=Math.max(22,u*.3), q=M.transformPoint(new DOMPoint(-o.w*.64+hs/2,-o.h*1.06+hs/2,0)); U.han.position.set((q.x-game.offX)/c+o.ox,-(q.y-game.offY)/c-o.oy,q.z/c); face(U.han); U.han.scale.setScalar(hs/c); } } }
 function tokLamps(){ // carried lights really light what's around them; the nearest few to where you're looking
-  const L=G3.tokLit||[], T=G3.T; if(!G3.lamps){ if(!L.length) return; G3.lamps=Array.from({length:LOWFX?2:4},()=>{ const l=new T.PointLight(0xffffff,0,20,1.6); G3.scene.add(l); return l; }); }
+  const L=G3.tokLit||[], T=G3.T; if(!G3.lamps){ if(!L.length) return; G3.lamps=Array.from({length:gfxQ>2?1:LOWFX||gfxQ>1?2:4},()=>{ const l=new T.PointLight(0xffffff,0,20,1.6); G3.scene.add(l); return l; }); }
   const r=vp.getBoundingClientRect(), f=flatXY(r.left+r.width/2,r.top+r.height/2), q=toCells(f.x,f.y), k={night:1.35,dusk:1,gloomy:1}[moodNow()]||.55; L.sort((a,b)=>Math.hypot(a.x-q.x,-a.y-q.y)-Math.hypot(b.x-q.x,-b.y-q.y)); const now=performance.now();
   G3.lamps.forEach((l,i)=>{ const a=L[i]; if(!a||a.r<=0){ l.intensity=0; return; } l.color.set(a.c); l.position.set(a.x,a.y,a.z); l.distance=a.r*2.6+1; l.intensity=clamp(4+a.r*a.r*1.1,4,60)*k*(CALM()?1:1+.05*Math.sin(now*.009+i*2)+.03*Math.sin(now*.023+i)); }); }
 function g3Tokens(){ G3.tokBusy=false; G3.tokLit=[]; g3Tokens0(); tokLamps(); }
@@ -6706,8 +6732,13 @@ function g3Tokens0(){ const T=G3.T, seen=new Set(), c=game.cell, t0on=pov&&token
     g3TokExtras(id,t,e,m,M,{L,Tp,w,h,c,ox,oy,look,now,calm,z:(lift-wade)/c,g:num(e._g),up:!!e._up||lift/c>num(e._g)+.15&&num(t.alt)>0}); }
   for(const [id,m] of G3.tokMeshes) if(!seen.has(id)){ tokExtrasGone(m); G3.toks.remove(m); G3.toks.remove(m.userData.lab); for(const k of ['top','han']){ const o=m.userData[k]; if(o){ G3.toks.remove(o); if(k==='top'&&o.material.map) o.material.map.dispose(); o.material.dispose(); } } m.geometry.dispose(); if(m.material.map) m.material.map.dispose(); G3.tokMeshes.delete(id); } }
 // ---- every frame
+function g3ShadowDue(){ // lighter settings: shadows are only worked out again when something that casts one has changed, a few times a second at most
+  const now=performance.now(), every=gfxQ>2?500:gfxQ>1?200:60; let sig=G3.key+'|'+scatterKey+'|'+G3.instKey+'|'+cam.rot+'|'+cam.tilt+'|'+(pov?pov.yaw:'')+'|'+G3.sun.position.x+'|'+(plantMode()==='move'?now:'');
+  for(const [id,m] of G3.tokMeshes){ const p=m.geometry.attributes.position; sig+=id+(m.castShadow&&m.visible?1:0)+[p.getX(0),p.getY(0),p.getZ(0),p.getX(2),p.getZ(2)].map(v=>v.toFixed(2)); }
+  if(drawAct||cine) sig+=now; if(sig===G3.shSig&&now-(G3.shAt||0)<4000) return false;
+  if(now-(G3.shAt||0)<every){ clearTimeout(G3.shT); G3.shT=setTimeout(draw3dSoon,every); return false; } G3.shSig=sig; G3.shAt=now; return true; }
 function g3Render(){
-  const {T,renderer,scene,camera}=G3, r=vp.getBoundingClientRect(), W=r.width, H=r.height, dpr=LOWFX?1:Math.min(2,window.devicePixelRatio||1);
+  const {T,renderer,scene,camera}=G3, r=vp.getBoundingClientRect(), W=r.width, H=r.height, dpr=(LOWFX||gfxQ>0?1:Math.min(2,window.devicePixelRatio||1))*(gfxQ>2?.75:1);
   if(G3.w!==W||G3.h!==H||G3.dpr!==dpr){ renderer.setPixelRatio(dpr); renderer.setSize(W,H,false); G3.w=W; G3.h=H; G3.dpr=dpr; }
   const k=g3Key(); if(k!==G3.key){ G3.key=k; g3Build(); }
   const M=cam.M, c=game.cell, s=view.s, cs=c*s, tx=view.tx+game.offX*s, ty=view.ty+game.offY*s;
@@ -6728,7 +6759,7 @@ function g3Render(){
   g3Animate();
   g3Tokens();
   pbrFrame(); leafSee(); if(G3.waterMat){ const u=G3.waterMat.uniforms, a=VR()*Math.PI/180, ti=Math.min(80,VT())*Math.PI/180; u.time.value=performance.now()/1000; u.uView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); } if(G3.windU) G3.windU.value=performance.now()/1000; if(G3.plantU&&plantMode()==='move') G3.plantU.value=performance.now()/1000;
-  const fxMoving=fx3Frame(), tickN=G3.tickN=(G3.tickN||0)+1, cheap=g3Tick&&(LOWFX||tickN%4); if(!cheap) g3MirrorPass(); renderer.shadowMap.autoUpdate=!cheap;
+  const fxMoving=fx3Frame(), tickN=G3.tickN=(G3.tickN||0)+1, cheap=g3Tick&&(LOWFX||tickN%4); if(!cheap) g3MirrorPass(); renderer.shadowMap.autoUpdate=!cheap&&(gfxQ<1||g3ShadowDue());
   if(rulersFrame()) G3.tokBusy=true;
   renderer.render(scene,camera);
   if(!fxMoving&&G3.tokBusy&&!document.hidden){ clearTimeout(G3.fxT); G3.fxT=setTimeout(g3TickSoon,LOWFX?34:12); }
@@ -6789,10 +6820,10 @@ function wxApply(){ wxEnsure(); const on=wxOn(), w=on?weatherNow():'clear', m=on
   if(sig!==wxSig){ wxSig=sig; draw3dSoon&&draw3dSoon(); }
   const wet=w==='rain'||w==='storm'; if(wet&&!wxRaf){ wxLast=performance.now(); wxRaf=requestAnimationFrame(wxTick); } if(!wet){ if(wxRaf) cancelAnimationFrame(wxRaf); wxRaf=0; const g=wxCv.getContext('2d'); g.clearRect(0,0,wxCv.width,wxCv.height); wxCv.style.display='none'; } }
 function wxTick(now){ wxRaf=0; const w=wxOn()?weatherNow():'clear'; if(w!=='rain'&&w!=='storm') return; wxRaf=requestAnimationFrame(wxTick);
-  if(document.hidden) return; const dt=Math.min(.05,(now-wxLast)/1000); wxLast=now; const r=vp.getBoundingClientRect(), dpr=LOWFX?1:Math.min(2,devicePixelRatio||1), W=r.width, H=r.height;
+  if(document.hidden) return; const dt=Math.min(.05,(now-wxLast)/1000); wxLast=now; const r=vp.getBoundingClientRect(), dpr=LOWFX||gfxQ>1?1:Math.min(2,devicePixelRatio||1), W=r.width, H=r.height;
   if(wxCv.width!==Math.round(W*dpr)||wxCv.height!==Math.round(H*dpr)){ wxCv.width=Math.round(W*dpr); wxCv.height=Math.round(H*dpr); } wxCv.style.display='block';
   const g=wxCv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
-  const storm=w==='storm', want=Math.round((storm?520:300)*(LOWFX?.5:1)*Math.min(1.6,W*H/1.1e6)), wind=(storm?-.32:-.12), tilt=cam.tilt?Math.cos(cam.tilt*Math.PI/180)*.35+.65:1;
+  const storm=w==='storm', want=Math.round((storm?520:300)*(LOWFX||gfxQ>1?.5:1)*Math.min(1.6,W*H/1.1e6)), wind=(storm?-.32:-.12), tilt=cam.tilt?Math.cos(cam.tilt*Math.PI/180)*.35+.65:1;
   while(wxDrops.length<want) wxDrops.push({x:Math.random()*W*1.3,y:Math.random()*H,z:.4+Math.random()*.6,l:0});
   if(wxDrops.length>want) wxDrops.length=want;
   g.lineCap='round';
@@ -6988,10 +7019,13 @@ const GRID_GLSL='vec2 gf=max(fwidth(gridP),vec2(0.0001)), gg=abs(fract(gridP-0.5
 function g3GridU(){ if(!G3.gridU) G3.gridU={value:0}; const myG=num(localStorage.getItem('myGrid')??1,1); G3.gridU.value=game.grid?Math.min(.85,num(game.gridAlpha,.35)*myG*1.1):0; return G3.gridU; }
 function pbrGround(kind,opt){ // flat ground: depth you can see into, shadows between the stones, light that follows the surface
   const T=G3.T, K=PBR[kind], tx=pbrTex(kind), U=pbrU(), light=kind==='cobble'||kind==='stone', pom=POM_KINDS[kind]?(LOWFX?12:22):0;
-  const m=new T.MeshStandardMaterial({color:0xffffff,roughness:K.rough,metalness:0,depthFunc:opt&&opt.transparent?T.LessEqualDepth:T.AlwaysDepth,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc,...(opt||{})}); m.defines={...m.defines,POM:pom,SHD:LOWFX?5:9,...(K.mix?{MIXT:1}:{})};
+  const m=new T.MeshStandardMaterial({color:0xffffff,roughness:K.rough,metalness:0,depthFunc:opt&&opt.transparent?T.LessEqualDepth:T.AlwaysDepth,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc,...(opt||{})}); m.defines={...m.defines,POM:gfxQ>1?0:pom,SHD:gfxQ>1?3:LOWFX?5:9,...(gfxQ>2?{PLAIN:1}:{}),...(K.mix?{MIXT:1}:{})};
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,{uGrid:g3GridU(),pC:{value:tx.c},pN:{value:tx.n},pTile:{value:K.tile},pDeep:{value:K.deep},pNor:{value:K.nor},pView:U.pView,pSun:U.pSun,pQ:U.pQ,pWet:U.pWet,pEye:U.pEye,pHaze:U.pHaze,pHz:U.pHz});
     sh.vertexShader='varying vec3 vGW; uniform vec3 pView; uniform vec4 pEye;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vGW=(modelMatrix*vec4(position,1.0)).xyz;').replace('#include <fog_vertex>','#include <fog_vertex>\n vViewPosition=pEye.w>0.5?pEye.xyz-vGW:pView*100.0;');
     sh.fragmentShader='varying vec3 vGW; uniform float uGrid,pTile,pDeep,pNor,pQ,pWet; uniform vec3 pView,pSun,pHaze; uniform vec2 pHz; uniform vec4 pEye; uniform sampler2D pC,pN;\n'+NOISE2+sh.fragmentShader.replace('#include <map_fragment>',`
+ #ifdef PLAIN
+ diffuseColor.rgb*=texture2D(pC,vGW.xy/pTile).rgb; float pSh=1.0, pH=0.7, pTx=20.0; vec2 pNr=vec2(0.0);
+ #else
  vec2 pU=vGW.xy/pTile, pdx=dFdx(pU), pdy=dFdy(pU); float pTx=max(length(pdx),length(pdy))*1024.0, pNear=1.0-smoothstep(2.5,8.0,pTx), pSh=1.0;
  #if POM>0
  if(pQ>0.5&&pNear>0.01){ vec3 pVd=pEye.w>0.5?normalize(pEye.xyz-vGW):pView; vec2 pV=pVd.xy/max(pVd.z,0.3)*(pDeep/pTile)*pNear; float st=1.0/float(POM), L=1.0, pL=1.0, h=textureGrad(pN,pU,pdx,pdy).b, ph=h; vec2 q=pU;
@@ -7003,7 +7037,8 @@ function pbrGround(kind,opt){ // flat ground: depth you can see into, shadows be
  #ifdef MIXT
  { mat2 rm=mat2(0.8,0.6,-0.6,0.8); vec2 u2=rm*pU*0.77+0.37; float k=smoothstep(0.38,0.62,gVn(vGW.xy*0.45+3.0)); vec4 n2=textureGrad(pN,u2,rm*pdx*0.77,rm*pdy*0.77); pCo=mix(pCo,textureGrad(pC,u2,rm*pdx*0.77,rm*pdy*0.77).rgb,k); pNr=mix(pNr,(n2.rg*2.0-1.0)*rm,k); pH=mix(pH,n2.b,k); } // a second, turned copy breaks up the repeat
  #endif
- diffuseColor.rgb*=pCo;`).replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=0.8+0.4*(gVn(vGW.xy*0.13)*0.6+gVn(vGW.xy*0.47+9.0)*0.4); diffuseColor.rgb*=mix(1.0,0.62,pWet);\n vec2 gridP=vGW.xy; '+GRID_GLSL+(light?'float gh=(1.0-smoothstep(gw,gw*2.4,gd))*gFd; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.02),min(gh*uGrid*1.7,0.75)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.86,0.82,0.70),min(gl*uGrid*2.2,0.9));':'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.0),min(gl*uGrid*1.7,0.85));'))
+ diffuseColor.rgb*=pCo;
+ #endif`).replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=0.8+0.4*(gVn(vGW.xy*0.13)*0.6+gVn(vGW.xy*0.47+9.0)*0.4); diffuseColor.rgb*=mix(1.0,0.62,pWet);\n vec2 gridP=vGW.xy; '+GRID_GLSL+(light?'float gh=(1.0-smoothstep(gw,gw*2.4,gd))*gFd; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.02),min(gh*uGrid*1.7,0.75)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.86,0.82,0.70),min(gl*uGrid*2.2,0.9));':'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.0),min(gl*uGrid*1.7,0.85));'))
      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(1.0,roughnessFactor,smoothstep(0.2,0.8,pH)); roughnessFactor=mix(roughnessFactor,mix(0.12,0.4,pH),pWet*0.85);')
      .replace('#include <normal_fragment_maps>','normal=normalize(vec3(pNr*pNor*(1.0-0.35*pWet),sqrt(max(0.08,1.0-dot(pNr,pNr)))));')
      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.directDiffuse*=pSh; reflectedLight.directSpecular*=pSh; reflectedLight.indirectDiffuse*=mix(1.0,mix(0.5,1.06,smoothstep(0.0,0.7,pH)),1.0-smoothstep(6.0,18.0,pTx)*0.6);')
@@ -7451,7 +7486,7 @@ const FX3_GROUND={
 function fx3Init(){ if(G3.fx) return G3.fx; const T=G3.T, U={uT:{value:0},uR:{value:new T.Vector3(1,0,0)},uU:{value:new T.Vector3(0,0,1)},uL:{value:1},uF:{value:0},...g3FogU()};
   const grp=new T.Group(); G3.scene.add(grp); const F=G3.fx={U,grp,mats:{},ver:-1,parts:[],bolts:[],shots:[],rings:[],lights:[],clusters:[],t0:performance.now()};
   F.blend={transparent:true,depthWrite:false,blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,side:T.DoubleSide};
-  for(let i=0;i<(LOWFX?1:3);i++){ const L=new T.PointLight(0xff8a35,0,9,1.5); L.position.set(0,0,-50); G3.scene.add(L); F.lights.push(L); } // a fixed number: adding lights later would make every surface recompile
+  for(let i=0;i<(LOWFX||gfxQ>1?1:3);i++){ const L=new T.PointLight(0xff8a35,0,9,1.5); L.position.set(0,0,-50); G3.scene.add(L); F.lights.push(L); } // a fixed number: adding lights later would make every surface recompile
   F.flash=new T.PointLight(0xffffff,0,22,1.2); F.flash.position.set(0,0,-50); G3.scene.add(F.flash);
   fx3Bolts(F); fx3Bursts(F); return F; }
 function fx3Quad(){ const T=G3.T, g=new T.InstancedBufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,.5,1,0,-.5,1,0],3)); g.setIndex([0,1,2,0,2,3]); return g; }
@@ -7473,7 +7508,7 @@ function fx3Build(){ const T=G3.T, F=fx3Init(), key=envVer+'|'+drawSeqN; if(F.ve
       const mat=new T.ShaderMaterial({...F.blend,polygonOffset:true,polygonOffsetFactor:-2,uniforms:{...F.U,tM:{value:M.t},uB:{value:new T.Vector4(...B)}},vertexShader:'varying vec3 vW; void main(){ vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position+vec3(0.0,0.0,'+(.075+oi*.003).toFixed(4)+'),1.0); }',
         fragmentShader:`uniform float uT, uL, uF; uniform sampler2D tM; uniform vec4 uB; varying vec3 vW;\n${FOG_GLSL}${FX3_NOISE} void main(){ vec2 p=vW.xy; if(fMode>0.5&&fMode<1.5&&fogSeen(p)<0.5) discard; float m=texture2D(tM,(vec2(p.x,-p.y)-uB.xy)/uB.zw).r; m=smoothstep(0.12,0.62,m+(fb(p*2.2)-0.5)*0.42*step(0.01,m)); if(m<0.01) discard; float a=0.0; vec3 c0=vec3(0.0); ${FX3_GROUND[type]} gl_FragColor=vec4(c0,a); }`});
       const m=new T.Mesh(g,mat); m.frustumCulled=false; m.renderOrder=3.2+oi*.01; m.userData={mask:M.t,gm:true}; F.grp.add(m); }
-    FX3_USE[type].forEach((k,ki)=>{ const K=FX3_KINDS[k], cap=Math.round((LOWFX?K.lo:K.cap)*(g3Lite?.5:1)), want=Math.max(1,Math.ceil(sq*K.den)), N=Math.min(cap,want), P=new Float32Array(N*3), S=new Float32Array(N*4);
+    FX3_USE[type].forEach((k,ki)=>{ const K=FX3_KINDS[k], cap=Math.round((LOWFX||gfxQ>1?K.lo:K.cap)*(g3Lite||gfxQ>2?.5:1)), want=Math.max(1,Math.ceil(sq*K.den)), N=Math.min(cap,want), P=new Float32Array(N*3), S=new Float32Array(N*4);
       const big=clamp(Math.pow(want/N,.25),1,1.5);
       const pts=[]; for(let i=0;i<N;i++){ const j=Math.min(n-1,Math.floor((i+R())*n/N))*2, x=(M.cells[j]+R())/FOGR, y=(M.cells[j+1]+R())/FOGR; pts.push([x,y]); } if(k==='flame') pts.sort((a,b)=>a[1]-b[1]);
       pts.forEach(([x,y],i)=>{ P.set([x,-y,(hasT?terrainZ(x,y):0)+.08],i*3); S.set([R(),R(),R(),R()*big],i*4); });
