@@ -231,13 +231,13 @@ body.dropping #dropHint{display:flex}
 .btn.dim{opacity:.45}
 .btn.primary{background:linear-gradient(180deg,#e9b45c,#c98d34);color:#1a1205;border-color:#f0c47a}
 .brand{font-family:Cinzel,serif;font-weight:700;letter-spacing:.06em;color:var(--gold2);padding:0 12px 0 10px}
-.ruler{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:40;transition:opacity .5s}
-.ruler svg{position:absolute;left:0;top:0;overflow:visible}
-.ruler .rlab{position:absolute;transform:translate(-50%,-130%);white-space:nowrap;background:rgba(18,16,22,.92);color:#fff;border:2px solid var(--rc);border-radius:10px;padding:.15em .55em;font-weight:800;line-height:1.15;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.5)}
-.ruler .rlab small{display:block;font-weight:600;font-size:.62em;color:var(--mute)}
+#rulers{position:absolute;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+.ruler{transition:opacity .5s}
+.ruler .rlab{position:absolute;left:0;top:0;white-space:nowrap;color:#fff;line-height:1.1;text-align:center;will-change:transform;text-shadow:0 0 3px rgba(6,10,20,.95),0 1px 5px rgba(6,10,20,.9),0 0 16px var(--rc),0 0 28px var(--rc)}
+.ruler .rlab b{font-size:30px;font-weight:800;letter-spacing:-.01em} .ruler .rlab small{display:block;font-weight:700;font-size:13px;color:#eef4ff}
 .ruler.fade{opacity:0}
 .ruler .rtop{display:flex;align-items:center;justify-content:center;gap:.35em}
-.ruler .rlock{pointer-events:auto;border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:8px;font-size:.62em;font-weight:700;line-height:1;padding:.35em .5em;cursor:pointer;touch-action:none}
+.ruler .rlock{pointer-events:auto;border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:8px;font-size:13px;font-weight:700;line-height:1;padding:7px 9px;cursor:pointer;touch-action:none;text-shadow:none;background:rgba(18,16,22,.72)}
 .ruler .rlock.ro{pointer-events:none;background:none}
 .ruler .rlab.pinned{pointer-events:auto;cursor:pointer}
 #vp,#vp *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none} /* iPad: a long press selects tokens, not text */
@@ -3684,26 +3684,78 @@ function rulerFeet(a,b,rule,dz=0){ const dx=Math.abs(b.x-a.x), dy=Math.abs(b.y-a
   if(rule==='exact') return Math.round(Math.hypot(dx,dy,dz)*5); const [hi,lo]=[dx,dy,dz].sort((p,q)=>q-p);
   if(rule==='alt'){ const d=Math.round(lo), st=hi-lo; return Math.round((st+d+Math.floor(d/2))*5); } return Math.round(hi*5); }
 function rulerPoint(c){ return snap?{x:Math.floor(c.x)+.5,y:Math.floor(c.y)+.5}:{x:c.x,y:c.y}; }
+// ---- how it looks: an orb at each end, thin wisps of light between them, the distance floating above ----
+const RWV=`uniform vec3 uA,uB,uEye; uniform float uT,uLift,uPh,uAmp,uW,uTw,uMode,uR,uPx,uBase; uniform vec4 uCam; varying vec2 vU;
+  vec3 pathAt(float t){
+    if(uMode>1.5){ float az=uPh+uT*0.06, a=3.14159*t, k=uAmp*sin(a)*sin(t*9.0+uT*0.7+uPh*5.0); vec3 o=vec3(cos(az),sin(az),0.0), s=vec3(-o.y,o.x,0.0); return vec3(uA.xy,uBase)+o*cos(a)*uR+vec3(0.0,0.0,1.0)*sin(a)*uR+s*k; }
+    if(uMode>0.5){ float a=6.28318*t, q=a*uTw+uPh-uT*0.9; vec3 o=vec3(cos(a),sin(a),0.0); return vec3(uA.xy,uBase)+o*(uR+cos(q)*uAmp)+vec3(0.0,0.0,1.0)*(uAmp*(1.0+sin(q))+0.1); }
+    vec3 d=uB-uA; float L=length(d); vec3 f=d/max(L,0.001), s=normalize(cross(f,vec3(0.0,0.0,1.0))+vec3(0.0001,0.0,0.0)), u=cross(s,f); float e=sin(3.14159*t), n=L*0.55; float a=t*n*uTw+uPh-uT*0.9, k=uAmp*min(1.0,L*0.2)*pow(max(e,0.0),0.6)*(0.75+0.25*sin(t*n*1.7+uT*0.6+uPh*2.0));
+    return uA+d*t+vec3(0.0,0.0,1.0)*uLift*4.0*t*(1.0-t)+(s*cos(a)+u*sin(a))*k; }
+  void main(){ vU=uv; float t=uv.x; vec3 p=pathAt(t), q=uMode>0.5?pathAt(t+0.004)-pathAt(t-0.004):pathAt(min(1.0,t+0.004))-pathAt(max(0.0,t-0.004)); vec3 v=uCam.w>0.5?normalize(uCam.xyz-p):uEye; vec3 side=normalize(cross(q,v)); float w=uMode>0.5?uW:uW*(0.5+0.5*sin(3.14159*clamp(t,0.02,0.98))); w=max(w,uPx); gl_Position=projectionMatrix*viewMatrix*vec4(p+side*(uv.y-0.5)*w,1.0); }`;
+const RWF=`uniform vec3 uC; uniform float uT,uPh,uO,uL,uFlow,uFade,uMode; varying vec2 vU; float h1(float n){ return fract(sin(n)*43758.5453); } float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(h1(i),h1(i+1.0),f); }
+  float nz(float x){ return n1(x*1.6-uT*uFlow+uPh*7.0)*0.6+n1(x*4.1-uT*uFlow*1.7+uPh*3.0)*0.4; }
+  void main(){ float y=abs(vU.y-0.5)*2.0, x=vU.x*uL; float n=nz(x); if(uMode>0.5&&uMode<1.5) n=mix(n,nz(x-uL),smoothstep(0.85,1.0,vU.x)); float core=smoothstep(0.34,0.0,y), glow=pow(max(0.0,1.0-y),2.4); float a=(core*0.95+glow*0.5)*mix(0.3,1.0,smoothstep(0.18,0.75,n)); if(uMode<0.5||uMode>1.5) a*=smoothstep(0.0,0.03,vU.x)*smoothstep(1.0,0.97,vU.x); gl_FragColor=vec4(mix(uC,vec3(1.0),core*0.75),a*uO*uFade);
+#include <colorspace_fragment>
+ }`;
+const RPV=`uniform vec3 uA,uB; uniform float uT,uLift,uPt; attribute vec4 aR; varying float vA; void main(){ float t=fract(aR.x+uT*(0.05+aR.y*0.08)); vec3 p=mix(uA,uB,t)+vec3(0.0,0.0,1.0)*(uLift*4.0*t*(1.0-t)); float e=sin(3.14159*t); p+=(vec3(sin(aR.z*40.0+uT*1.3),cos(aR.w*37.0+uT*1.1),sin(aR.y*51.0+uT*0.9)))*0.26*e*min(1.0,distance(uA,uB)*0.25); vA=e*(0.35+0.65*aR.z)*(0.6+0.4*sin(uT*4.0+aR.w*30.0)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); gl_PointSize=max(1.5,uPt*(0.05+0.08*aR.w)/gl_Position.w); }`;
+const RPF=`uniform vec3 uC; uniform float uFade; varying float vA; void main(){ float d=length(gl_PointCoord-0.5)*2.0; if(d>1.0) discard; float c=smoothstep(0.45,0.0,d); gl_FragColor=vec4(mix(uC,vec3(1.0),c),(c+pow(1.0-d,2.0)*0.6)*vA*uFade);
+#include <colorspace_fragment>
+ }`;
+const RDV='varying vec3 vN,vP; void main(){ vN=normal; vec4 w=modelMatrix*vec4(position,1.0); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }';
+const RDF='uniform vec3 uC,uEye; uniform vec4 uCam; uniform float uT,uFade; varying vec3 vN,vP; void main(){ vec3 v=uCam.w>0.5?normalize(uCam.xyz-vP):normalize(uEye); float f=pow(1.0-abs(dot(normalize(vN),v)),3.2); float s=0.5+0.5*sin(vP.x*2.1+sin(vP.y*1.7+uT)*1.6+vP.z*3.0-uT*1.4); gl_FragColor=vec4(mix(uC,vec3(1.0),f*0.45),(0.035+f*(0.2+0.2*s))*uFade);\n#include <colorspace_fragment>\n }';
+// Where an end of the ruler sits: over the head of whoever stands there (never giving away someone you can't see), or just above the ground
+function rulerEnd(p){ let gz=deckAt(p.x,p.y).z, z=gz+.45, foot=gz, up=false; for(const [id,t] of tokens){ if(hiddenFromMe(t)||tokLook(t).includes('x')) continue; const q=curPos(id,t), w=tokW(t), h=tokH(t); if(p.x<q.x||p.x>q.x+w||p.y<q.y||p.y>q.y+h) continue; const st=tokStand(id,t,q.x,q.y), top=st.z+Math.max(w,h)*1.12+.23; if(top>z){ z=top; foot=st.z; up=!!st.up; } } return {z,gz,foot,up}; }
+function rulerShared(){ if(G3.rulS) return G3.rulS; const T=G3.T, n=LOWFX?20:44, q=new T.BufferGeometry(), a=new Float32Array(n*4); for(let i=0;i<n*4;i++) a[i]=natH(i,3,7); q.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(n*3),3)); q.setAttribute('aR',new T.Float32BufferAttribute(a,4));
+  return G3.rulS={strip:new T.PlaneGeometry(1,1,LOWFX?90:160,1),motes:q,dome:new T.SphereGeometry(1,48,20,0,Math.PI*2,0,Math.PI/2).rotateX(Math.PI/2),ball:new T.SphereGeometry(1,48,32).rotateX(Math.PI/2)}; }
+function rulerMesh(R){ const T=G3.T, S=tokShared(), P=pbrU(), G=rulerShared(), g=new T.Group(), ring=R.s==='circle', v=x=>({value:x});
+  const u={uA:v(new T.Vector3()),uB:v(new T.Vector3()),uT:v(0),uLift:v(0),uFade:v(1),uBase:v(0),uR:v(1),uL:v(1),uPx:v(.05),uPt:v(1),uEye:P.pView,uCam:P.pEye}, col=v(new T.Color()), pale=v(new T.Color()), face=[], orbs=[];
+  const put=(m,o)=>{ m.renderOrder=o; m.frustumCulled=false; g.add(m); return m; };
+  const wisp=(mode,ph,amp,w,op,tw,flow,c,L)=>{ for(const ghost of [false,true]){ // a faint second pass shows through hills and walls, so the line never gets lost
+      put(new T.Mesh(G.strip,new T.ShaderMaterial({vertexShader:RWV,fragmentShader:RWF,transparent:true,depthWrite:false,depthTest:!ghost,side:T.DoubleSide,uniforms:{...u,uL:L||u.uL,uC:c||col,uMode:v(mode),uPh:v(ph),uAmp:v(amp),uW:v(w),uO:v(ghost?op*.3:op),uTw:v(tw),uFlow:v(flow)}})),ghost?20:5); if(LOWFX&&w<.1) break; } };
+  // the line between the two orbs
+  wisp(0,0,.24,.13,1,1.5,1.5); wisp(0,2.1,.34,.1,.95,1.2,2.1,pale); wisp(0,4.2,.42,.08,.85,1.9,1.1); wisp(0,5.3,.48,.07,.75,1.1,1.8,pale); wisp(0,1,.04,.4,.28,1,.8);
+  put(new T.Points(G.motes,new T.ShaderMaterial({vertexShader:RPV,fragmentShader:RPF,transparent:true,depthWrite:false,uniforms:{uA:u.uA,uB:u.uB,uT:u.uT,uLift:u.uLift,uPt:u.uPt,uFade:u.uFade,uC:col}})),5.2);
+  const sprite=(map,op,add,o)=>{ const m=put(new T.Mesh(S.plane,new T.MeshBasicMaterial({map,transparent:true,opacity:op,depthWrite:false,side:T.DoubleSide,blending:add?T.AdditiveBlending:T.NormalBlending})),o); m.userData.op=op; return m; };
+  const orb=(k,second)=>{ const o={k,second,core:put(new T.Mesh(S.ball,new T.MeshBasicMaterial({transparent:true})),6),h:sprite(S.halo,.95,false,5.5),h2:sprite(S.halo,.7,true,5.6),pool:sprite(S.halo,.5,true,-.1)}; o.core.scale.setScalar(.13*k); o.core.userData.op=1; o.pool.scale.setScalar(2.1*k); face.push(o.h,o.h2); orbs.push(o); };
+  orb(1,false); orb(ring?.7:1.1,true);
+  let dome=null; if(ring){ const Lr=v(1); u.uLr=Lr; // the edge and the bubble are drawn with the same thin wisps
+    wisp(1,0,.0,.13,1,9,1.4,null,Lr); wisp(1,2.1,.07,.1,.9,7,1.9,pale,Lr); wisp(1,4.2,.12,.075,.8,11,1.1,null,Lr); wisp(1,1,.01,.36,.3,1,.7,null,Lr);
+    for(let i=0;i<3;i++) wisp(2,i*Math.PI/3+.4,.09,.07,.5,1,1.2+i*.3,i%2?null:pale,Lr);
+    dome=put(new T.Mesh(G.dome,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{uC:col,uEye:P.pView,uCam:P.pEye,uT:u.uT,uFade:u.uFade},vertexShader:RDV,fragmentShader:RDF})),4.8); }
+  G3.scene.add(g); return {own:G3,g,u,col,pale,face,orbs,dome,s:R.s}; }
+function rulerGone(R){ const m=R.m3; if(!m) return; R.m3=null; m.own.scene.remove(m.g); m.g.traverse(o=>{ if(o.material) o.material.dispose(); }); }
+const rulerSway=()=>plantMode()==='move'&&!CALM(); // on a device set to a still map the light holds still too
+let rulLayer=null;
+function rulersFrame(){ // once per drawn frame: put every ruler where its ends are now; true while something is moving
+  let busy=false; if(!rulers.size) return false; const T=G3.T, now=performance.now()/1000, sway=rulerSway(), px=pxSq(), rz=VR()*Math.PI/180, rx=VT()*.9*Math.PI/180;
+  for(const [key,R] of rulers){ if(!R.a||!R.b) continue; if(R.m3&&(R.m3.own!==G3||R.m3.s!==R.s)){ if(R.m3.own===G3) rulerGone(R); else R.m3=null; } const m=R.m3||(R.m3=rulerMesh(R)), u=m.u, ring=R.s==='circle';
+    const a=rulerEnd(R.a), b=rulerEnd(R.b), za=a.z, zb=ring?a.z:b.z; u.uBase.value=a.foot+.05; u.uA.value.set(R.a.x,-R.a.y,za); u.uB.value.set(R.b.x,-R.b.y,zb); const L=u.uA.value.distanceTo(u.uB.value), t=sway?now%4096:7;
+    m.g.visible=true; u.uT.value=t; u.uL.value=Math.max(.5,L); u.uLift.value=ring?0:Math.min(1.1,L*.09); u.uPx.value=pov?.02:5.5/Math.max(4,px); u.uPt.value=px*G3.dpr; u.uFade.value=R.fadeAt?clamp(1-(now-R.fadeAt)/.5,0,1):1;
+    m.col.value.set(okColor(R.color)?R.color:'#e3ae55'); const hs={}; m.col.value.getHSL(hs); if(hs.l<.5) m.col.value.setHSL(hs.h,hs.s,.5); m.pale.value.copy(m.col.value).lerp(new T.Color(1,1,1),.55); // a dark player colour still has to glow
+    const rad=Math.hypot(R.b.x-R.a.x,R.b.y-R.a.y); if(ring){ u.uR.value=rad; u.uLr.value=Math.max(1,rad*6.283); m.dome.geometry=a.up?G3.rulS.ball:G3.rulS.dome; m.dome.scale.setScalar(Math.max(.01,rad)); m.dome.position.set(R.a.x,-R.a.y,a.foot+.05); }
+    for(const o of m.orbs){ const V=o.second?u.uB.value:u.uA.value, e=o.second?b:a, q=1+(sway?.07*Math.sin(t*2.2+V.x):0), min=Math.max(1,26/Math.max(4,px)/.7), k=o.k*min; o.core.position.copy(V); o.h.position.copy(V); o.h2.position.copy(V); o.core.scale.setScalar(.13*k); o.h.scale.setScalar(.7*k*q); o.h2.scale.setScalar(1.2*k*(2-q)); o.pool.position.set(V.x,V.y,e.gz+.09);
+      for(const c of [o.core,o.h,o.h2,o.pool]){ c.material.color.copy(m.col.value); if(c===o.core) c.material.color.lerp(new T.Color(1,1,1),.72); c.material.opacity=c.userData.op*u.uFade.value*(c===o.pool?clamp(1.25-(V.z-e.gz)*.3,.25,1):1); } }
+    for(const f of m.face){ f.rotation.set(0,0,0); f.rotateZ(rz); f.rotateX(rx); }
+    // the words
+    const mid=u.uA.value.clone().lerp(u.uB.value,.5); mid.z+=u.uLift.value+.3; const v=mid.project(G3.camera), off=v.z>1||(pov&&G3.camera.isPerspectiveCamera&&v.z<-1), X=(v.x+1)/2*G3.w, Y=(1-v.y)/2*G3.h; R.el.style.display=off?'none':'';
+    if(!off){ const lab=R.el.firstChild; if(lab) lab.style.transform=`translate(-50%,-100%) translate(${clamp(X,80,Math.max(80,G3.w-80)).toFixed(1)}px,${clamp(Y+(sway?Math.sin(now*1.6)*2.5:0),140,Math.max(140,G3.h-(measuring?80:20))).toFixed(1)}px)`; }
+    if(R.fadeAt||(sway&&(!R.pinned||!LOWFX))) busy=true; }
+  return busy; }
 function drawRuler(key,r){
-  let R=rulers.get(key); if(!R){ R={el:el('div',{class:'ruler'})}; rulers.set(key,R); fx.append(R.el); }
-  const fresh=Object.keys(r).length>0; Object.assign(R,r); if(fresh){ clearTimeout(R.timer); R.dying=false; R.el.classList.remove('fade'); } // a plain redraw (zoom) never revives one that's going away
-  const c=game.cell, A={x:game.offX+R.a.x*c,y:game.offY+R.a.y*c}, B={x:game.offX+R.b.x*c,y:game.offY+R.b.y*c}, col=okColor(R.color)?R.color:'#e3ae55', w=Math.max(2,3/view.s);
-  const dz=rulerDz(R.a,R.b), ft=rulerFeet(R.a,R.b,R.r,dz), sq=Math.round(Math.max(Math.abs(R.b.x-R.a.x),Math.abs(R.b.y-R.a.y))*10)/10, rad=Math.hypot(B.x-A.x,B.y-A.y);
-  R.el.style.setProperty('--rc',col);
-  R.el.innerHTML=`<svg width="1" height="1">${R.s==='circle'?`<circle cx="${A.x}" cy="${A.y}" r="${rad}" fill="${hexA(col,.14)}" stroke="${col}" stroke-width="${w}" stroke-dasharray="${w*3} ${w*2}"/>`:''}
-    <line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="rgba(0,0,0,.6)" stroke-width="${w*2.2}" stroke-linecap="round"/>
-    <line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${w*3} ${w*2}"/>
-    <circle cx="${A.x}" cy="${A.y}" r="${w*2.2}" fill="${col}" stroke="#fff" stroke-width="${w*.6}"/><circle cx="${B.x}" cy="${B.y}" r="${w*2.2}" fill="${col}" stroke="#fff" stroke-width="${w*.6}"/></svg>`;
-  const own=key==='me'||key.startsWith('pin:');
-  let lockEl='';
-  if(own){ lockEl=el('button',{class:'rlock',title:R.pinned?'Unlock — remove this ruler':'Lock — keep this ruler on the map',text:R.pinned?'🔒':'🔓 Lock'});
-    lockEl.addEventListener('pointerup',e=>{ e.stopPropagation(); e.preventDefault(); if(R.pinned) unpinRuler(key); else pinRuler(); }); } // on finger lift: works on iPad after a drag too
-  else if(R.pinned) lockEl=el('span',{class:'rlock ro',text:'🔒'});
-  const lab=el('div',{class:'rlab'+(R.pinned?' pinned':'')},[el('div',{class:'rtop'},[document.createTextNode((R.s==='circle'?'radius ':'')+ft+' ft'),lockEl]),el('small',{text:(R.name?R.name+' · ':'')+(R.r==='exact'?'':sq+' sq · ')+RULES[R.r]+(dz>.1?' · 🪽 '+Math.round(dz*5)+' ft of height':'')})]);
-  if(own&&R.pinned){ let last=0; lab.addEventListener('pointerup',()=>{ const n=Date.now(); if(n-last<350) unpinRuler(key); last=n; }); }
-  lab.style.left=B.x+'px'; lab.style.top=B.y+'px'; lab.style.fontSize=Math.max(13,16/view.s)+'px'; R.el.append(lab);
+  let R=rulers.get(key); if(!R){ if(!rulLayer){ rulLayer=el('div',{id:'rulers'}); vp.append(rulLayer); } R={el:el('div',{class:'ruler'})}; rulers.set(key,R); rulLayer.append(R.el); }
+  const fresh=Object.keys(r).length>0; Object.assign(R,r); if(fresh){ clearTimeout(R.timer); R.dying=false; R.fadeAt=0; R.el.classList.remove('fade'); } // a plain redraw (zoom) never revives one that's going away
+  const dz=rulerDz(R.a,R.b), ft=rulerFeet(R.a,R.b,R.r,dz), sq=Math.round(Math.max(Math.abs(R.b.x-R.a.x),Math.abs(R.b.y-R.a.y))*10)/10, own=key==='me'||key.startsWith('pin:');
+  const sub=[R.name,R.s==='circle'?'radius':sq+(sq===1?' square':' squares'),R.r!=='five'?RULES[R.r]:'',dz>.1?Math.round(dz*5)+' ft of height':''].filter(Boolean).join(' · '), sig=[key,ft,sub,!!R.pinned,R.color].join('|');
+  if(sig!==R.sig||!R.el.firstChild){ R.sig=sig; let lockEl='';
+    if(own){ lockEl=el('button',{class:'rlock',title:R.pinned?'Unlock — remove this ruler':'Lock — keep this ruler on the map',text:R.pinned?'🔒':'🔓 Lock'});
+      lockEl.addEventListener('pointerup',e=>{ e.stopPropagation(); e.preventDefault(); if(R.pinned) unpinRuler(key); else pinRuler(); }); } // on finger lift: works on iPad after a drag too
+    else if(R.pinned) lockEl=el('span',{class:'rlock ro',text:'🔒'});
+    const old=R.el.firstChild, lab=el('div',{class:'rlab'+(R.pinned?' pinned':'')},[el('div',{class:'rtop'},[el('b',{text:ft+' ft'}),lockEl]),el('small',{text:sub})]); if(old) lab.style.transform=old.style.transform;
+    if(own&&R.pinned){ let last=0; lab.addEventListener('pointerup',()=>{ const n=Date.now(); if(n-last<350) unpinRuler(key); last=n; }); }
+    R.el.style.setProperty('--rc',okColor(R.color)?R.color:'#e3ae55'); R.el.textContent=''; R.el.append(lab); }
+  draw3dSoon();
 }
-function fadeRuler(key,ms=2600){ const R=rulers.get(key); if(!R) return; clearTimeout(R.timer); R.dying=true; R.timer=setTimeout(()=>{ R.el.classList.add('fade'); R.timer=setTimeout(()=>{ R.el.remove(); rulers.delete(key); },550); },ms); }
+function fadeRuler(key,ms=2600){ const R=rulers.get(key); if(!R) return; clearTimeout(R.timer); R.dying=true; R.timer=setTimeout(()=>{ R.el.classList.add('fade'); R.fadeAt=performance.now()/1000; draw3dSoon(); R.timer=setTimeout(()=>{ R.el.remove(); rulerGone(R); rulers.delete(key); draw3dSoon(); },550); },ms); }
 function pinRuler(){ const R=rulers.get('me'); if(!R) return; const id='p'+rid(), key='pin:'+id;
   rulers.delete('me'); rulers.set(key,R); R.pinned=true; R.pinId=id; drawRuler(key,{});
   send({t:'ruler',id,a:R.a,b:R.b,s:R.s,r:R.r,pin:true}); send({t:'ruler',end:true}); toast('🔒 Ruler locked. Tap the lock (or double-tap it) to remove it.'); fillMeasureBar(); }
@@ -6677,6 +6729,7 @@ function g3Render(){
   g3Tokens();
   pbrFrame(); leafSee(); if(G3.waterMat){ const u=G3.waterMat.uniforms, a=VR()*Math.PI/180, ti=Math.min(80,VT())*Math.PI/180; u.time.value=performance.now()/1000; u.uView.value.set(Math.sin(a)*Math.sin(ti),-Math.cos(a)*Math.sin(ti),Math.cos(ti)); u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); } if(G3.windU) G3.windU.value=performance.now()/1000; if(G3.plantU&&plantMode()==='move') G3.plantU.value=performance.now()/1000;
   const fxMoving=fx3Frame(), tickN=G3.tickN=(G3.tickN||0)+1, cheap=g3Tick&&(LOWFX||tickN%4); if(!cheap) g3MirrorPass(); renderer.shadowMap.autoUpdate=!cheap;
+  if(rulersFrame()) G3.tokBusy=true;
   renderer.render(scene,camera);
   if(!fxMoving&&G3.tokBusy&&!document.hidden){ clearTimeout(G3.fxT); G3.fxT=setTimeout(g3TickSoon,LOWFX?34:12); }
   if(fxMoving&&!document.hidden){ clearTimeout(G3.fxT); G3.fxT=setTimeout(g3TickSoon,LOWFX?26:6); }
