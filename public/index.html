@@ -46,6 +46,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #draws{pointer-events:none} .drawing{position:absolute;pointer-events:none}
 body:has(#placer) #empty{display:none!important}
 #placer{position:fixed;inset:0;z-index:60;cursor:crosshair;touch-action:none} #placebar{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:61;display:flex;align-items:center;gap:12px;background:rgba(24,21,26,.96);border:1px solid var(--gold);border-radius:14px;padding:8px 10px 8px 16px;color:var(--text);font-weight:600;box-shadow:0 8px 28px rgba(0,0,0,.5);max-width:calc(100vw - 24px)} #placebar .big{height:36px;padding:0 14px}
+.ghostmap.tk{border-style:solid;border-radius:14%} .ghostpic{position:fixed;z-index:61;pointer-events:none;transform:translate(-50%,-112%) scale(1.5);transform-origin:50% 100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))} #placebar .bpic{flex:none;width:34px;height:34px;font-size:13px}
+.bankrow button.go:disabled{background:#2a262d;color:#8d8590;border-color:#37313b;cursor:default;opacity:1}
 .ghostmap{position:absolute;box-sizing:border-box;border:4px dashed var(--gold2);background:rgba(243,198,107,.16);pointer-events:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;text-shadow:0 2px 8px #000;text-align:center}
 #stage2{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;z-index:2;display:none} body.cam3d #stage2{display:block} body.cam3d #draws{visibility:hidden} body.cam3d #c3d,body.cam3d #fog{display:none!important}
 .drawing.outl{object-fit:none;object-position:-99999px 0}
@@ -2059,7 +2061,7 @@ function castBuff(id){
 let gateShown=null, gateWatching=false, accountChecked=false;
 let switchingKey=false;
 function checkGate(){
-  if(!roomCode||!everConnected||!accountChecked||switchingKey) return;
+  if(!roomCode||!everConnected||!accountChecked||switchingKey||placer||placingChar) return;
   const need=!gateWatching&&!amDM()&&Array.isArray(meta.dm)&&meta.dm.length>0;
   if(!need){ if(gateShown) hideGate(); return; }
   if(!account) return showGate('signin');
@@ -2092,28 +2094,15 @@ function showGate(step,force){
     const go=el('button',{class:'big gold',style:'width:100%;margin-top:10px',text:'Create my character',onclick:async()=>{
       const nm=name.value.trim().slice(0,30); if(!nm){ name.focus(); return toast('Give your character a name.'); }
       if(placingChar) return; placingChar=true; go.disabled=true; let img=null; try{ if(pic){ img=await upload(pic,TOKEN_PX); if(!img){ go.disabled=false; return; } } } finally { placingChar=false; }
-      const {x,y}=centerCell();
-      const id=createToken({all:false,name:nm,kind:'pc',color:myColor,size:1,shape:img?'figure':'circle',x,y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img,createdBy:myId||null});
-      hideGate(); select(id); saveToLibrary(tokens.get(id)); }});
+      hideGate(); const at=await placeTok(nm,1,picOf({name:nm,color:myColor,img,shape:img?'figure':'circle'})); if(!at) return;
+      const id=createToken({all:false,name:nm,kind:'pc',color:myColor,size:1,shape:img?'figure':'circle',x:at.x,y:at.y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img,createdBy:myId||null});
+      select(id); saveToLibrary(tokens.get(id)); }});
     box.append(el('div',{class:'sec',style:'margin-top:6px'},[el('label',{text:looks.length?'Or make a new one':'Make your character'}),name]),picBtn,file,go,watch);
   }
   $('#lobby').style.display='flex';
 }
 let placingChar=false;
-async function placeCharacter(look){
-  if(placingChar) return; placingChar=true; // one tap is enough — picture copying can take a moment
-  $('#lobbybox').querySelectorAll('button').forEach(b=>b.disabled=true); toast('Joining the table…');
-  try{
-    const d=look.data, {x,y}=centerCell(num(d.size,1)), t={x,y,init:'',conds:[]};
-    for(const k of SAVED) t[k]=k==='fx'?cleanFx(d.fx):(d[k]===undefined?null:d[k]);
-    t.kind='pc'; t.all=false; t.img=await tableImgFor(look);
-    const have=[...tokens.entries()].find(([,o])=>isMine(o)&&o.kind==='pc'&&String(o.name||'').toLowerCase()===String(t.name||'').toLowerCase());
-    if(have){ hideGate(); select(have[0]); return; } // already here
-    if(look.src==='lib') t.lib=look.id;
-    const id=createToken(t); if(d.sheet&&typeof d.sheet==='object') putSheet(id,fixSheet(d.sheet,t),{nosync:true});
-    hideGate(); select(id); toast(`${String(d.name||'Your character').slice(0,30)} joined the table.`);
-  } finally { placingChar=false; }
-}
+async function placeCharacter(look){ if(charOnMap(look)) return hideGate(); hideGate(); await addLook(look,true); }
 
 /* ---------------- drawing on the map: pen, line, box, circle — with textures ----------------
    Drawings are shapes in square units ({kind, tex, pts, w, fill, c, at, by}), each rendered once into its own
@@ -2774,6 +2763,7 @@ function doRender(){
   raf=0; inDoRender=true; try{ doRender0(); } finally { inDoRender=false; } if(cam.tilt) draw3dSoon();
 }
 function doRender0(){
+  libWatch();
   const c=game.cell;
   try{ applyView(); }catch(e){ console.error('view',e); } try{ renderDraws(); }catch(e){ console.error('draws',e); }
   vp.classList.toggle('arrange',mode==='map');
@@ -3274,10 +3264,10 @@ function tapToken(id){ const t=tokens.get(id);
   }
   select(id); }
 function centerCell(sz=1){ const r=vp.getBoundingClientRect(); const b=toBoard(r.left+r.width/2,r.top+r.height/2); return {x:Math.round((b.x-game.offX)/game.cell-sz/2), y:Math.round((b.y-game.offY)/game.cell-sz/2)}; }
-function addBlankToken(){
-  const {x,y}=centerCell();
+async function addBlankToken(){
   const mon=amDM()&&hideNew, n=[...tokens.values()].filter(t=>t.kind===(mon?'monster':'pc')).length+1; // DM adding hidden: it's a creature
-  const id=createToken({name:(mon?'Monster ':'Hero ')+n,kind:mon?'monster':'pc',color:mon?KIND_COLOR.monster:COLORS[(tokens.size*3)%COLORS.length],size:1,shape:'circle',x,y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img:null,createdBy:myId||null});
+  const nm=(mon?'Monster ':'Hero ')+n, color=mon?KIND_COLOR.monster:COLORS[(tokens.size*3)%COLORS.length], at=await placeTok(nm,1,picOf({name:nm,color})); if(!at) return; const {x,y}=at;
+  const id=createToken({name:nm,kind:mon?'monster':'pc',color,size:1,shape:'circle',x,y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img:null,createdBy:myId||null});
   select(id);
 }
 const cleanName=fn=>String(fn||'').replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,24);
@@ -3297,9 +3287,9 @@ $('#amFile').addEventListener('change',async()=>{
   if(fs.length>1) return askDropped(fs,null,true);
   const f=fs[0];
   const img=await upload(f,TOKEN_PX); if(!img) return;
-  const {x,y}=centerCell();
-  const id=createToken({name:cleanName(f.name)||'Hero',kind:'pc',color:COLORS[(tokens.size*3)%COLORS.length],size:1,shape:'figure',x,y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img,createdBy:myId||null});
-  select(id); toast('Character added. Drag it into place, or change its size in the panel.');
+  const nm=cleanName(f.name)||'Hero', color=COLORS[(tokens.size*3)%COLORS.length], at=await placeTok(nm,1,picOf({name:nm,color,img,shape:'figure'})); if(!at) return; const {x,y}=at;
+  const id=createToken({name:nm,kind:'pc',color,size:1,shape:'figure',x,y,hp:10,maxHp:10,ac:10,init:'',conds:[],notes:'',img,createdBy:myId||null});
+  select(id); toast('Character added. Change its size or picture in the panel.');
 });
 
 /* ---- adding many pictures at once: pick several, drag them onto the map, or paste ---- */
@@ -3312,7 +3302,8 @@ function freeSpots(at,n){ // the drop square and its free neighbours, spiralling
   return out;
 }
 async function addTokenFiles(files,at,kind){
-  at=at||centerCell(); const spots=freeSpots(at,files.length); let done=0, ok=0, last=null;
+  if(!at){ const u=URL.createObjectURL(files[0]), pic=el('div',{class:'bpic figure'}); pic.style.backgroundImage=`url("${u}")`; at=await placeTok(files.length>1?`your ${files.length} tokens`:cleanName(files[0].name)||'your token',1,pic); URL.revokeObjectURL(u); if(!at) return; }
+  const spots=freeSpots(at,files.length); let done=0, ok=0, last=null;
   const prog=()=>toast(files.length>1?`Uploading ${Math.min(done+1,files.length)} of ${files.length}…`:'Uploading…');
   prog();
   await pool(files,3,async(f,k)=>{
@@ -3481,7 +3472,7 @@ function showToken(forceId,host){
     saveBtn,
     ...(!host&&canSeeSheet(tokens.get(id))&&tokens.get(id).kind!=='object'?[el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:sheets.has(id)?'📜 Character sheet':'📜 Make a character sheet',onclick:()=>openSheet(id)})]:[]),
     ...(onSet&&account&&isMine(tokens.get(id))&&tokens.get(id).kind==='pc'&&libCharFor(tokens.get(id))?[el('button',{class:'big',style:'width:100%;margin-bottom:8px',text:'🔄 Use this look on all my tables',onclick:()=>pushLook(id,true)})]:[]),
-    el('div',{class:'row',style:'margin-bottom:8px'},[multiBtn,dup]),
+    el('div',{class:'row',style:'margin-bottom:8px'},[multiBtn,...(!amDM()&&(tokens.get(id)||{}).kind==='pc'?[]:[dup])]),
     el('div',{class:'row'},[del]),
     el('p',{class:'hint',style:'margin:8px 0 0',text:'Tip: hold a token (or Shift-click / right-click it) to select several, then drag one to move them all.'})
   );
@@ -3748,12 +3739,18 @@ async function saveToLibrary(t){
   try{ await libPut(t.kind==='pc'?'character':'token','l'+rid(),data); toast(`Saved “${String(t.name||'Token').slice(0,30)}” to your library.`); }
   catch(e){ toast(e.message); }
 }
-async function addLook(look){
-  const d=look.data, {x,y}=centerCell(num(d.size,1)), t={x,y,init:'',conds:[]};
-  for(const k of SAVED) t[k]=k==='fx'?cleanFx(d.fx):(d[k]===undefined?null:d[k]);
-  t.img=await tableImgFor(look); if(look.src==='lib') t.lib=look.id;
-  const id=createToken(t); if(d.sheet&&typeof d.sheet==='object') putSheet(id,fixSheet(d.sheet,t),{nosync:true});
-  closePanel(); select(id); toast(`Added ${String(d.name||'token').slice(0,30)} to the map.`);
+async function addLook(look,join){
+  if(!roomCode) return toast('Join a table first.'); if(placingChar) return; if(charOnMap(look)) return toast(`${plain(look.data.name,'That character').replace(/[<>&]/g,'')} is already on the map.`);
+  const d=look.data, img=tableImgFor(look); img.catch(()=>{}); // the picture copies over while you're choosing the spot
+  const at=await placeTok(d.name,d.size,lookPic(look)); if(!at) return;
+  placingChar=true;
+  try{
+    const t={x:at.x,y:at.y,init:'',conds:[]}; for(const k of SAVED) t[k]=k==='fx'?cleanFx(d.fx):(d[k]===undefined?null:d[k]);
+    if(join){ t.kind='pc'; t.all=false; }
+    t.img=await img; if(look.src==='lib') t.lib=look.id; if(charOnMap(look)) return;
+    const id=createToken(t); if(d.sheet&&typeof d.sheet==='object') putSheet(id,fixSheet(d.sheet,t),{nosync:true});
+    select(id); toast(join?`${plain(d.name,'Your character').replace(/[<>&]/g,'')} joined the table.`:`Added ${plain(d.name,'token').replace(/[<>&]/g,'')} to the map.`);
+  } finally { placingChar=false; checkGate(); }
 }
 async function swapLook(id,look){
   const t=tokens.get(id); if(!t||!canEdit(t)) return;
@@ -3904,9 +3901,11 @@ function fillSpellOn(u,t){
 
 // ---- Library panel ----
 let libTab='looks', spellDraft=null;
+let libSig=''; const libSigNow=()=>allLooks().map(l=>charOnMap(l)?1:0).join('');
+function libWatch(){ if(mode!=='lib'||libTab!=='looks') return; const n=libSigNow(); if(n!==libSig){ const y=pbody.scrollTop; fillLibrary(); pbody.scrollTop=y; } }
 function showLibrary(){ select(null); openPanel('lib','Your library'); fillLibrary(); }
 function fillLibrary(){
-  if(mode!=='lib') return; pbody.textContent='';
+  if(mode!=='lib') return; pbody.textContent=''; libSig=libSigNow();
   if(!account){
     pbody.append(el('p',{class:'hint',style:'margin:0 0 12px',text:'Sign in to keep a library of your characters, tokens and spells that follows you to every table and device.'}),
       el('button',{class:'big gold',style:'width:100%;margin-bottom:16px',text:'Sign in or create an account',onclick:()=>showAccount()}));
@@ -3938,16 +3937,17 @@ function fillLibObjects(){
       el('button',{class:'go',text:'+ Add',onclick:()=>placeLibObj(o)}),del])); }
 }
 function objTemplate(d){ const t={obj:d.obj,w:num(d.w,1)}; if(d.skin) t.skin=d.skin; if(d.name) t.name=String(d.name).slice(0,40); if(d.open) t.open=true; return t; }
-function placeLibObj(o){ if(!roomCode){ toast('Join a table first.'); return; } const c=centerCell(1), x=Math.round(c.x*2)/2+.5, y=Math.round(c.y*2)/2+.5, id='d'+rid();
+async function placeLibObj(o){ if(!roomCode){ toast('Join a table first.'); return; } const nm=plain(o.name,(OBJS[o.obj]||{}).label||'the object'), w=clamp(num(o.w,1),.5,12), pic=el('div',{class:'bpic square',text:(OBJS[o.obj]||{icon:'🏛'}).icon}); pic.style.setProperty('--c','#8a7f72');
+  const at=await startPlacer({label:nm,w,h:w,cls:'tk',pic,snap:.5}); if(!at) return; const x=at.x+w/2, y=at.y+w/2, id='d'+rid();
   putDraw(id,{kind:'obj',tex:'obj',...objTemplate(o),pts:[x,y,x,y],fill:true,c:'#8a7f72',at:Date.now(),by:myPid,...(amDM()&&hideDrawNew?{hid:true}:{})});
-  toast(`Added ${String(o.name||(OBJS[o.obj]||{}).label||'the object').replace(/[<>&]/g,'').slice(0,30)} to the middle of the map.`); renderDraws(); }
+  toast(`Added ${nm.replace(/[<>&]/g,'')} to the map.`); renderDraws(); }
 async function saveObjToLibrary(d){ if(!account){ toast('Sign in to keep a library.'); showAccount(); return; }
   try{ const t=objTemplate(d); await libPut('object','l'+rid(),{...t,name:t.name||(OBJS[t.obj]||{}).label}); toast(`Saved “${String(t.name||(OBJS[t.obj]||{}).label).replace(/[<>&]/g,'').slice(0,30)}” to your library.`); fillEnv(); }catch(e){ toast('Couldn’t save that. Try again.'); } }
 function lookRow(look,onDelete,extra){
   let armed=false;
   const del=el('button',{text:'✕','aria-label':'Remove',onclick:()=>{ if(!armed){ armed=true; del.textContent='Remove?'; setTimeout(()=>{armed=false;del.textContent='✕';},2500); return; } onDelete(); }});
   return el('div',{class:'bankrow'},[lookPic(look),el('div',{class:'nm'},[el('b',{text:String(look.data.name||'Token').slice(0,40)}),el('small',{text:(look.kind==='character'?'Character · ':'')+lookSummary(look.data)})]),
-    el('button',{class:'go',text:'+ Add',onclick:()=>addLook(look)}),extra,del]);
+    charOnMap(look)?el('button',{class:'go',text:'On the map',disabled:'',title:'This character is already on the map'}):el('button',{class:'go',text:'+ Add',onclick:()=>addLook(look)}),extra,del]);
 }
 function fillSpellsTab(){
   if(spellDraft) return spellEditor();
@@ -6321,18 +6321,45 @@ function rebuildOldPresets(){ if(!amDM()||!connected) return; const old=[...maps
   undoOff++; try{ for(const [id,m] of old){ const L=oldPresetDraws(id,m); if(!L.length||[...draws.keys()].filter(k=>!k.startsWith('vp_')).length+L.length>2900) continue; for(const [i,d] of L){ const nid=('d'+id).slice(0,40)+'_'+i; draws.set(nid,d); bumpDraw(nid); send({t:'draw',id:nid,d}); } deleteMap(id); n++; } } finally{ undoOff--; }
   if(n){ showOldPresets(); renderDraws(); toast(n===1?'The old flat map picture was rebuilt in 3D.':`${n} old flat map pictures were rebuilt in 3D.`); } }
 let placer=null;
-function placePreset(key){ // pick a prebuilt map, then drag its outline to where it goes and let go
-  if(placer) placer.stop(); const seed=PRESETS[key].random?Math.floor(Math.random()*1e9)+1:1, P=presetParts(key,seed); if(!P) return; closePanel();
-  const ghost=el('div',{class:'ghostmap'},[el('span',{text:`${PRESETS[key].label} · ${P.cols}×${P.rows}`})]), cancel=el('button',{class:'big',text:'Cancel'}), bar=el('div',{id:'placebar'},[el('span',{text:`Drag the ${PRESETS[key].label} outline to where you want it, then let go.`}),cancel]), ov=el('div',{id:'placer'});
-  let pos=null, down=false; const c=game.cell;
-  const show=e=>{ const f=flatXY(e.rawX??e.clientX,e.rawY??e.clientY), q=toCells(f.x,f.y); pos={x:Math.round(q.x-P.cols/2),y:Math.round(q.y-P.rows/2)};
-    drawsTop.append(ghost); Object.assign(ghost.style,{left:(game.offX+pos.x*c)+'px',top:(game.offY+pos.y*c)+'px',width:(P.cols*c)+'px',height:(P.rows*c)+'px',fontSize:(c*1.3)+'px'}); };
-  const stop=()=>{ ov.remove(); bar.remove(); ghost.remove(); removeEventListener('keydown',key2,true); placer=null; }, key2=e=>{ if(e.key==='Escape'){ e.stopPropagation(); stop(); } };
-  ov.addEventListener('pointermove',show); ov.addEventListener('pointerdown',e=>{ down=true; try{ ov.setPointerCapture(e.pointerId); }catch(_){} show(e); });
-  ov.addEventListener('pointerup',e=>{ if(!down) return; show(e); const at=pos; stop(); if(at) addPreset3d(key,seed,at.x,at.y); });
-  ov.addEventListener('wheel',e=>{ e.preventDefault(); const r=vp.getBoundingClientRect(); zoomAt(e.clientX-r.left,e.clientY-r.top,view.s*(e.deltaY>0?.88:1.14)); },{passive:false});
-  cancel.onclick=stop; addEventListener('keydown',key2,true); document.body.append(ov,bar); placer={stop};
-  const r=vp.getBoundingClientRect(), need=Math.min(r.width/(P.cols*c*2.6),r.height/(P.rows*c*2.6)); if(view.s>need){ zoomAt(r.width/2,r.height/2,need); } } // make sure the whole outline fits on screen
+function pickAt(px,py){ // the square under a finger, following hills and decks in 3D (pixels on screen in, squares out)
+  const f=flatXY(px,py), q=toCells(f.x,f.y), cv=G3&&G3.renderer&&G3.renderer.domElement;
+  try{ if(!cam.tilt||!g3Ready()||!cv||!G3.camera) return {...q,z:0};
+    const r=cv.getBoundingClientRect(), T=G3.T, nx=(px-r.left)/r.width*2-1, ny=1-(py-r.top)/r.height*2, u=z=>new T.Vector3(nx,ny,z).unproject(G3.camera), a=u(-.5), b=u(.5), dz=b.z-a.z; if(Math.abs(dz)<1e-6) return {...q,z:0};
+    const at=z=>{ const k=(z-a.z)/dz; return {x:a.x+(b.x-a.x)*k,y:-(a.y+(b.y-a.y)*k)}; }, g0=at(0); if(!(Math.hypot(g0.x-q.x,g0.y-q.y)<1.5)) return {...q,z:0}; // camera not caught up yet
+    let top=0; for(const t of terrList()) if(!t.cv) top+=Math.max(0,num(t.el,0)); top=Math.min(80,top+6);
+    for(let z=top;z>0;z-=.1){ const p=at(z); if(deckAt(p.x,p.y).z>=z) return {...p,z}; } }catch(_){}
+  return {...q,z:0}; }
+function startPlacer({label,w,h,cls,pic,fit,snap}){ // drag something onto the map and let go; two fingers still move and zoom. Gives back the top-left square, or null if cancelled
+  if(placer) placer.stop(); closePanel(); closeAddMenu(); select(null);
+  return new Promise(done=>{ const c=game.cell, pts=new Map(); let pos=null, down=false, pin=null;
+    const ghost=el('div',{class:'ghostmap'+(cls?' '+cls:'')},cls?[]:[el('span',{text:`${label} · ${w}×${h}`})]), cancel=el('button',{class:'big',text:'Cancel'}), ov=el('div',{id:'placer'}),
+      bar=el('div',{id:'placebar'},[...(pic?[pic]:[]),el('span',{text:cls?`Drag ${label} onto the map, then let go.`:`Drag the ${label} outline to where you want it, then let go.`}),cancel]), chip=pic?el('div',{class:'ghostpic'},[pic.cloneNode(true)]):null;
+    const show=e=>{ const px=e.rawX??e.clientX, py=e.rawY??e.clientY, q=cls?pickAt(px,py):{...(f=>toCells(f.x,f.y))(flatXY(px,py)),z:0}, st=snap||1; pos={x:Math.round((q.x-w/2)/st)*st,y:Math.round((q.y-h/2)/st)*st};
+      drawsTop.append(ghost); Object.assign(ghost.style,{left:(game.offX+pos.x*c)+'px',top:(game.offY+pos.y*c)+'px',width:(w*c)+'px',height:(h*c)+'px',fontSize:(c*1.3)+'px',borderWidth:cls?(c*.07)+'px':'',display:q.z>.05?'none':''});
+      if(chip){ if(!chip.parentNode) document.body.append(chip); chip.style.left=px+'px'; chip.style.top=py+'px'; } };
+    const hide=()=>{ ghost.remove(); if(chip) chip.remove(); pos=null; };
+    const stop=v=>{ if(placer!==me) return; ov.remove(); bar.remove(); hide(); removeEventListener('keydown',key,true); placer=null; done(v||null); if(!v) setTimeout(checkGate,0); }, key=e=>{ if(e.key==='Escape'){ e.stopPropagation(); stop(); } }, me={stop};
+    const two=()=>{ const [a,b]=[...pts.values()], r=vp.getBoundingClientRect(); return {d:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top}; };
+    ov.addEventListener('pointerdown',e=>{ pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); try{ ov.setPointerCapture(e.pointerId); }catch(_){}
+      if(pts.size===2){ down=false; hide(); pin={...two(),s:view.s,tx:view.tx,ty:view.ty}; } else if(pts.size===1){ down=true; pin=null; show(e); } });
+    ov.addEventListener('pointermove',e=>{ if(pts.has(e.pointerId)) pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(pin){ if(pts.size>=2){ const m=two(), k=clamp(pin.s*m.d/pin.d,.004,6); view.s=k; view.tx=m.x-(pin.x-pin.tx)/pin.s*k; view.ty=m.y-(pin.y-pin.ty)/pin.s*k; applyView(); } return; } show(e); });
+    const up=e=>{ pts.delete(e.pointerId); if(pin){ if(!pts.size) pin=null; return; } if(!down) return; down=false; if(e.type==='pointercancel') return hide(); show(e); stop(pos); };
+    ov.addEventListener('pointerup',up); ov.addEventListener('pointercancel',up);
+    ov.addEventListener('wheel',e=>{ e.preventDefault(); const r=vp.getBoundingClientRect(); zoomAt(e.clientX-r.left,e.clientY-r.top,view.s*(e.deltaY>0?.88:1.14)); },{passive:false});
+    cancel.onclick=()=>stop(); addEventListener('keydown',key,true); placer=me; document.body.append(ov,bar);
+    if(fit){ const r=vp.getBoundingClientRect(), need=Math.min(r.width/(w*c*2.6),r.height/(h*c*2.6)); if(view.s>need) zoomAt(r.width/2,r.height/2,need); } }); } // make sure the whole outline fits on screen
+async function placePreset(key){ // pick a prebuilt map, then drag its outline to where it goes and let go
+  const seed=PRESETS[key].random?Math.floor(Math.random()*1e9)+1:1, P=presetParts(key,seed); if(!P) return;
+  const at=await startPlacer({label:PRESETS[key].label,w:P.cols,h:P.rows,fit:true}); if(at) addPreset3d(key,seed,at.x,at.y); }
+const plain=(n,d)=>String(n||d).slice(0,30);
+function placeTok(name,size,pic){ const z=clamp(num(size,1),.25,20); return startPlacer({label:plain(name,'your token'),w:z,h:z,cls:'tk',pic,snap:z<1?.5:1}); }
+const picOf=d=>lookPic({src:'new',id:'',data:d});
+const isCharLook=l=>l.kind==='character'||(!!l.data&&l.data.kind==='pc');
+function charOnMap(look){ // this saved character already has a token here
+  if(!isCharLook(look)) return false; const nm=String(look.data.name||'').trim().toLowerCase();
+  for(const t of tokens.values()){ if(!t||t.kind!=='pc') continue; const mine=isMine(t)||(amDM()&&!ownersOf(t).length); if(look.src==='lib'&&t.lib===look.id&&(mine||amDM())) return true; if(mine&&nm&&String(t.name||'').trim().toLowerCase()===nm) return true; }
+  return false; }
 
 /* ---------------- 3D engine: the ground everywhere (grass by default), opened up where an uploaded map picture lies ---------------- */
 const BASE_GROUNDS={grass:'Grass',dirt:'Dirt',sand:'Sand',cobble:'Stone paving',planks:'Wood',snow:'Snow',stone:'Bare rock',none:'Nothing (dark)'};
