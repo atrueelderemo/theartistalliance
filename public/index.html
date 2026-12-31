@@ -203,6 +203,15 @@ body.dropping #dropHint{display:flex}
 .btn .t.tightonly{display:none!important} #bar.tight .btn .t.tightonly{display:block!important}
 #bar.tight{flex-wrap:nowrap;right:12px;max-width:none} #bar.tight .btn{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;height:56px;padding:5px 3px;justify-content:center;align-items:center}
 #bar.tight .btn .t{display:block;font-size:11px;font-weight:600;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #bar.tight .btn svg,#bar.tight .btn img{flex:none}
+@media (min-width:721px){ /* corners: add + undo top left, turns + settings top right, fit-the-map bottom right; everything else centred */
+  #bar,#bar.tight{left:128px;right:128px;max-width:none;justify-content:center} #bar .btn.brand{display:none}
+  #bAdd,#bUndo,#bTurns,#bSet{position:fixed;top:12px;width:48px;height:44px;padding:0!important;flex:none!important;justify-content:center;z-index:21}
+  #bar.tight #bAdd,#bar.tight #bUndo,#bar.tight #bTurns,#bar.tight #bSet{height:56px;width:52px}
+  #bAdd{left:12px} #bUndo{left:66px} #bSet{right:12px} #bTurns{right:66px} #bar.tight #bUndo{left:70px} #bar.tight #bTurns{right:70px}
+  #bAdd .t,#bUndo .t,#bTurns .t,#bSet .t,#bFit .t{display:none!important}
+  #bFit{position:fixed;right:14px;bottom:calc(196px + env(safe-area-inset-bottom));width:48px;height:48px;border-radius:50%;padding:0!important;flex:none!important;justify-content:center;background:#1c191e;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.5);z-index:30}
+  body:has(#panel.open) #bFit{right:376px}
+  #people{top:auto!important;bottom:12px} }
 .btn{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);
   background:rgba(28,25,30,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-weight:600;white-space:nowrap}
 .btn svg{width:18px;height:18px;flex:none}
@@ -641,7 +650,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   <button class="btn" id="bTurns" title="Initiative: turns, hit points and conditions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="t">Initiative</span></button>
   <button class="btn" id="bAcct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="t">Sign in</span></button>
   <button class="btn" id="bSet" title="Settings: invite, table & account" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="t">Settings</span></button>
-  <button class="btn" id="bFit" title="Fit map to screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="t tightonly">Fit map</span></button>
+  <button class="btn" id="bFit" title="Show the whole map" aria-label="Show the whole map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="t tightonly">Fit map</span></button>
 </div>
 
 <div id="initbar" class="ui"></div>
@@ -2571,6 +2580,7 @@ function contentBounds(){
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; const c=game.cell;
   for(const m of maps.values()){ if(!okMap(m)) continue; x0=Math.min(x0,+m.x); y0=Math.min(y0,+m.y); x1=Math.max(x1,+m.x+ +m.w); y1=Math.max(y1,+m.y+ +m.h); }
   for(const t of tokens.values()){ const z=num(t.size,1); x0=Math.min(x0,num(t.x)); y0=Math.min(y0,num(t.y)); x1=Math.max(x1,num(t.x)+z); y1=Math.max(y1,num(t.y)+tokH(t)); }
+  const ox=num(game.offX)/c, oy=num(game.offY)/c; for(const d of draws.values()){ if(d.hid&&!amDM()) continue; let b; try{ b=d.kind==='obj'?objBox(d):drawBox(d); }catch(_){ continue; } const p=d.kind==='obj'?0:drawPad(d); if(!b||!isFinite(b[0]+b[1]+b[2]+b[3])) continue; x0=Math.min(x0,b[0]-p+ox); y0=Math.min(y0,b[1]-p+oy); x1=Math.max(x1,b[2]+p+ox); y1=Math.max(y1,b[3]+p+oy); }
   if(x0===Infinity){ x0=0;y0=0;x1=24;y1=16; }
   return [x0*c,y0*c,(x1-x0)*c,(y1-y0)*c];
 }
@@ -2611,7 +2621,14 @@ function fit(){
   const [X,Y,W,H]=contentBounds(); const r=vp.getBoundingClientRect(); const side=(mode&&innerWidth>720)?362:0;
   const top=70, pad=24, bottom=r.width<1060?64:pad;
   const s=clamp(Math.min((r.width-side-pad*2)/W,(r.height-top-bottom)/H),0.05,2);
-  view.s=s; view.tx=(r.width-side-W*s)/2-X*s; view.ty=top+(r.height-top-bottom-H*s)/2-Y*s; applyView(); fitted=true;
+  view.s=s; view.tx=(r.width-side-W*s)/2-X*s; view.ty=top+(r.height-top-bottom-H*s)/2-Y*s;
+  if(cam.H){ // tilted or turned: fit what the camera actually shows, not the flat rectangle
+    const aw=r.width-side-pad*2, ah=r.height-top-bottom, tcx=r.left+pad+aw/2, tcy=r.top+top+ah/2;
+    for(let k=0;k<6;k++){ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const [bx,by] of [[X,Y],[X+W,Y],[X,Y+H],[X+W,Y+H],[X+W/2,Y],[X+W/2,Y+H]]){ const q=screenXY(r.left+view.tx+bx*view.s,r.top+view.ty+by*view.s); x0=Math.min(x0,q.x); y0=Math.min(y0,q.y); x1=Math.max(x1,q.x); y1=Math.max(y1,q.y); }
+      if(!isFinite(x0+y0+x1+y1)||x1-x0<1||y1-y0<1) break; const f=clamp(Math.min(aw/(x1-x0),ah/(y1-y0)),.2,5), mid=flatXY((x0+x1)/2,(y0+y1)/2), ns=clamp(view.s*f,0.05,2), g=ns/view.s;
+      view.tx=(mid.x-r.left)-((mid.x-r.left)-view.tx)*g; view.ty=(mid.y-r.top)-((mid.y-r.top)-view.ty)*g; view.s=ns;
+      const want=flatXY(tcx,tcy); view.tx+=want.x-mid.x; view.ty+=want.y-mid.y; } }
+  applyView(); fitted=true;
 }
 function zoomAt(px,py,ns){
   ns=clamp(ns,0.05,6); const bx=(px-view.tx)/view.s, by=(py-view.ty)/view.s;
