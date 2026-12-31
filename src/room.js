@@ -35,7 +35,7 @@ function cleanDraw(d, by) {
     ...(d.kind === "obj" && typeof d.obj === "string" && /^[a-z]{2,12}$/.test(d.obj) ? { obj: d.obj, ...(d.open === true ? { open: true } : {}), ...(typeof d.name === "string" && d.name.trim() ? { name: d.name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) } : {}) } : {}),
     ...(d.hid === true ? { hid: true } : {}), ...(d.lock === true ? { lock: true } : {}),
     ...(typeof d.skin === "string" && /^[a-z]{2,12}$/.test(d.skin) ? { skin: d.skin } : {}),
-    ...(d.tex === "terrain" ? { el: Number.isFinite(Number(d.el)) ? Math.max(-10, Math.min(30, Math.round(Number(d.el) * 2) / 2)) : 2, sl: Number.isFinite(Number(d.sl)) ? Math.max(0, Math.min(8, Math.round(Number(d.sl) * 4) / 4)) : 1.5 } : {}),
+    ...(d.tex === "terrain" ? { el: Number.isFinite(Number(d.el)) ? Math.max(-10, Math.min(30, Math.round(Number(d.el) * 2) / 2)) : 2, sl: Number.isFinite(Number(d.sl)) ? Math.max(0, Math.min(8, Math.round(Number(d.sl) * 4) / 4)) : 3, ro: Number.isFinite(Number(d.ro)) ? Math.max(0, Math.min(1, Math.round(Number(d.ro) * 20) / 20)) : 0.6, ...(d.cv === true ? { cv: true } : {}) } : {}),
     ...(Number.isFinite(Number(d.h)) && Number(d.h) > 0 ? { h: Math.max(0.2, Math.min(20, Math.round(Number(d.h) * 10) / 10)) } : {}) };
 }
 const MAX_ROLLS = 40;

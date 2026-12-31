@@ -208,7 +208,7 @@ body.dropping #dropHint{display:flex}
   #bAdd,#bUndo,#bTurns,#bSet{position:fixed;top:12px;width:48px;height:44px;padding:0!important;flex:none!important;justify-content:center;z-index:21}
   #bar.tight #bAdd,#bar.tight #bUndo,#bar.tight #bTurns,#bar.tight #bSet{height:56px;width:52px}
   #bAdd{left:12px} #bUndo{left:66px} #bSet{right:12px} #bTurns{right:66px} #bar.tight #bUndo{left:70px} #bar.tight #bTurns{right:70px}
-  #bAdd .t,#bUndo .t,#bTurns .t,#bSet .t,#bFit .t{display:none!important}
+  #bAdd .t,#bUndo .t,#bTurns .t,#bSet .t,#bFit .t,#bar.tight #bAdd .t.tightonly,#bar.tight #bFit .t.tightonly{display:none!important}
   #bFit{position:fixed;right:14px;bottom:calc(196px + env(safe-area-inset-bottom));width:48px;height:48px;border-radius:50%;padding:0!important;flex:none!important;justify-content:center;background:#1c191e;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.5);z-index:30}
   body:has(#panel.open) #bFit{right:376px}
   #people{top:auto!important;bottom:12px} }
@@ -2446,13 +2446,14 @@ function drawDown(e,c){
     if(id){ toast('That drawing is someone else’s.'); }
     drawSel=null; fillEnv(); renderDraws(); return false; // empty: let the map move
   }
-  if(drawTool==='erase'){ drawAct={pid:e.pointerId,erase:true}; eraseDrawAt(c); return true; }
+  if(drawTool==='erase'){ if(terrainZ(c.x,c.y)>.05&&amDM()){ drawAct={pid:e.pointerId,k:1,d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],tex:'terrain',w:clamp(num(ls.get('carveW',1.5),1.5),.4,6),fill:false,c:'#000000',at:Date.now(),by:myPid,cv:true,el:terrCvDepth()}}; queueDrawPreview(); return true; }
+    drawAct={pid:e.pointerId,erase:true}; eraseDrawAt(c); return true; }
   if(drawTool==='text'){ const id=hitDraw(c); const d=id&&draws.get(id);
     if(d&&d.kind==='text'&&canEditDraw(d)){ selectDraw(id); if(d.lock){ fillEnv(); renderDraws(); return true; } drawAct={pid:e.pointerId,move:true,id,ids:[id],start:c,dx:0,dy:0}; fillEnv(); renderDraws(); return true; }
     textPrompt(c,e.rawX??e.clientX,e.rawY??e.clientY); return true; }
   if(drawTex==='obj'){ const a={x:snap&&!altHeld?Math.round(c.x*2)/2:Math.round(c.x*100)/100,y:snap&&!altHeld?Math.round(c.y*2)/2:Math.round(c.y*100)/100};
     drawAct={pid:e.pointerId,k:1,d:{kind:'obj',tex:'obj',obj:drawObj,pts:[a.x,a.y,a.x,a.y],w:objScale,fill:true,c:'#8a7f72',at:Date.now(),by:myPid,...(OBJS[drawObj]&&OBJS[drawObj].skin?{skin:drawSkin.obj||'stone'}:{}),...(objTpl?objTemplate(objTpl):{}),...(amDM()&&hideDrawNew?{hid:true}:{})}}; queueDrawPreview(); return true; }
-  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood'||drawTex==='stairs')?{skin:drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex),h:drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6)}:{}),...(drawTex==='terrain'?{skin:ls.get('terrSkin','grass'),el:num(ls.get('terrEl',2),2),sl:num(ls.get('terrSl',1.5),1.5)}:{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
+  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood'||drawTex==='stairs')?{skin:drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex),h:drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6)}:{}),...(drawTex==='terrain'?(terrCarving()?{cv:true,el:terrCvDepth()}:{skin:ls.get('terrSkin','grass'),el:num(ls.get('terrEl',2),2),sl:num(ls.get('terrSl',3),3),ro:num(ls.get('terrRo',.6),.6)}):{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
   if(drawTool==='pen'||drawTool==='lasso') drawAct={pid:e.pointerId,k:1,lasso:drawTool==='lasso',d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base,...(drawTool==='lasso'?{w:.08,tex:drawTex==='ink'?'ink':drawTex}:{})}};
   else { const a=snapPt(c,drawTool,base.w); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
   queueDrawPreview(); return true;
@@ -2515,7 +2516,8 @@ function fullyCovered(od,nd,box){
   const px=g.getImageData(0,0,W,H).data; let left=0; for(let i=3;i<px.length;i+=4) if(px[i]>60) left++;
   return left<=Math.max(2,W*H*.002);
 }
-function eraseDrawAt(c){ const id=hitDraw(c); if(!id) return; const d=draws.get(id); if(!canEditDraw(d)) return; if(d.lock){ toast('🔒 That one’s locked — select it and unlock it first.'); return; } grouped(()=>delDraw(id)); }
+function eraseDrawAt(c){ const id=hitDraw(c); if(!id) return; const d=draws.get(id); if(!canEditDraw(d)) return; if(d.tex==='terrain'&&!d.cv) return; // terrain is carved, not wiped: select it to delete it
+  if(d.lock){ toast('🔒 That one’s locked — select it and unlock it first.'); return; } grouped(()=>delDraw(id)); }
 // ---- the Draw half of the Build panel ----
 function fillDraw(){
   const sel=drawSel&&draws.get(drawSel);
@@ -6123,38 +6125,53 @@ function g3Animate(){ const T=G3.T, a=drawAct&&drawAct.move?drawAct:null, now=pe
 
 /* ---------------- Terrain: raise or lower an area into hills, cliffs, pits and craters ---------------- */
 const TERR_SKINS={grass:{label:'Grass',c:'#4f8a34'},stone:{label:'Stone',c:'#85878c'},dirt:{label:'Dirt',c:'#7b5b3b'},sand:{label:'Sand',c:'#d9c28e'},snow:{label:'Snow',c:'#e9eef4'},same:{label:'Same as the ground',c:'#6f7f5c'}};
-const terrEl=d=>clamp(num(d.el,2),-10,30), terrSl=d=>clamp(num(d.sl,1.5),0,8), terrSkin=d=>TERR_SKINS[d.skin]?d.skin:'grass';
+const terrEl=d=>clamp(num(d.el,2),-10,30), terrSl=d=>clamp(num(d.sl,3),0,8), terrSkin=d=>TERR_SKINS[d.skin]?d.skin:'grass';
 var terrCache={key:'',list:[]};
+function terrN(x,y){ const xi=Math.floor(x), yi=Math.floor(y), fx=x-xi, fy=y-yi, h=(a,b)=>{ let n=(a*374761393+b*668265263)|0; n=(n^(n>>>13))*1274126177|0; return ((n^(n>>>16))>>>0)/4294967296; }, u=fx*fx*(3-2*fx), v=fy*fy*(3-2*fy);
+  return (h(xi,yi)*(1-u)+h(xi+1,yi)*u)*(1-v)+(h(xi,yi+1)*(1-u)+h(xi+1,yi+1)*u)*v; }
+function terrFbm(x,y){ return terrN(x,y)*.55+terrN(x*2.1+17.3,y*2.1-9.1)*.3+terrN(x*4.3-5.7,y*4.3+3.3)*.15; } // 0..1, lumpy
 function terrList(){ const key=drawSeqN+'|'+draws.size+'|'+(amDM()?1:0); if(terrCache.key===key) return terrCache.list; const list=[];
   for(const [id,d] of draws){ if(d.tex!=='terrain'||(d.hid&&!amDM())) continue; const o=outlinePts(d), closed=drawIsFill(d), pts=[]; for(let i=0;i+1<o.length;i+=2) pts.push([o[i],o[i+1]]);
     if(pts.length<2) continue; const pad=closed?0:Math.max(.2,d.w/2); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const p of pts){ x0=Math.min(x0,p[0]); y0=Math.min(y0,p[1]); x1=Math.max(x1,p[0]); y1=Math.max(y1,p[1]); }
-    list.push({id,d,pts,closed,half:pad,el:terrEl(d),sl:Math.max(.12,terrSl(d)),skin:terrSkin(d),box:[x0-pad,y0-pad,x1+pad,y1+pad],at:num(d.at)}); }
+    const cv=!!d.cv, el=cv?clamp(num(d.el,30),.5,30):terrEl(d);
+    list.push({id,d,pts,closed,half:pad,el,cv,all:cv&&el>=30,ro:clamp(num(d.ro,.6),0,1),seed:(hashStr(String(id))>>>0)%997,sl:Math.max(.12,terrSl(d)),skin:terrSkin(d),box:[x0-pad,y0-pad,x1+pad,y1+pad],at:num(d.at)}); }
   list.sort((a,b)=>a.at-b.at); terrCache={key,list}; return list; }
 function terrSd(P,x,y){ const q=P.pts; let best=1e9, inside=false;
   for(let i=0,j=q.length-1;i<q.length;j=i++){ const ax=q[j][0], ay=q[j][1], bx=q[i][0], by=q[i][1]; if(!P.closed&&i===0) continue;
     const dx=bx-ax, dy=by-ay, L=dx*dx+dy*dy, t=L?clamp(((x-ax)*dx+(y-ay)*dy)/L,0,1):0, ex=x-ax-dx*t, ey=y-ay-dy*t, dd=ex*ex+ey*ey; if(dd<best) best=dd;
     if(P.closed&&(ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax) inside=!inside; }
   best=Math.sqrt(best); return P.closed?(inside?best:-best):P.half-best; }
-function terrOne(P,x,y){ const b=P.box; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) return 0; const sd=terrSd(P,x,y); if(sd<=0) return 0; const t=Math.min(1,sd/P.sl); return P.el*t*t*(3-2*t); }
-function terrainZ(x,y){ const L=terrList(); if(!L.length) return 0; let z=0; for(const P of L) z+=terrOne(P,x,y); return z; }
-function terrainAt(x,y){ const L=terrList(); let top=null; for(const P of L){ const b=P.box; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) continue; if(terrSd(P,x,y)>0) top=P; } return top; }
+function terrOne(P,x,y){ const b=P.box; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) return 0; let sd=terrSd(P,x,y); if(sd<=0) return 0; const s=P.seed;
+  if(P.ro) sd-=terrFbm(x*.5+s,y*.5-s)*P.ro*Math.min(P.sl,2.5)*.8; if(sd<=0) return 0; // a ragged, natural outline instead of the drawn one
+  const t=Math.min(1,sd/P.sl), prof=t*t*(3-2*t); if(!P.ro) return P.el*prof;
+  return P.el*prof*(1+P.ro*((terrFbm(x*.27+s*1.7,y*.27+s)-.5)*1.5+(terrFbm(x*.9-s,y*.9+s*.3)-.5)*.45)); } // rolling rises and dips, plus small lumps
+function terrCarve(P,x,y){ const b=P.box; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) return 0; let sd=terrSd(P,x,y); if(sd<=0) return 0; sd-=terrFbm(x*1.4+P.seed,y*1.4)*.22*Math.min(1,P.closed?1:P.half*2); if(sd<=0) return 0;
+  const soft=P.closed?.5:Math.min(.6,P.half*.7), t=Math.min(1,sd/soft); return t*t*(3-2*t); } // 0..1: how much of the cut reaches here
+function terrainZ(x,y){ const L=terrList(); if(!L.length) return 0; let z=0; for(const P of L){ if(P.cv){ if(z>0){ const k=terrCarve(P,x,y); if(k>0) z=P.all?z*(1-k):Math.max(0,z-P.el*k); } } else z+=terrOne(P,x,y); } return z; }
+function terrainAt(x,y){ const L=terrList(); let top=null; for(const P of L){ if(P.cv) continue; const b=P.box; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) continue; if(terrSd(P,x,y)>0) top=P; } return top; }
 function terrBase(d){ if(!terrList().length) return 0; const b=drawBox(d); return terrainZ((b[0]+b[2])/2,(b[1]+b[3])/2); }
 function paintTerrain(g,d){ const path=drawPath(d), f=drawIsFill(d), sk=TERR_SKINS[terrSkin(d)], e=terrEl(d); g.save(); g.lineJoin=g.lineCap='round';
+  if(d.cv){ g.strokeStyle='rgba(20,14,10,.38)'; g.fillStyle='rgba(20,14,10,.3)'; if(f) g.fill(path); else { g.lineWidth=Math.max(.3,d.w); g.stroke(path); } g.restore(); return; }
   if(f){ g.fillStyle=hexA(sk.c,.55); g.fill(path); g.strokeStyle=e<0?'rgba(20,14,10,.75)':'rgba(255,255,255,.7)'; g.lineWidth=.08; g.setLineDash([.25,.18]); g.stroke(path); }
   else { g.strokeStyle=hexA(sk.c,.55); g.lineWidth=Math.max(.3,d.w); g.stroke(path); }
   g.setLineDash([]); const b=drawBox(d), cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2, fs=clamp(Math.min(b[2]-b[0],b[3]-b[1])*.22,.35,1.1), txt=(e<0?'▼ ':'▲ ')+Math.abs(Math.round(e*5))+' ft';
   g.font=`700 ${fs}px Inter,system-ui,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.lineWidth=fs*.18; g.strokeStyle='rgba(10,8,12,.8)'; g.strokeText(txt,cx,cy); g.fillStyle='#fff'; g.fillText(txt,cx,cy); g.restore(); }
-function terrainSection(sel){ const cur=sel||{el:num(ls.get('terrEl',2),2),sl:num(ls.get('terrSl',1.5),1.5),skin:ls.get('terrSkin','grass')}, e=terrEl(cur), s=terrSl(cur), k=terrSkin(cur);
-  const say=v=>v===0?'Level with the ground':`${Math.abs(v)} square${Math.abs(v)===1?'':'s'} ${v<0?'down':'up'} (${Math.abs(Math.round(v*5))} ft ${v<0?'deep':'high'})`, saySl=v=>v<=.15?'Sheer cliff':`Slopes over ${v} square${v===1?'':'s'} (${Math.round(v*5)} ft)`;
-  const hl=el('span',{class:'hint',style:'margin:4px 0 0',text:say(e)}), hs=el('input',{type:'range',min:'-6',max:'20',step:'0.5'}); hs.value=e;
-  hs.addEventListener('input',()=>{ const v=Math.round(num(hs.value,2)*2)/2; hl.textContent=say(v); if(!sel) ls.set('terrEl',v); });
-  hs.addEventListener('change',()=>{ if(sel){ const v=Math.round(num(hs.value,2)*2)/2; putSel(d=>d.tex==='terrain'?{...d,el:v}:d); fillEnv(); } });
-  const sl=el('span',{class:'hint',style:'margin:4px 0 0',text:saySl(s)}), ss=el('input',{type:'range',min:'0',max:'6',step:'0.25'}); ss.value=s;
-  ss.addEventListener('input',()=>{ const v=Math.round(num(ss.value,1.5)*4)/4; sl.textContent=saySl(v); if(!sel) ls.set('terrSl',v); });
-  ss.addEventListener('change',()=>{ if(sel){ const v=Math.round(num(ss.value,1.5)*4)/4; putSel(d=>d.tex==='terrain'?{...d,sl:v}:d); fillEnv(); } });
+const terrCarving=()=>ls.get('terrMode','raise')==='carve', terrCvDepth=()=>clamp(num(ls.get('terrCv',30),30),.5,30);
+function terrainSection(sel){ const carve=sel?!!sel.cv:terrCarving(), slider=(min,max,step,val,say,onSet)=>{ const lab=el('span',{class:'hint',style:'margin:4px 0 0',text:say(val)}), r=el('input',{type:'range',min:String(min),max:String(max),step:String(step)}); r.value=val; const rd=()=>Math.round(num(r.value,val)/step)*step;
+      r.addEventListener('input',()=>{ const v=+rd().toFixed(2); lab.textContent=say(v); if(!sel) onSet(v,false); }); r.addEventListener('change',()=>{ if(sel){ onSet(+rd().toFixed(2),true); fillEnv(); } }); return [r,lab]; };
+  const modeChips=sel?'':el('div',{class:'sec'},[el('label',{text:'What the brush does'}),el('div',{class:'chips'},[['raise','⛰ Raise or lower'],['carve','⛏ Carve away']].map(([k,l])=>el('button',{class:'chip'+((carve?'carve':'raise')===k?' on':''),text:l,onclick:()=>{ ls.set('terrMode',k); fillEnv(); }})))]);
+  if(carve){ const dv=sel?clamp(num(sel.el,30),.5,30):terrCvDepth(), sayD=v=>v>=20.5?'All the way down to the ground':`Cuts ${v} square${v===1?'':'s'} deep (${Math.round(v*5)} ft)`;
+    const [r,lab]=slider(.5,20.5,.5,dv>=30?20.5:dv,sayD,(v,isSel)=>{ const el2=v>=20.5?30:v; if(isSel) putSel(d=>d.tex==='terrain'&&d.cv?{...d,el:el2}:d); else ls.set('terrCv',el2); });
+    return el('div',{},[modeChips,sel?'':el('p',{class:'hint',style:'margin:0 0 10px',text:'Draw across a hill or mountain to cut into it: Pen or Line for gullies, paths and tunnels (the Width slider is the brush), or Fill area, Box or Circle to scoop out a whole chunk. It only cuts raised terrain, never the flat ground. The Erase tool carves too when you drag it over terrain.'}),
+      el('div',{class:'sec'},[el('label',{text:'Carve depth'}),r,lab])]); }
+  const cur=sel||{el:num(ls.get('terrEl',2),2),sl:num(ls.get('terrSl',3),3),ro:num(ls.get('terrRo',.6),.6),skin:ls.get('terrSkin','grass')}, k=terrSkin(cur);
+  const say=v=>v===0?'Level with the ground':`About ${Math.abs(v)} square${Math.abs(v)===1?'':'s'} ${v<0?'down':'up'} (${Math.abs(Math.round(v*5))} ft ${v<0?'deep':'high'})`, saySl=v=>v<=.15?'Sheer cliff':`Slopes over ${v} square${v===1?'':'s'} (${Math.round(v*5)} ft)`, sayRo=v=>v<=0?'Perfectly smooth and even':v<.35?'Gently uneven':v<.7?'Natural: rolling rises, dips and a ragged edge':'Rugged and craggy';
+  const [hs,hl]=slider(-6,20,.5,terrEl(cur),say,(v,isSel)=>{ if(isSel) putSel(d=>d.tex==='terrain'&&!d.cv?{...d,el:v}:d); else ls.set('terrEl',v); });
+  const [ss,sl]=slider(0,6,.25,terrSl(cur),saySl,(v,isSel)=>{ if(isSel) putSel(d=>d.tex==='terrain'&&!d.cv?{...d,sl:v}:d); else ls.set('terrSl',v); });
+  const [rs,rl]=slider(0,1,.05,clamp(num(cur.ro,.6),0,1),sayRo,(v,isSel)=>{ if(isSel) putSel(d=>d.tex==='terrain'&&!d.cv?{...d,ro:v}:d); else ls.set('terrRo',v); });
   const chips=el('div',{class:'chips'}); for(const n in TERR_SKINS) chips.append(el('button',{class:'chip'+(k===n?' on':''),onclick:()=>{ if(sel) putSel(d=>d.tex==='terrain'?{...d,skin:n}:d); else ls.set('terrSkin',n); fillEnv(); }},[el('span',{class:'texsw',style:`background:${TERR_SKINS[n].c}`}),document.createTextNode(TERR_SKINS[n].label)]));
-  return el('div',{},[sel?'':el('p',{class:'hint',style:'margin:0 0 10px',text:'Outline an area with Fill area, Box or Circle (or draw a ridge with Pen or Line), then set how far it rises or sinks. It shows in the 3D view; pieces, trees and objects stand on it.'}),
-    el('div',{class:'sec'},[el('label',{text:'Height'}),hs,hl]),el('div',{class:'sec'},[el('label',{text:'Edge'}),ss,sl]),el('div',{class:'sec'},[el('label',{text:'Surface'}),chips])]); }
+  return el('div',{},[modeChips,sel?'':el('p',{class:'hint',style:'margin:0 0 10px',text:'Outline an area with Fill area, Box or Circle (or draw a ridge with Pen or Line). The land rises from the edge toward the middle with natural rises and dips, so a box becomes a hill, not a block. It shows in the 3D view; pieces, trees and objects stand on it.'}),
+    el('div',{class:'sec'},[el('label',{text:'Height'}),hs,hl]),el('div',{class:'sec'},[el('label',{text:'Edge'}),ss,sl]),el('div',{class:'sec'},[el('label',{text:'Roughness'}),rs,rl]),el('div',{class:'sec'},[el('label',{text:'Surface'}),chips])]); }
 function terrTex(kind){ const T=G3.T; if(kind==='stone'||kind==='snow'){ const key='gnd:'+kind; if(G3.texCache.has(key)) return G3.texCache.get(key); const S=LOWFX?256:512, k=S/512, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), R=natRng(kind.length*91+3);
     const blot=(n,cols,r0,r1)=>{ for(let i=0;i<n;i++){ const x=R()*S, y=R()*S, r=(r0+R()*(r1-r0))*k, col=cols[R()*cols.length|0]; gndWrap(g,S,x,y,r,()=>{ const gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,col.replace('A','.55')); gr.addColorStop(1,col.replace('A','0')); g.fillStyle=gr; g.fillRect(x-r,y-r,r*2,r*2); }); } };
     if(kind==='stone'){ g.fillStyle='#7f8186'; g.fillRect(0,0,S,S); blot(60,['rgba(96,98,104,A)','rgba(150,150,152,A)','rgba(110,106,100,A)','rgba(70,72,78,A)'],30,110);
@@ -6166,26 +6183,29 @@ function terrTex(kind){ const T=G3.T; if(kind==='stone'||kind==='snow'){ const k
 function terrMat(kind,hid){ const T=G3.T, same=kind==='same'&&scatterGrid&&scatterGrid.cv, k='terr:'+(same?'same'+scatterKey:kind)+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k);
   let map; if(same){ map=new T.CanvasTexture(scatterGrid.cv); map.colorSpace=T.SRGBColorSpace; map.flipY=false; } else map=terrTex(kind==='same'?'grass':kind);
   const m=new T.MeshStandardMaterial({map,bumpMap:same||LOWFX?null:map,bumpScale:1.2,roughness:kind==='snow'?.6:1,vertexColors:true,side:T.DoubleSide,transparent:hid,opacity:hid?.6:1});
-  m.userData.gridU={value:.25}; m.onBeforeCompile=sh=>{ sh.uniforms.uGrid=m.userData.gridU;
-    sh.vertexShader='varying vec3 vTW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTW=(modelMatrix*vec4(position,1.0)).xyz;');
+  m.userData.gridU={value:.25}; m.userData.rockU={value:terrTex('stone')}; m.userData.tintU={value:new T.Color(...(kind==='sand'?[1.05,.92,.72]:kind==='stone'||kind==='snow'?[1,1,1.02]:[.86,.8,.72]))}; m.onBeforeCompile=sh=>{ sh.uniforms.uGrid=m.userData.gridU;
+    sh.uniforms.tRock=m.userData.rockU; sh.uniforms.uRockTint=m.userData.tintU;
+    sh.vertexShader='varying vec3 vTW; varying vec3 vTN; attribute float aEdge; varying float vEdge;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTW=(modelMatrix*vec4(position,1.0)).xyz; vTN=normalize(mat3(modelMatrix)*normal); vEdge=aEdge;');
+    sh.fragmentShader='varying vec3 vTN; varying float vEdge; uniform sampler2D tRock; uniform vec3 uRockTint;\nfloat tHs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\nfloat tVn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(tHs(i),tHs(i+vec2(1.0,0.0)),f.x),mix(tHs(i+vec2(0.0,1.0)),tHs(i+vec2(1.0,1.0)),f.x),f.y); }\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n if(vEdge<0.17){ float tDn=tHs(floor(vTW.xy*16.0))*0.55+tVn(vTW.xy*4.0)*0.45; if(smoothstep(0.035,0.17,vEdge)<=tDn) discard; }\n vec3 tAn=abs(normalize(vTN)); float tMv=tVn(vTW.xy*0.31)*0.6+tVn(vTW.xy*1.3+7.0)*0.4; diffuseColor.rgb*=0.8+0.4*tMv;\n float tSt=smoothstep(0.8,0.58,tAn.z+(tMv-0.5)*0.14); vec3 tRk=(texture2D(tRock,vTW.xz*0.3).rgb*tAn.y+texture2D(tRock,vTW.yz*0.3).rgb*tAn.x)/max(tAn.x+tAn.y,0.001); float tBand=0.85+0.3*tVn(vec2(vTW.z*3.0,vTW.x*0.4+vTW.y*0.4)); diffuseColor.rgb=mix(diffuseColor.rgb,tRk*uRockTint*tBand,tSt);');
     sh.fragmentShader='varying vec3 vTW; uniform float uGrid;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n vec2 tg=abs(fract(vTW.xy-0.5)-0.5)/max(fwidth(vTW.xy),vec2(0.0001)); float tl=1.0-min(min(tg.x,tg.y),1.0); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.02),tl*uGrid);'); };
-  m.customProgramCacheKey=()=>'terr'; G3.matCache.set(k,m); return m; }
+  m.customProgramCacheKey=()=>'terr4'; G3.matCache.set(k,m); return m; }
 function g3BuildTerrain(){ const T=G3.T; if(G3.terr){ G3.scene.remove(G3.terr); G3.terr.traverse(o=>o.geometry&&o.geometry.dispose()); } const grp=new T.Group(); G3.terr=grp; G3.scene.add(grp); G3.terrFog=[]; const L=terrList(); let n=0;
   if(G3.terrAux){ G3.scene.remove(G3.terrAux); G3.terrAux.traverse(o=>o.geometry&&o.geometry.dispose()); } const aux=new T.Group(); G3.terrAux=aux; G3.scene.add(aux);
   if(L.length){ // cut the ground open exactly along each outline, and give the flat ground a depth so pits can't be seen through it
     G3.maskMat=G3.maskMat||new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false,side:T.DoubleSide,stencilWrite:true,stencilRef:1,stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.ReplaceStencilOp,stencilZFail:T.ReplaceStencilOp});
     G3.floorMat=G3.floorMat||new T.MeshBasicMaterial({colorWrite:false,depthWrite:true,side:T.DoubleSide,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc});
-    for(const P of L){ const mk=new T.Mesh(gndGeo(P.d),G3.maskMat); mk.renderOrder=-7; mk.frustumCulled=false; aux.add(mk); }
     const B=G3.bounds||[-50,-50,90,70], fl=new T.Mesh(new T.PlaneGeometry(1,1),G3.floorMat); fl.scale.set(4000,4000,1); fl.position.set(0,0,-.1); fl.renderOrder=-6; fl.frustumCulled=false; aux.add(fl); }
-  for(const P of L){ const b=P.box, area=Math.max(.01,(b[2]-b[0])*(b[3]-b[1])), step=Math.max(LOWFX?.25:.2,Math.sqrt(area/(LOWFX?3500:9000))), i0=Math.floor(b[0]/step)-1, j0=Math.floor(b[1]/step)-1, nx=Math.ceil(b[2]/step)+1-i0, ny=Math.ceil(b[3]/step)+1-j0;
-    const own=new Float32Array((nx+1)*(ny+1)), zs=new Float32Array((nx+1)*(ny+1)); for(let j=0;j<=ny;j++) for(let i=0;i<=nx;i++){ const x=(i0+i)*step, y=(j0+j)*step, k=j*(nx+1)+i; own[k]=terrSd(P,x,y); zs[k]=terrainZ(x,y); }
-    const pos=[], uv=[], idx=[], vid=new Int32Array((nx+1)*(ny+1)).fill(-1), sg=P.skin==='same'&&scatterGrid, vert=k=>{ if(vid[k]>=0) return vid[k]; const i=k%(nx+1), j=(k-i)/(nx+1), x=(i0+i)*step, y=(j0+j)*step; pos.push(x,-y,zs[k]);
+  for(const P of L){ if(P.cv) continue; const b=P.box, area=Math.max(.01,(b[2]-b[0])*(b[3]-b[1])), step=Math.max(LOWFX?.25:.2,Math.sqrt(area/(LOWFX?3500:9000))), i0=Math.floor(b[0]/step)-1, j0=Math.floor(b[1]/step)-1, nx=Math.ceil(b[2]/step)+1-i0, ny=Math.ceil(b[3]/step)+1-j0;
+    const own=new Float32Array((nx+1)*(ny+1)), zs=new Float32Array((nx+1)*(ny+1)); for(let j=0;j<=ny;j++) for(let i=0;i<=nx;i++){ const x=(i0+i)*step, y=(j0+j)*step, k=j*(nx+1)+i; own[k]=Math.abs(terrOne(P,x,y)); zs[k]=terrainZ(x,y); }
+    const pos=[], uv=[], idx=[], midx=[], edge=[], vid=new Int32Array((nx+1)*(ny+1)).fill(-1), sg=P.skin==='same'&&scatterGrid, vert=k=>{ if(vid[k]>=0) return vid[k]; const i=k%(nx+1), j=(k-i)/(nx+1), x=(i0+i)*step, y=(j0+j)*step; pos.push(x,-y,zs[k]); edge.push(own[k]);
         if(sg) uv.push((x-sg.x0)*sg.R/sg.W,(y-sg.y0)*sg.R/sg.H); else uv.push(x/4,-y/4); return vid[k]=pos.length/3-1; };
-    for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const a=j*(nx+1)+i, bb=a+1, c=a+nx+1, dd=c+1; if(own[a]<=0&&own[bb]<=0&&own[c]<=0&&own[dd]<=0) continue; const A=vert(a), B=vert(bb), C=vert(c), D=vert(dd); idx.push(A,C,B,B,C,D); }
-    if(!idx.length) continue; const geo=new T.BufferGeometry(); geo.setAttribute('position',new T.Float32BufferAttribute(pos,3)); geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const nn=geo.attributes.normal, col=new Float32Array(pos.length), rock=P.skin==='stone'||P.skin==='snow'?[.62,.62,.66]:[.5,.44,.38]; for(let v=0;v<nn.count;v++){ const st=clamp((1-Math.abs(nn.getZ(v))-.18)/.45,0,1), dp=pos[v*3+2]<0?clamp(1+pos[v*3+2]*.06,.55,1):1; col[v*3]=(1+(rock[0]-1)*st)*dp; col[v*3+1]=(1+(rock[1]-1)*st)*dp; col[v*3+2]=(1+(rock[2]-1)*st)*dp; }
+    for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const a=j*(nx+1)+i, bb=a+1, c=a+nx+1, dd=c+1; if(own[a]<=1e-4&&own[bb]<=1e-4&&own[c]<=1e-4&&own[dd]<=1e-4) continue; const A=vert(a), B=vert(bb), C=vert(c), D=vert(dd); idx.push(A,C,B,B,C,D); if(own[a]>.16&&own[bb]>.16&&own[c]>.16&&own[dd]>.16&&zs[a]<-.05&&zs[bb]<-.05&&zs[c]<-.05&&zs[dd]<-.05) midx.push(A,C,B,B,C,D); } // only pits open the ground; hills simply sit on it
+    if(!idx.length) continue; { const flat=new Float32Array(pos.length); for(let v=0;v<pos.length;v+=3){ flat[v]=pos[v]; flat[v+1]=pos[v+1]; } const mg=new T.BufferGeometry(); mg.setAttribute('position',new T.BufferAttribute(flat,3)); mg.setIndex(midx); if(!midx.length) mg.setDrawRange(0,0); const mk=new T.Mesh(mg,G3.maskMat); mk.renderOrder=-7; mk.frustumCulled=false; G3.terrAux.add(mk); }
+    const geo=new T.BufferGeometry(); geo.setAttribute('position',new T.Float32BufferAttribute(pos,3)); geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2)); geo.setAttribute('aEdge',new T.Float32BufferAttribute(edge,1)); geo.setIndex(idx); geo.computeVertexNormals();
+    const nn=geo.attributes.normal, col=new Float32Array(pos.length), rock=P.skin==='stone'||P.skin==='snow'?[.62,.62,.66]:[.5,.44,.38]; for(let v=0;v<nn.count;v++){ const st=0, dp=pos[v*3+2]<0?clamp(1+pos[v*3+2]*.06,.55,1):1; col[v*3]=(1+(rock[0]-1)*st)*dp; col[v*3+1]=(1+(rock[1]-1)*st)*dp; col[v*3+2]=(1+(rock[2]-1)*st)*dp; }
     geo.setAttribute('color',new T.BufferAttribute(col,3));
-    const m=new T.Mesh(geo,terrMat(P.skin,!!P.d.hid)); m.castShadow=m.receiveShadow=true; m.renderOrder=-5+n*.001; m.position.z=.006+(n++)*.0015; grp.add(m); G3.terrFog.push({o:m,box:b}); } }
+    if(!G3.terrDepth){ G3.terrDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide}); G3.terrDepth.onBeforeCompile=sh=>{ sh.vertexShader='attribute float aEdge; varying float vEdge;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vEdge=aEdge;'); sh.fragmentShader='varying float vEdge;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(vEdge<0.2) discard;'); }; G3.terrDepth.customProgramCacheKey=()=>'terrd'; }
+    const m=new T.Mesh(geo,terrMat(P.skin,!!P.d.hid)); m.customDepthMaterial=G3.terrDepth; m.castShadow=m.receiveShadow=true; m.renderOrder=-5+n*.001; m.position.z=.006+(n++)*.0015; grp.add(m); G3.terrFog.push({o:m,box:b}); } }
 
 /* ---------------- 3D engine: fog of war drawn over the 3D ground, so ground never has to vanish with it ---------------- */
 function g3Fog(){ const T=G3.T, on=!!game.fog, dm=on&&seeThrough(), key=[fogVer,on?1:0,dm?1:0,drawSeqN,(G3.bounds||[]).join(',')].join('|'); if(key===G3.fogKey) return; G3.fogKey=key;
