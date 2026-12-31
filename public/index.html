@@ -2530,7 +2530,7 @@ function drawMove(e,c){
 function drawUp(cancel){
   const a=drawAct; drawAct=null; if(!a){ return; }
   if(a.move){ if(!cancel&&(a.dx||a.dy)){ grouped(()=>{ const carry=new Set(a.ids.filter(i=>{ const d=draws.get(i); return d&&(d.kind==='obj'||d.tex==='stairs'); }));
-      if(carry.size){ const moving=[]; for(const [tid,t] of tokens){ if(!canEdit(t)) continue; const dk=standAt(num(t.x),num(t.y),tokW(t),tokH(t)); if(dk.by&&carry.has(dk.by)) moving.push(tid); }
+      if(carry.size){ const moving=[]; for(const [tid,t] of tokens){ if(!canEdit(t)) continue; const dk=tokStand(tid,t,num(t.x),num(t.y)); if(dk.by&&carry.has(dk.by)) moving.push(tid); }
         const ridingOne=new Set(); for(const tid of moving) for(const r of riders(tid)) ridingOne.add(r); // riders come along with their mount
         for(const tid of moving){ if(ridingOne.has(tid)) continue; const t=tokens.get(tid); saveToken(tid,{x:Math.round((num(t.x)+a.dx)*100)/100,y:Math.round((num(t.y)+a.dy)*100)/100}); } }
       for(const i of a.ids){ const d=draws.get(i); if(d&&canEditDraw(d)) putDraw(i,{...d,pts:d.pts.map((v,k)=>Math.round((v+(k%2?a.dy:a.dx))*100)/100)}); } }); } else renderDraws(); return; }
@@ -2541,7 +2541,7 @@ function drawUp(cancel){
   else if(d.kind!=='obj'&&Math.abs(q[2]-q[0])<.05&&Math.abs(q[3]-q[1])<.05){ renderDraws(); return; } // just a tap
   const nid='d'+rid(); grouped(()=>{ putDraw(nid,d); for(const id of coveredBy(d,nid)) delDraw(id); });
 }
-window.__drawCount=()=>draws.size; window.__g3=()=>G3; window.__cast=(m)=>playCast(m,false,false); window.__scatter=()=>{ const c={}; for(const i of (scatter||[])) c[i.k]=(c[i.k]||0)+1; return c; }; window.__draws=()=>[...draws.values()].map(d=>[d.kind,d.obj||d.tex,d.pts.slice(0,4),d.open?'open':'',d.lock?'lock':'']); // for tests
+window.__drawCount=()=>draws.size; window.__at=(x,y,z=0)=>{ const r=vp.getBoundingClientRect(), v=new G3.T.Vector3(x,-y,z).project(G3.camera); return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]; }; window.__tok=id=>{ const t=tokens.get(id), p=t&&curPos(id,t); return t&&{x:p.x,y:p.y,sx:t.x,sy:t.y,alt:t.alt,lift:els.get(id)&&parseFloat(els.get(id).style.getPropertyValue('--lift'))/game.cell}; }; window.__g3=()=>G3; window.__cast=(m)=>playCast(m,false,false); window.__scatter=()=>{ const c={}; for(const i of (scatter||[])) c[i.k]=(c[i.k]||0)+1; return c; }; window.__draws=()=>[...draws.values()].map(d=>[d.kind,d.obj||d.tex,d.pts.slice(0,4),d.open?'open':'',d.lock?'lock':'']); // for tests
 function coversOthers(d){ return d.tex!=='terrain'&&d.kind!=='obj'&&d.tex!=='ink'&&d.tex!=='stairs'&&d.kind!=='text'&&!STAMP_TEX[d.tex]; }
 function coveredBy(nd,nid){ // older drawings the new paint hides completely (maps never count)
   if(!coversOthers(nd)) return [];
@@ -2768,12 +2768,60 @@ function pickTok(e){ // the token under the pointer, looking through see-through
 }
 function mountAt(id,x,y){ // the smallest token under this one's center that can carry it
   const t=tokens.get(id), z=tokW(t), cx=x+z/2, cy=y+tokH(t)/2; let best=null, area=1e9;
-  for(const [cid,c] of tokens){ if(cid===id||carries(id,cid)||hiddenFromMe(c)) continue;
+  for(const [cid,c] of tokens){ if(cid===id||carries(id,cid)||hiddenFromMe(c)) continue; if(t.on!==cid&&(num(t.alt)>0||flyZ(cid,c)!=null)) continue; // flying past isn't climbing on
     const cz=clamp(num(c.size,1),0.25,20); if(!(cz>z||c.mount===true)) continue;
     const R=tokRectSq(cid,c); // only the picture itself, not the empty square around a long boat
     if(cx>=R.x&&cx<=R.x+R.w&&cy>=R.y&&cy<=R.y+R.h&&R.w*R.h<area){ best=cid; area=R.w*R.h; } }
   return best;
 }
+/* ---------------- Flying: t.alt is feet above the land under it, so it rises over hills with you, but stays level over ships and other objects.
+   t.altB is how far above the land it took off from (a ship's deck, a table), in squares ---------------- */
+const FLY_MAX=300;
+function landUnder(t,x,y){ if(!terrList().length) return 0; const w=tokW(t), h=tokH(t); let z=-99; for(const [a,b] of [[.5,.5],[.5,.9],[.2,.6],[.8,.6],[.5,.15]]) z=Math.max(z,terrainZ(x+w*a,y+h*b)); return z; }
+function flyZ(id,t,d=0,at){ const c=t&&t.on&&d<6&&tokens.get(t.on); if(c) return flyZ(t.on,c,d+1); if(!(num(t&&t.alt)>0)) return null; const p=at||curPos(id,t); return landUnder(t,p.x,p.y)+num(t.altB)+clamp(num(t.alt),0,FLY_MAX)/5; } // riders are as high as what carries them
+function flyFt(id,t,d=0){ const c=t&&t.on&&d<6&&tokens.get(t.on); return c?flyFt(t.on,c,d+1):Math.round(num(t&&t.alt)); }
+function tokStand(id,t,x,y){ const g=(terrList().length||draws.size)?standAt(x,y,tokW(t),tokH(t)):{z:0,by:null}, f=flyZ(id,t,0,{x,y}), up=f!=null&&f>g.z+.02; return {g:g.z,z:up?f:g.z,by:up?null:g.by,up}; }
+function setAlt(id,ft){ const t=tokens.get(id); if(!t||!canEdit(t)) return; ft=clamp(Math.round(num(ft)/5)*5,0,FLY_MAX); const was=num(t.alt), nm=String(t.name||'Token').slice(0,24);
+  if(ft>0&&was<=0){ const g=standAt(num(t.x),num(t.y),tokW(t),tokH(t)).z-landUnder(t,num(t.x),num(t.y)); saveToken(id,{alt:ft,altB:Math.round(Math.max(0,g)*100)/100}); toast(`🪽 ${nm} takes off`); } else if(ft!==was){ saveToken(id,{alt:ft}); if(!ft) toast(`${nm} lands`); } }
+function flyerAt(x,y){ let best=null; for(const [id,t] of tokens){ if(flyZ(id,t)==null||hiddenFromMe(t)||tokLook(t).includes('x')) continue; const p=curPos(id,t); if(x<p.x||x>p.x+tokW(t)||y<p.y||y>p.y+tokH(t)) continue; const s=tokStand(id,t,p.x,p.y); if(s.up&&(!best||s.z>best.z)) best={z:s.z,ft:flyFt(id,t)}; } return best; }
+function rulerDz(a,b){ const A=flyerAt(a.x,a.y), B=flyerAt(b.x,b.y); if(!A&&!B) return 0; const g=(F,p)=>F?F.z:deckAt(p.x,p.y).z; return Math.abs(g(A,a)-g(B,b)); } // only counts height when somebody is in the air
+function fillFly(u,t){ const box=u.fly; if(!box||box.contains(document.activeElement)&&document.activeElement.type==='range'&&box.dataset.hold) return; box.textContent=''; const id=u.id, can=canEdit(t), c=t.on&&tokens.get(t.on), ft=flyFt(id,t);
+  if(!can&&!ft) return; box.append(el('label',{text:'Flying'}));
+  if(c){ box.append(el('p',{class:'hint',style:'margin:0',text:ft?`${ft} ft up with ${String(c.name||'its mount').slice(0,24)}.`:`Flies when ${String(c.name||'its mount').slice(0,24)} does. Get off first to fly on its own.`})); return; }
+  const say=v=>v?`🪽 ${v} ft up`:'On the ground', lab=el('div',{style:'font-weight:700;margin:0 0 4px',text:say(ft)}); box.append(lab); if(!can) return;
+  const sl=el('input',{type:'range',min:'0',max:String(Math.max(120,Math.ceil(ft/60)*60)),step:'5','aria-label':'Height in feet'}); sl.value=ft; let tm=0; const put=()=>{ clearTimeout(tm); tm=0; setAlt(id,num(sl.value)); };
+  sl.addEventListener('input',()=>{ box.dataset.hold='1'; lab.textContent=say(num(sl.value)); if(!tm) tm=setTimeout(put,140); }); sl.addEventListener('change',()=>{ delete box.dataset.hold; put(); fillToken(); });
+  box.append(sl,el('div',{class:'chips',style:'margin-top:6px'},[['Land',0],['Hover',5],['10 ft',10],['30 ft',30],['60 ft',60],['120 ft',120]].map(([l,v])=>el('button',{class:'chip'+(ft===v?' on':''),text:l,onclick:()=>{ delete box.dataset.hold; setAlt(id,v); fillToken(); }}))),
+    el('p',{class:'hint',style:'margin:4px 0 0',text:'Keeps this height above the land, up and down hills. Over ships it stays level. High enough and it passes over walls and arches; low enough and it goes through the doorway.'})); }
+/* ---------------- Walls and closed doors stop players' tokens. The DM can move anything anywhere ---------------- */
+const isDoorObj=d=>d.kind==='obj'&&(OBJS[d.obj]||{}).group==='Doors';
+function wallGaps(x0,y0,x1,y1,th){ // where doors and archways open this stretch of wall: [from, to, how high the opening is, the door]
+  const L=Math.hypot(x1-x0,y1-y0), gaps=[]; if(L<.01) return gaps; const ux=(x1-x0)/L, uy=(y1-y0)/L;
+  for(const d of draws.values()){ if(!isDoorObj(d)||(d.hid&&!amDM())) continue; const F=objFrame(d), dx=F.ax-x0, dy=F.ay-y0, t=dx*ux+dy*uy; if(Math.abs(dy*ux-dx*uy)>th/2+.35*F.s||Math.abs(F.rx*ux+F.ry*uy)<.8) continue;
+    const hw=(d.obj==='arch'?.5:.45)*F.s, a=Math.max(0,t-hw), b=Math.min(L,t+hw); if(b-a>.02) gaps.push([a,b,(d.obj==='arch'?1.8:1.58)*F.s*objHk(d),d]); }
+  return gaps.sort((a,b)=>a[0]-b[0]); }
+const wallTh=d=>Math.max(.15,d.fill&&d.kind!=='line'?.25:num(d.w,.4));
+let blockC={k:'',l:[]};
+function blockers(){ const k=drawSeqN+'|'+draws.size+'|'+(amDM()?1:0); if(blockC.k===k) return blockC.l; const out=[], add=(x0,y0,x1,y1,half,lo,hi,door)=>{ if(Math.hypot(x1-x0,y1-y0)>.01) out.push({x0,y0,x1,y1,half,lo,hi,door}); };
+  for(const d of draws.values()){ if(d.hid&&!amDM()) continue;
+    if(isWall(d)){ const th=wallTh(d), base=terrBase(d), hi=base+wallHOf(d); for(const [a,b,c,e] of wallSegs(d)){ const L=Math.hypot(c-a,e-b)||1, ux=(c-a)/L, uy=(e-b)/L, P=(p,q,lo)=>{ if(q-p>.01) add(a+ux*p,b+uy*p,a+ux*q,b+uy*q,th/2,lo,hi); }; let at=0; for(const [p,q,z] of wallGaps(a,b,c,e,th)){ if(q<=at) continue; P(at,p,-99); if(base+z<hi-.05) P(Math.max(at,p),q,base+z); at=q; } P(at,L,-99); } }
+    else if(d.kind==='obj'&&d.obj==='door'&&!d.open){ const F=objFrame(d), h=.5*F.s; add(F.ax-F.rx*h,F.ay-F.ry*h,F.ax+F.rx*h,F.ay+F.ry*h,.05,-99,terrainZ(F.ax,F.ay)+1.7*F.s*objHk(d),d); } }
+  blockC={k,l:out}; return out; }
+const segCross=(ax,ay,bx,by,s)=>{ const o=(px,py,qx,qy,x,y)=>(qx-px)*(y-py)-(qy-py)*(x-px), a=o(s.x0,s.y0,s.x1,s.y1,ax,ay), b=o(s.x0,s.y0,s.x1,s.y1,bx,by); return a*b<0&&o(ax,ay,bx,by,s.x0,s.y0)*o(ax,ay,bx,by,s.x1,s.y1)<=0; };
+function segNear(x,y,s){ const dx=s.x1-s.x0, dy=s.y1-s.y0, L=dx*dx+dy*dy, t=((x-s.x0)*dx+(y-s.y0)*dy)/L, k=clamp(t,0,1); return {d:Math.hypot(x-s.x0-dx*k,y-s.y0-dy*k),mid:t>0&&t<1}; }
+// what stops one small step of a middle point from a to b with its feet at height z: the wall or door, or null
+function stepBlock(ax,ay,bx,by,z,rad){ for(const s of blockers()){ if(z>=s.hi-.05||z<s.lo-.2) continue; const m=1.2; if(Math.max(ax,bx)<Math.min(s.x0,s.x1)-m||Math.min(ax,bx)>Math.max(s.x0,s.x1)+m||Math.max(ay,by)<Math.min(s.y0,s.y1)-m||Math.min(ay,by)>Math.max(s.y0,s.y1)+m) continue;
+    if(segCross(ax,ay,bx,by,s)) return s; const n=segNear(bx,by,s); if(n.d<(n.mid?s.half+rad:.06)&&n.d<segNear(ax,ay,s).d-1e-6) return s; } return null; }
+const pathBlock=(ax,ay,bx,by,z)=>{ for(const s of blockers()) if(!(z>=s.hi-.05||z<s.lo-.2)&&segCross(ax,ay,bx,by,s)) return s; return null; };
+const feetZ=(id,t,x,y)=>tokStand(id,t,x,y).z;
+function walkTo(id,t,from,to){ // follow the finger, but slide along walls instead of going through them
+  const w=tokW(t)/2, h=tokH(t)/2, rad=Math.min(.27,w*.54); let x=from.x+w, y=from.y+h, hit=null; const tx=to.x+w, ty=to.y+h, st=.09;
+  for(let n=0;n<900;n++){ const dx=tx-x, dy=ty-y, L=Math.hypot(dx,dy); if(L<.002) break; const k=Math.min(1,st/L), sx=dx*k, sy=dy*k, z=feetZ(id,t,x-w,y-h), s=stepBlock(x,y,x+sx,y+sy,z,rad); if(!s){ x+=sx; y+=sy; continue; } hit=s;
+    const wl=Math.hypot(s.x1-s.x0,s.y1-s.y0), ux=(s.x1-s.x0)/wl, uy=(s.y1-s.y0)/wl, p=dx*ux+dy*uy, q=Math.min(st,Math.abs(p))*Math.sign(p); if(Math.abs(q)<.004||stepBlock(x,y,x+ux*q,y+uy*q,z,rad)) break; x+=ux*q; y+=uy*q; }
+  return {x:x-w,y:y-h,hit}; }
+function settle(id,t,x,y,st){ // the closest whole square it can really reach from where it is
+  const w=tokW(t)/2, h=tokH(t)/2, z=feetZ(id,t,x,y), X=Math.round(x/st)*st, Y=Math.round(y/st)*st, L=[]; for(const i of [-st,0,st]) for(const j of [-st,0,st]) L.push([X+i,Y+j,Math.hypot(X+i-x,Y+j-y)]); L.sort((a,b)=>a[2]-b[2]);
+  for(const q of L) if(!pathBlock(x+w,y+h,q[0]+w,q[1]+h,z)&&!blockers().some(s=>z<s.hi-.05&&z>=s.lo-.2&&segNear(q[0]+w,q[1]+h,s).d<.05)) return {x:q[0],y:q[1]}; return {x,y}; }
 const rideWord=c=>/boat|ship|raft|canoe|wagon|cart|carriage|ship|vessel|skiff|barge/i.test(String(c&&c.name||''))?['boarded','got off']:['is riding','got off'];
 function initials(n){ n=String(n||'').trim(); if(!n) return '?'; const p=n.split(/\s+/); return (p.length>1?p[0][0]+p[1][0]:n.slice(0,2)).toUpperCase(); }
 let inDoRender=false;
@@ -2812,7 +2860,7 @@ function doRender0(){
     const fit=rect?null:tokFit(t), fw=fit?fit.w*sz:sz, fh=fit?fit.h*sz:szh;
     e.style.width=fw+'px'; e.style.height=fh+'px';
     e.style.left=(game.offX+p.x*c+(fit?fit.x*sz:0))+'px'; e.style.top=(game.offY+p.y*c+(fit?fit.y*sz:0))+'px';
-    { const dk=cam.tilt&&draws.size?standAt(p.x,p.y,size,tokH(t)):{z:0,by:null}; e.style.setProperty('--lift',(dk.z*c)+'px'); e.dataset.on=dk.by||''; }
+    { const dk=tokStand(id,t,p.x,p.y); e.style.setProperty('--lift',(dk.z*c)+'px'); e.dataset.on=dk.by||''; e._g=dk.g; e._up=dk.up; }
     e.style.setProperty('--c',okColor(t.color)?t.color:'#7f8c8d'); e.style.setProperty('--u',Math.min(sz,szh)+'px');
     const face=e.children[0], hp=e.children[1], badge=e.children[2], lbl=e.children[3], dist=e.children[4];
     drawFx(e.children[5],t,sz,c);
@@ -2982,7 +3030,8 @@ vp.addEventListener('pointermove',e=>{
     const dx=e.clientX-localDrag.sx, dy=e.clientY-localDrag.sy;
     if(!localDrag.moved&&Math.hypot(dx,dy)>6) localDrag.moved=true;
     if(localDrag.moved){
-      localDrag.x=localDrag.ox+dx/(view.s*game.cell); localDrag.y=localDrag.oy+dy/(view.s*game.cell);
+      const to={x:localDrag.ox+dx/(view.s*game.cell),y:localDrag.oy+dy/(view.s*game.cell)}, dt=tokens.get(localDrag.id);
+      if(amDM()||!dt||!blockers().length) Object.assign(localDrag,to); else { const q=walkTo(localDrag.id,dt,localDrag,to); localDrag.x=q.x; localDrag.y=q.y; const dr=q.hit&&q.hit.door; if(dr&&localDrag.told!==dr){ localDrag.told=dr; toast(dr.lock?'🔒 That door is locked.':'🚪 That door is closed. Tap it to open it.'); } }
       sendDrag(localDrag.id,localDrag.x,localDrag.y);
       render();
     }
@@ -3082,12 +3131,13 @@ function finishDrag(cancel){
   if(cancel){ render(); return; }
   if(multi.size>1&&multi.has(d.id)){ // move the whole group by the same amount
     let dx=d.x-d.ox, dy=d.y-d.oy; if(snapFor(tokens.get(d.id))){ dx=Math.round(dx); dy=Math.round(dy); }
-    const ids=[...multi].filter(id=>{ const t=tokens.get(id); return t&&canEdit(t)&&!(t.on&&multi.has(t.on)); });
+    let ids=[...multi].filter(id=>{ const t=tokens.get(id); return t&&canEdit(t)&&!(t.on&&multi.has(t.on)); });
+    if(!amDM()){ const n=ids.length; ids=ids.filter(id=>{ const t=tokens.get(id), x=num(t.x)+tokW(t)/2, y=num(t.y)+tokH(t)/2; return id===d.id?!pathBlock(d.x+tokW(t)/2,d.y+tokH(t)/2,x+dx,y+dy,feetZ(id,t,num(t.x),num(t.y))):!pathBlock(x,y,x+dx,y+dy,feetZ(id,t,num(t.x),num(t.y))); }); if(ids.length<n) toast('🧱 A wall or closed door stopped '+(n-ids.length===1?'one of them':n-ids.length+' of them')); }
     grouped(()=>{ for(const id of ids){ const t=tokens.get(id); saveToken(id,{x:Math.round((num(t.x)+(id===d.id?0:0)+dx)*1000)/1000,y:Math.round((num(t.y)+dy)*1000)/1000}); } });
     render(); return;
   }
   let x=d.x,y=d.y;
-  if(snapFor(tokens.get(d.id))){ const t=tokens.get(d.id); const s=num(t&&t.size,1); if(s<1){ x=Math.round(x*2)/2; y=Math.round(y*2)/2; } else { x=Math.round(x); y=Math.round(y); } }
+  if(snapFor(tokens.get(d.id))){ const t=tokens.get(d.id); const s=num(t&&t.size,1); if(s<1){ x=Math.round(x*2)/2; y=Math.round(y*2)/2; } else { x=Math.round(x); y=Math.round(y); } if(!amDM()&&t&&blockers().length) ({x,y}=settle(d.id,t,d.x,d.y,s<1?.5:1)); }
   x=Math.round(x*1000)/1000; y=Math.round(y*1000)/1000;
   const t=tokens.get(d.id), was=t&&t.on&&tokens.has(t.on)?t.on:null, now=t?mountAt(d.id,x,y):null, patch={x,y};
   if(now!==was) patch.on=now;
@@ -3132,19 +3182,24 @@ document.addEventListener('keydown',e=>{ if((e.key!=='ArrowUp'&&e.key!=='ArrowDo
 document.addEventListener('keyup',e=>{ if(e.key==='ArrowUp'||e.key==='ArrowDown') tiltStop(); }); window.addEventListener('blur',tiltStop);
 window.addEventListener('resize',()=>{ if(!fitted) fit(); });
 
+/* ---------------- Stay on the newest version: refresh by itself when nothing is going on ---------------- */
+let verTag='', verNew=false, lastTouch=Date.now(); for(const ev of ['pointerdown','keydown','wheel']) addEventListener(ev,()=>{ lastTouch=Date.now(); },{capture:true,passive:true});
+async function verCheck(){ try{ const r=await fetch('/',{method:'HEAD',cache:'no-store'}), t=r.ok?(r.headers.get('etag')||r.headers.get('last-modified')||'').replace(/^W\//,''):''; if(!t) return; if(!verTag) verTag=t; else if(t!==verTag) verNew=true; }catch(_){} }
+const verIdle=()=>Date.now()-lastTouch>12000&&!localDrag&&!mapDrag&&!drawAct&&!placer&&!pov&&!sheetId&&!mode&&!castAim&&!measuring&&!lassoOn&&!ptrs.size&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName);
+setTimeout(verCheck,1500); setInterval(verCheck,120000); setInterval(()=>{ if(verNew&&(document.hidden||verIdle())) location.reload(); },3000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) verCheck(); });
 /* ---------------- measuring: drag anywhere for distance; everyone sees your ruler ---------------- */
 let measuring=false, myRuler=null, rulerSendT=0, mShape=ls.get('mshape','line'), mRule='five'; // every square is 5 ft, diagonals too (the D&D 5e default)
 const rulers=new Map(); // who -> {a,b,s,r,color,name,el,timer}
 const RULES={five:'5 ft diagonals',alt:'5-10-5',exact:'Exact'};
-function rulerFeet(a,b,rule){ const dx=Math.abs(b.x-a.x), dy=Math.abs(b.y-a.y);
-  if(rule==='exact') return Math.round(Math.hypot(dx,dy)*5); const lo=Math.min(dx,dy), hi=Math.max(dx,dy);
+function rulerFeet(a,b,rule,dz=0){ const dx=Math.abs(b.x-a.x), dy=Math.abs(b.y-a.y);
+  if(rule==='exact') return Math.round(Math.hypot(dx,dy,dz)*5); const [hi,lo]=[dx,dy,dz].sort((p,q)=>q-p);
   if(rule==='alt'){ const d=Math.round(lo), st=hi-lo; return Math.round((st+d+Math.floor(d/2))*5); } return Math.round(hi*5); }
 function rulerPoint(c){ return snap?{x:Math.floor(c.x)+.5,y:Math.floor(c.y)+.5}:{x:c.x,y:c.y}; }
 function drawRuler(key,r){
   let R=rulers.get(key); if(!R){ R={el:el('div',{class:'ruler'})}; rulers.set(key,R); fx.append(R.el); }
   const fresh=Object.keys(r).length>0; Object.assign(R,r); if(fresh){ clearTimeout(R.timer); R.dying=false; R.el.classList.remove('fade'); } // a plain redraw (zoom) never revives one that's going away
   const c=game.cell, A={x:game.offX+R.a.x*c,y:game.offY+R.a.y*c}, B={x:game.offX+R.b.x*c,y:game.offY+R.b.y*c}, col=okColor(R.color)?R.color:'#e3ae55', w=Math.max(2,3/view.s);
-  const ft=rulerFeet(R.a,R.b,R.r), sq=Math.round(Math.max(Math.abs(R.b.x-R.a.x),Math.abs(R.b.y-R.a.y))*10)/10, rad=Math.hypot(B.x-A.x,B.y-A.y);
+  const dz=rulerDz(R.a,R.b), ft=rulerFeet(R.a,R.b,R.r,dz), sq=Math.round(Math.max(Math.abs(R.b.x-R.a.x),Math.abs(R.b.y-R.a.y))*10)/10, rad=Math.hypot(B.x-A.x,B.y-A.y);
   R.el.style.setProperty('--rc',col);
   R.el.innerHTML=`<svg width="1" height="1">${R.s==='circle'?`<circle cx="${A.x}" cy="${A.y}" r="${rad}" fill="${hexA(col,.14)}" stroke="${col}" stroke-width="${w}" stroke-dasharray="${w*3} ${w*2}"/>`:''}
     <line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="rgba(0,0,0,.6)" stroke-width="${w*2.2}" stroke-linecap="round"/>
@@ -3155,7 +3210,7 @@ function drawRuler(key,r){
   if(own){ lockEl=el('button',{class:'rlock',title:R.pinned?'Unlock — remove this ruler':'Lock — keep this ruler on the map',text:R.pinned?'🔒':'🔓 Lock'});
     lockEl.addEventListener('pointerup',e=>{ e.stopPropagation(); e.preventDefault(); if(R.pinned) unpinRuler(key); else pinRuler(); }); } // on finger lift: works on iPad after a drag too
   else if(R.pinned) lockEl=el('span',{class:'rlock ro',text:'🔒'});
-  const lab=el('div',{class:'rlab'+(R.pinned?' pinned':'')},[el('div',{class:'rtop'},[document.createTextNode((R.s==='circle'?'radius ':'')+ft+' ft'),lockEl]),el('small',{text:(R.name?R.name+' · ':'')+(R.r==='exact'?'':sq+' sq · ')+RULES[R.r]})]);
+  const lab=el('div',{class:'rlab'+(R.pinned?' pinned':'')},[el('div',{class:'rtop'},[document.createTextNode((R.s==='circle'?'radius ':'')+ft+' ft'),lockEl]),el('small',{text:(R.name?R.name+' · ':'')+(R.r==='exact'?'':sq+' sq · ')+RULES[R.r]+(dz>.1?' · 🪽 '+Math.round(dz*5)+' ft of height':'')})]);
   if(own&&R.pinned){ let last=0; lab.addEventListener('pointerup',()=>{ const n=Date.now(); if(n-last<350) unpinRuler(key); last=n; }); }
   lab.style.left=B.x+'px'; lab.style.top=B.y+'px'; lab.style.fontSize=Math.max(13,16/view.s)+'px'; R.el.append(lab);
 }
@@ -3479,7 +3534,7 @@ function showToken(forceId,host){
   let armed=false;
   const del=el('button',{class:'big red',text:'🗑 Delete',onclick:()=>{if(!armed){armed=true;del.textContent='Tap again to delete';setTimeout(()=>{armed=false;del.textContent='🗑 Delete';},2500);return;}deleteToken(id);}});
 
-  const rideBox=el('div',{class:'sec'}), spellBox=el('div');
+  const flyBox=el('div',{class:'sec'}), rideBox=el('div',{class:'sec'}), spellBox=el('div');
   const rotLab=el('span',{style:'flex:none;min-width:44px;text-align:center;font-weight:800'});
   const rb=(t,d,title)=>el('button',{class:'chip',style:'flex:none',text:t,title,onclick:()=>rotateBy([id],d)});
   const rotRow=el('div',{class:'row',style:'flex-wrap:wrap;gap:6px'},[rb('↺ 90°',-90,'Turn left 90°'),rb('↺ 45°',-45,'Turn left 45°'),rotLab,rb('45° ↻',45,'Turn right 45°'),rb('90° ↻',90,'Turn right 90°'),
@@ -3487,7 +3542,7 @@ function showToken(forceId,host){
   const S=x=>onSet?x:'', T=x=>onTok?x:'';
   P.append(
     host?tokHead:'',
-    T(rideBox),
+    T(flyBox),T(rideBox),
     S(field('Name',name)),
     S(el('div',{class:'sec'},[el('label',{text:'Character image'}),el('div',{class:'row'},[picPrev,picBtn,picRm,file])])),
     S(field('Type',kinds)),
@@ -3513,7 +3568,7 @@ function showToken(forceId,host){
   );
   if(ro) P.querySelectorAll('input,button,textarea').forEach(n=>{ if(n!==saveBtn) n.disabled=true; });
   if(!amDM()&&!isMine(t)){ del.disabled=true; del.title='Only the DM or its player can delete it'; }
-  tokUI={id,host:host||null,tokHead,snapBtns,rotLab,rideBox,spellBox,modIn,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,tallIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
+  tokUI={id,host:host||null,tokHead,snapBtns,rotLab,fly:flyBox,rideBox,spellBox,modIn,swapBox,ownerBox,fxList,fxAdd,name,kindBtns,swBtns,sizeBtns,sizeIn,tallIn,shapeBtns,hpIn,maxIn,acIn,initIn,condBtns,customConds,togCond,olBtns,visBtns,visHint,notes,picRm,picPrev,picBtn};
   fillToken();
 }
 function setVal(inp,v){ if(document.activeElement!==inp) inp.value=v; }
@@ -3535,7 +3590,7 @@ function fillToken(){
   setVal(u.notes,typeof t.notes==='string'?t.notes:'');
   fillFxList(u,t); if(!u.fxAdd.firstChild) buildFxAdd(u);
   if(u.rotLab) u.rotLab.textContent=Math.round(((num(t.rot)%360)+360)%360)+'°';
-  fillOwner(u,t); fillSwaps(u,t); fillRide(u,t); fillSpellOn(u,t);
+  fillOwner(u,t); fillSwaps(u,t); fillFly(u,t); fillRide(u,t); fillSpellOn(u,t);
   u.picRm.style.display=t.img?'':'none';
   u.picBtn.textContent=t.img?'🖼 Change image':'🖼 Upload image';
   u.picPrev.style.backgroundImage=okId(t.img)?`url("${imgUrl(t.img)}")`:'none';
@@ -5934,10 +5989,8 @@ function g3Block(B,x0,y0,x1,y1,th,z0,z1,u0){ const X0=x0,Y0=-y0,X1=x1,Y1=-y1, L=
   B.quad(b0,a0,A0,B0,[-ux,-uy,0],[0,z0],[th,z0],[th,z1],[0,z1]); // ends
   B.quad(a1,b1,B1,A1,[ux,uy,0],[0,z0],[th,z0],[th,z1],[0,z1]); }
 // a wall with a real opening wherever a door or archway stands in it
-function g3WallRun(B,x0,y0,x1,y1,th,H,u){ const L=Math.hypot(x1-x0,y1-y0); if(L<.01) return g3Block(B,x0,y0,x1,y1,th,0,H,u); const ux=(x1-x0)/L, uy=(y1-y0)/L, gaps=[];
-  for(const d of draws.values()){ if(d.kind!=='obj'||(OBJS[d.obj]||{}).group!=='Doors'||(d.hid&&!amDM())) continue; const F=objFrame(d), dx=F.ax-x0, dy=F.ay-y0, t=dx*ux+dy*uy; if(Math.abs(dy*ux-dx*uy)>th/2+.35*F.s||Math.abs(F.rx*ux+F.ry*uy)<.8) continue;
-    const hw=(d.obj==='arch'?.5:.45)*F.s, a=Math.max(0,t-hw), b=Math.min(L,t+hw); if(b-a>.02) gaps.push([a,b,(d.obj==='arch'?1.8:1.58)*F.s*objHk(d)]); }
-  if(!gaps.length) return g3Block(B,x0,y0,x1,y1,th,0,H,u); gaps.sort((a,b)=>a[0]-b[0]); const put=(a,b,z0)=>{ if(b-a>.01&&H-z0>.01) g3Block(B,x0+ux*a,y0+uy*a,x0+ux*b,y0+uy*b,th,z0,H,u+a); }; let at=0;
+function g3WallRun(B,x0,y0,x1,y1,th,H,u){ const L=Math.hypot(x1-x0,y1-y0); if(L<.01) return g3Block(B,x0,y0,x1,y1,th,0,H,u); const ux=(x1-x0)/L, uy=(y1-y0)/L, gaps=wallGaps(x0,y0,x1,y1,th);
+  if(!gaps.length) return g3Block(B,x0,y0,x1,y1,th,0,H,u); const put=(a,b,z0)=>{ if(b-a>.01&&H-z0>.01) g3Block(B,x0+ux*a,y0+uy*a,x0+ux*b,y0+uy*b,th,z0,H,u+a); }; let at=0;
   for(const [a,b,z] of gaps){ if(b<=at) continue; put(at,a,0); put(Math.max(at,a),b,z); at=b; } put(at,L,0); }
 // ---- build the standing world from the drawings
 function g3Key(){ let k=(pbrOn()?'p':'')+'|'+game.cell+'|'+(amDM()?'dm':'pl'); for(const [id,d] of draws) if(isBuilt(d)||d.kind==='obj'||STAMP_TEX[d.tex]||GROUND_TEX[d.tex]||d.tex==='terrain') k+='|'+id+':'+(drawSeq.get(id)||0)+(d.hid?'h':''); return k; }
@@ -6031,7 +6084,7 @@ function tokShared(){ if(G3.tokS) return G3.tokS; const T=G3.T, N=40, K=8, p=[],
   const ht=new T.CanvasTexture(hc); ht.colorSpace=T.SRGBColorSpace; return G3.tokS={disc:p,ix,halo,plane:new T.PlaneGeometry(1,1),ball:new T.SphereGeometry(1,LOWFX?10:16,LOWFX?8:12),handle:ht}; }
 function tokExtrasGone(m){ const x=m.userData.ex; if(!x) return; G3.toks.remove(x); x.traverse(o=>{ if(o.isMesh){ if(o.userData.own) o.geometry.dispose(); if(o.material.map&&o.userData.map) o.material.map.dispose(); o.material.dispose(); } }); m.userData.ex=null; }
 function g3TokExtras(id,t,e,m,M,o){ const T=G3.T, S=tokShared(), {c,now,calm}=o, U=m.userData, unseen=o.look.includes('x'), list=unseen?[]:cleanFx(t.fx), turn=game.turn===id&&!unseen, grp=multi.has(id), size=tokW(t), sel=selected===id;
-  const key=JSON.stringify([list.map(f=>[f.k,f.c,f.r,f.n,f.s]),size,turn,grp]); let X=U.ex;
+  const key=JSON.stringify([list.map(f=>[f.k,f.c,f.r,f.n,f.s]),size,turn,grp,o.up&&!unseen?1:0]); let X=U.ex;
   if(!X||X.userData.key!==key){ tokExtrasGone(m); X=U.ex=new T.Group(); X.userData={key,parts:[]}; G3.toks.add(X); const P=X.userData.parts, seen={};
     const disc=(k,col,rad,op,add,order)=>{ const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(S.disc,3)); g.setIndex(S.ix); const mt=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,blending:add?T.AdditiveBlending:T.NormalBlending,uniforms:{...g3FogU(),uC:{value:new T.Color().setStyle(col,T.LinearSRGBColorSpace)},uK:{value:k},uT:{value:0},uA:{value:op},uE:{value:Math.min(.3,.1/rad)}},
         vertexShader:'varying vec2 vP; varying vec2 vWp; void main(){ vP=position.xy; vec4 w=modelMatrix*vec4(position,1.0); vWp=w.xy; gl_Position=projectionMatrix*viewMatrix*w; }',fragmentShader:FOG_GLSL+TOKDISC}); const q=new T.Mesh(g,mt); q.frustumCulled=false; q.renderOrder=order; q.userData.own=true; X.add(q); P.push({t:'disc',q,rad,k}); };
@@ -6039,18 +6092,21 @@ function g3TokExtras(id,t,e,m,M,o){ const T=G3.T, S=tokShared(), {c,now,calm}=o,
       if(f.k==='light') disc(0,f.c,size/2+2*r,1,true,-.4); else if(f.k==='aura') disc(f.s==='dash'?2:1,f.c,size/2+r+n*.06,1,false,-.3+n*.01);
       else if(f.k==='glow'){ const q=new T.Mesh(S.plane,new T.MeshBasicMaterial({map:S.halo,color:new T.Color(f.c),transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})); q.frustumCulled=false; q.renderOrder=-.2; X.add(q); P.push({t:'glow',q,w:size*(2+.4*n),n}); disc(0,f.c,size*(1.05+.2*n),.9,true,-.35); }
       else if(f.k==='orbs'){ const k=clamp(Math.round(num(f.n,3)),1,8), col=new T.Color(f.c); for(let i=0;i<k;i++){ const b=new T.Mesh(S.ball,new T.MeshBasicMaterial({color:col.clone().lerp(new T.Color(1,1,1),.3)})), h=new T.Mesh(S.plane,new T.MeshBasicMaterial({map:S.halo,color:col,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})); b.frustumCulled=h.frustumCulled=false; h.renderOrder=.5; b.scale.setScalar(size*.062); X.add(b); X.add(h); P.push({t:'orb',b,h,a:(i/k+n*.13)*6.2832,n}); } } }
+    if(o.up&&!unseen){ const col=new T.Color(okColor(t.color)?t.color:'#e3ae55').lerp(new T.Color(1,1,1),.35), sh=new T.Mesh(S.plane,new T.MeshBasicMaterial({map:S.halo,color:0x000000,transparent:true,depthWrite:false,opacity:.62,side:T.DoubleSide})), ring=new T.Mesh(new T.RingGeometry(.44,.5,40),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide})), pole=new T.Mesh(new T.CylinderGeometry(.5,.5,1,6).rotateX(Math.PI/2),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.6,depthWrite:false})); ring.userData.own=pole.userData.own=true;
+      sh.renderOrder=-.12; ring.renderOrder=-.11; pole.renderOrder=.1; for(const q of [sh,ring,pole]){ q.frustumCulled=false; X.add(q); } P.push({t:'fly',sh,ring,pole}); }
     if(turn) disc(3,'#f3b94d',size*.72,1,false,-.1); if(grp) disc(4,'#f5cf86',size*.74,1,false,-.09);
   }
   const p=m.geometry.attributes.position, mid=[0,1,2].map(k=>(p.getComponent(0,k)+p.getComponent(2,k))/2), gx=(o.L+o.w/2-game.offX)/c+o.ox, gy=(o.Tp+o.h/2-game.offY)/c+o.oy, fy=(o.Tp+o.h*.92-game.offY)/c+o.oy-size*.12, rz=VR()*Math.PI/180, rx=VT()*.9*Math.PI/180, ground=Math.max(0,o.z), spin=calm?0:now, me=pov&&id===pov.id; X.visible=true;
   const V=[Math.sin(rz)*Math.sin(rx),-Math.cos(rz)*Math.sin(rx),Math.cos(rx)], face=q=>{ q.rotation.set(0,0,0); q.rotateZ(rz); q.rotateX(rx); };
   for(const A of X.userData.parts){
-    if(A.t==='disc'){ const y=A.k>2.5?fy:gy, hills=terrList().length>0, dk=[gx.toFixed(2),y.toFixed(2),ground.toFixed(2),hills?drawSeqN:0].join(); A.q.material.uniforms.uT.value=spin; A.q.position.set(gx,-y,0); A.q.scale.set(A.rad,A.rad,1);
-      if(A.dk!==dk){ A.dk=dk; const a=A.q.geometry.attributes.position; for(let i=0;i<a.count;i++) a.setZ(i,hills?Math.max(terrainZ(gx+a.getX(i)*A.rad,y-a.getY(i)*A.rad),i===0||A.k>2.5?ground:-99)+.075:(A.rad<size*1.2?ground:0)+.075); a.needsUpdate=true; } if(A.k>1.5) G3.tokBusy=true; }
+    if(A.t==='fly'){ const g=o.g+.07, up=Math.max(.05,ground-g), k=Math.min(1,up/14); A.sh.position.set(gx,-gy,g); A.sh.scale.setScalar(size*(1.25+k*.5)); A.sh.material.opacity=.7-.3*k; A.ring.position.set(gx,-gy,g+.01); A.ring.scale.setScalar(size); const r=Math.max(.022,1.6/pxSq()); A.pole.position.set(gx,-gy,g+up/2); A.pole.scale.set(r,r,up); A.pole.visible=!me; A.sh.visible=A.ring.visible=!me; }
+    else if(A.t==='disc'){ const y=A.k>2.5?fy:gy, hills=terrList().length>0, dk=[gx.toFixed(2),y.toFixed(2),ground.toFixed(2),hills?drawSeqN:0,o.up?1:0].join(); A.q.material.uniforms.uT.value=spin; A.q.position.set(gx,-y,0); A.q.scale.set(A.rad,A.rad,1);
+      if(A.dk!==dk){ A.dk=dk; const a=A.q.geometry.attributes.position; for(let i=0;i<a.count;i++) a.setZ(i,o.up?ground+.02:hills?Math.max(terrainZ(gx+a.getX(i)*A.rad,y-a.getY(i)*A.rad),i===0||A.k>2.5?ground:-99)+.075:(A.rad<size*1.2?ground:0)+.075); a.needsUpdate=true; } if(A.k>1.5) G3.tokBusy=true; }
     else if(A.t==='glow'){ const k=calm?1:1+.08*Math.sin(now*2.6+A.n*1.6); A.q.visible=!me; A.q.position.set(mid[0]-V[0]*.06,mid[1]-V[1]*.06,mid[2]-V[2]*.06); face(A.q); A.q.scale.setScalar(A.w*k); A.q.material.opacity=calm?.9:.78+.2*Math.sin(now*2.6+A.n*1.6); G3.tokBusy=true; }
     else { const a=A.a+spin*1.2566*(A.n%2?-1:1), r=size*(.78+.2*A.n), x=mid[0]+Math.cos(a)*r, y=mid[1]+Math.sin(a)*r, z=Math.max(ground+.12,mid[2]+size*(.1*Math.sin(a*2+A.n)+.04)); A.b.position.set(x,y,z); A.h.position.set(x,y,z); face(A.h); A.h.scale.setScalar(size*(.42+(calm?0:.04*Math.sin(now*5+A.a*3)))); G3.tokBusy=true; } }
   if(!unseen) for(const f of list) if(f.k==='light') G3.tokLit.push({x:gx,y:-gy,z:ground+Math.max(.7,tokH(t)*.8),r:clamp(num(f.r,10),0,120)/5,c:f.c});
   // icons and notes above the head
-  const conds=unseen?[]:(Array.isArray(t.conds)?t.conds:[]).filter(x=>typeof x==='string').slice(0,24), vis=tokVis(t), tag=o.look.includes('i')?(vis==='hidden'?'🙈 Hidden':'🫥 Invisible'):'', turning=rotDrag&&rotDrag.id===id, drag=localDrag&&localDrag.id===id&&localDrag.moved, note=turning?Math.round((rotDrag.a%360+360)%360)+'°':drag?e.children[4].textContent:'';
+  const conds=unseen?[]:(Array.isArray(t.conds)?t.conds:[]).filter(x=>typeof x==='string').slice(0,24), vis=tokVis(t), tag=[o.look.includes('i')?(vis==='hidden'?'🙈 Hidden':'🫥 Invisible'):'',o.up&&!unseen?'🪽 '+flyFt(id,t)+' ft':''].filter(Boolean).join('  '), turning=rotDrag&&rotDrag.id===id, drag=localDrag&&localDrag.id===id&&localDrag.moved, note=turning?Math.round((rotDrag.a%360+360)%360)+'°':drag?e.children[4].textContent:'';
   const nk=conds.join('|')+'~'+tag+'~'+note; if(U.nk!==nk){ U.nk=nk; const old=U.top; if(!conds.length&&!tag&&!note){ if(old) old.visible=false; } else { const cv=document.createElement('canvas'); cv.width=512; cv.height=256; const g=cv.getContext('2d'); g.textAlign='center'; g.textBaseline='middle'; let y=252; const pill=(w,h,bg,bd)=>{ g.fillStyle=bg; g.strokeStyle=bd; g.lineWidth=3; g.beginPath(); g.roundRect(256-w/2,y-h,w,h,h/2); g.fill(); g.stroke(); };
         if(conds.length){ const ic=conds.slice(0,5).map(condIcon), ex=conds.length>5?'+'+(conds.length-5):'', w=ic.length*70+(ex?60:0)+26; pill(w,82,'rgba(18,16,22,.9)','rgba(255,255,255,.4)'); g.font='54px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillStyle='#fff'; ic.forEach((x,i)=>g.fillText(x,256-w/2+13+35+i*70,y-38)); if(ex){ g.font='700 36px Inter,sans-serif'; g.fillText(ex,256+w/2-42,y-40); } y-=90; }
         if(tag){ g.font='700 38px Inter,"Apple Color Emoji","Noto Color Emoji",sans-serif'; const w=g.measureText(tag).width+44; pill(w,58,'rgba(20,24,40,.9)','rgba(200,230,255,.55)'); g.fillStyle='#dff2ff'; g.fillText(tag,256,y-28); y-=66; }
@@ -6075,7 +6131,7 @@ function g3Tokens0(){ const T=G3.T, seen=new Set(), c=game.cell, t0on=pov&&token
       m.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tt,alphaTest:.4});
       const lc=tokLook(t).includes('x')?null:g3Label(t,!!t.name&&(t.kind!=='object'||selected===id||multi.has(id))), lm=m.userData.lab.material; if(lm.map) lm.map.dispose(); lm.map=lc?new T.CanvasTexture(lc):null; if(lm.map) lm.map.colorSpace=T.SRGBColorSpace; lm.needsUpdate=true; m.userData.lab.visible=!!lc; }
     // same box and turn as the CSS token: origin 50% 92%, lifted, turned to face you
-    const L=parseFloat(e.style.left)||0, Tp=parseFloat(e.style.top)||0, w=parseFloat(e.style.width)||c, h=parseFloat(e.style.height)||c, lift=parseFloat(e.style.getPropertyValue('--lift'))||0;
+    const L=parseFloat(e.style.left)||0, Tp=parseFloat(e.style.top)||0, w=parseFloat(e.style.width)||c, h=parseFloat(e.style.height)||c, lift1=parseFloat(e.style.getPropertyValue('--lift'))||0, lt=performance.now(), was=m.userData.lz, lift=was==null||CALM()||Math.abs(was-lift1)<c*.02?lift1:was+(lift1-was)*Math.min(1,1-Math.exp(-Math.min(120,lt-(m.userData.lt||0))/85)); m.userData.lz=lift; m.userData.lt=lt; if(lift!==lift1) G3.tokBusy=true; // rise and sink smoothly instead of popping
     const ti=VT()*.9*Math.PI/180, feet=h*.08*Math.sin(ti)+.03*c, wade=G3.water&&G3.water.children.length&&!lift&&!t.on&&tokWet(t)?Math.min(.5*c,h*.24)*Math.min(1,VT()/48):0; // stand on the ground, not in it; only water takes them in a little
     const look=tokLook(t), now=performance.now()/1000, calm=CALM(), fogged=e.classList.contains('infog'), see=look.includes('x')?(calm?.1:.10+.06*Math.sin(now*2.4)):look.includes('i')?.4:look.includes('g')?.62:fogged?.55:1; if(look.includes('x')||look.includes('g')) G3.tokBusy=true;
     { const mt=m.material, at=.4*see; mt.opacity=see; mt.alphaTest=at; if(mt.depthWrite!==(see>.99)) mt.depthWrite=see>.99; m.castShadow=see>.99; }
@@ -6087,7 +6143,7 @@ function g3Tokens0(){ const T=G3.T, seen=new Set(), c=game.cell, t0on=pov&&token
     if(m.userData.lab.material.map) m.userData.lab.visible=selected===id||multi.has(id)||!!pov||Math.max(1,tokW(t))*pxSq()>=TAG_PX; else m.userData.lab.visible=false;
     const lab=m.userData.lab, lw=Math.max(w,c*1.4)/c; const pl=M.transformPoint(new DOMPoint(0,pov?-h*.92-c*.2:h*.08+h*.16,0)); lab.position.set((pl.x-game.offX)/c+ox,-(pl.y-game.offY)/c-oy,pl.z/c);
     lab.scale.set(lw,lw,1); lab.rotation.set(0,0,0); lab.rotateZ(VR()*Math.PI/180); lab.rotateX(VT()*.9*Math.PI/180); if(lab.material.depthTest!==!!pov){ lab.material.depthTest=!!pov; lab.material.needsUpdate=true; } if(pov){ if(id===pov.id||id===t0on) m.visible=lab.visible=false; }
-    g3TokExtras(id,t,e,m,M,{L,Tp,w,h,c,ox,oy,look,now,calm,z:(lift-wade)/c}); }
+    g3TokExtras(id,t,e,m,M,{L,Tp,w,h,c,ox,oy,look,now,calm,z:(lift-wade)/c,g:num(e._g),up:!!e._up||lift/c>num(e._g)+.15&&num(t.alt)>0}); }
   for(const [id,m] of G3.tokMeshes) if(!seen.has(id)){ tokExtrasGone(m); G3.toks.remove(m); G3.toks.remove(m.userData.lab); for(const k of ['top','han']){ const o=m.userData[k]; if(o){ G3.toks.remove(o); if(k==='top'&&o.material.map) o.material.map.dispose(); o.material.dispose(); } } m.geometry.dispose(); if(m.material.map) m.material.map.dispose(); G3.tokMeshes.delete(id); } }
 // ---- every frame
 function g3Render(){
@@ -6441,7 +6497,7 @@ function waterAt(x,y){ const G=scatterGrid; if(G){ const ix=Math.floor((x-G.x0)*
 function boatWet(d,dx,dy){ const F=objFrame(d), hull=objPrims(d).find(p=>p.label); if(!hull) return false; let len=0; for(const q of hull.pts) len=Math.max(len,Math.abs(q[1])); let n=0; for(const k of [-.6,-.3,0,.3,.6]) if(waterAt(F.ax+(dx||0)+F.fx*k*len*F.s,F.ay+(dy||0)+F.fy*k*len*F.s)) n++; return n>=3; }
 function boatSink(d){ const o=OBJS[d.obj]; if(!o||o.group!=='Boats'||!boatWet(d)) return 0; const hull=objPrims(d).find(p=>p.label); return hull.h*.25*objFrame(d).s; }
 function g3Animate(){ const T=G3.T, a=drawAct&&drawAct.move?drawAct:null, now=performance.now()/1000; let busy=false; G3.tokOff=null;
-  if(a&&!a.ride){ a.ride=new Set(); const ids=new Set(a.ids); for(const [tid,t] of tokens){ const dk=standAt(num(t.x),num(t.y),tokW(t),tokH(t)); if(dk.by&&ids.has(dk.by)) a.ride.add(tid); } for(const tid of [...a.ride]) for(const r of riders(tid)) a.ride.add(r); }
+  if(a&&!a.ride){ a.ride=new Set(); const ids=new Set(a.ids); for(const [tid,t] of tokens){ const dk=tokStand(tid,t,num(t.x),num(t.y)); if(dk.by&&ids.has(dk.by)) a.ride.add(tid); } for(const tid of [...a.ride]) for(const r of riders(tid)) a.ride.add(r); }
   if(a) G3.tokOff={ids:a.ride,dx:a.rx??a.dx,dy:a.ry??a.dy};
   for(const o of G3.objs||[]){ let dx=0, dy=0; if(a&&a.ids.includes(o.id)){ dx=a.rx??a.dx; dy=a.ry??a.dy; }
     const x=o.F.ax+dx, y=o.F.ay+dy; let dz=(dx||dy)&&!a.area?terrainZ(x,y)-terrainZ(o.F.ax,o.F.ay):0, roll=0;
@@ -6700,7 +6756,7 @@ function povEnter(id){ const t=tokens.get(id); if(!t) return; if(!g3Ready()) ret
   addEventListener('keydown',pov.key,true); document.body.append(ov,bar); draw3dSoon(); }
 function povExit(){ if(!pov) return; removeEventListener('keydown',pov.key,true); pov=null; document.body.classList.remove('pov'); for(const i of ['povui','povbar']){ const e=document.getElementById(i); if(e) e.remove(); } if(G3&&G3.canvas) G3.canvas.style.background=''; render(); draw3dSoon(); }
 function povCamera(camera,W,H){ const T=G3.T, t=tokens.get(pov.id); if(!t||hiddenFromMe(t)){ setTimeout(povExit,0); toast('That character left the map.'); return; }
-  const d=remoteDrag.get(pov.id), px=d&&Number.isFinite(d.x)?d.x:num(t.x), py=d&&Number.isFinite(d.y)?d.y:num(t.y), w=tokW(t), h=tokH(t), z=standAt(num(t.x),num(t.y),w,h).z+Math.max(.35,h*.9), a=pov.yaw*Math.PI/180, p=pov.pitch*Math.PI/180;
+  const d=remoteDrag.get(pov.id), px=d&&Number.isFinite(d.x)?d.x:num(t.x), py=d&&Number.isFinite(d.y)?d.y:num(t.y), w=tokW(t), h=tokH(t), z=tokStand(pov.id,t,px,py).z+Math.max(.35,h*.9), a=pov.yaw*Math.PI/180, p=pov.pitch*Math.PI/180;
   const eye=new T.Vector3(px+w/2,-(py+h/2+Math.min(.35,h*.4)),z), dir=new T.Vector3(-Math.sin(a)*Math.cos(p),Math.cos(a)*Math.cos(p),Math.sin(p)); pov.eye=[eye.x,eye.y,eye.z];
   const V=new T.Matrix4().lookAt(eye,eye.clone().add(dir),new T.Vector3(0,0,1)); V.setPosition(eye); V.invert(); const f=1/Math.tan(pov.fov*Math.PI/360), n=.04, far=900, asp=W/H;
   camera.projectionMatrix.set(f/asp,0,0,0, 0,f,0,0, 0,0,-(far+n)/(far-n),-2*far*n/(far-n), 0,0,-1,0).multiply(V); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
@@ -6882,8 +6938,8 @@ function fx3Throw(D,c,x,y,z,vx,vy,vz,sc){ const k=fx3Dmg(D), r=Math.random(); if
   else if(k==='cloud') r<.7?fx3Emit(2,x,y,z,vx*.8,vy*.8,vz*.5,.9+Math.random()*.8,.85*sc,c,-.2):fx3Emit(3,x,y,z,vx,vy,vz,.5+Math.random()*.4,.14*sc,c,0);
   else if(k==='cold') r<.35?fx3Emit(2,x,y,z,vx*.8,vy*.8,vz*.5,.8+Math.random()*.6,.8*sc,'#d6eeff',0):r<.75?fx3Emit(1,x,y,z,vx*1.3,vy*1.3,vz+1,.5+Math.random()*.5,.09,'#bfe8ff',4):fx3Emit(3,x,y,z,vx,vy,vz,.5+Math.random()*.4,.2*sc,c,0);
   else r<.5?fx3Emit(3,x,y,z,vx,vy,vz,.45+Math.random()*.45,.3*sc,c,0):fx3Emit(1,x,y,z,vx*1.4,vy*1.4,vz+.8,.45+Math.random()*.5,.075,c,3); }
-function fx3Cast(A,t){ const F=fx3Init(), G=A.g, c=A.c, D=A.d, light=D==='lightning', q=LOWFX?.4:1, oz=standAt(G.o.x-.5,G.o.y-.5,1,1).z+.75, now=performance.now(), rnd=()=>Math.random()-.5, flash=new G3.T.Color(D==='fire'?'#ff9a4a':c);
-  if(A.s==='ray'||A.s==='burst'){ const a=G.a, az=terrainZ(a.x,a.y)+(A.s==='ray'?.6:.35);
+function fx3Cast(A,t){ const F=fx3Init(), G=A.g, c=A.c, D=A.d, light=D==='lightning', q=LOWFX?.4:1, oz=(flyerAt(G.o.x,G.o.y)||standAt(G.o.x-.5,G.o.y-.5,1,1)).z+.75, now=performance.now(), rnd=()=>Math.random()-.5, flash=new G3.T.Color(D==='fire'?'#ff9a4a':c);
+  if(A.s==='ray'||A.s==='burst'){ const a=G.a, az=((A.s==='ray'&&flyerAt(a.x,a.y))||{z:terrainZ(a.x,a.y)}).z+(A.s==='ray'?.6:.35);
     if(t<A.T){ const k=t/A.T, arc=A.s==='burst'?Math.sin(Math.PI*k)*1.1:0, x=G.o.x+(a.x-G.o.x)*k, y=G.o.y+(a.y-G.o.y)*k, z=oz+(az-oz)*k+arc; fx3Emit(3,x,y,z,0,0,0,.12,A.s==='burst'?1.1:.8,D==='fire'?'#ff9a3a':c); for(let i=0;i<(LOWFX?1:3);i++) fx3Throw(D,c,x+rnd()*.15,y+rnd()*.15,z+rnd()*.15,rnd()*.6,rnd()*.6,rnd()*.5,A.s==='burst'?.6:.45); fx3Flash(x,y,z+.3,flash,14,120); }
     else if(!A.hit){ A.hit=true; const R=A.s==='ray'?.7:G.R, n=Math.round((A.s==='ray'?34:clamp(80+R*45,90,420))*q);
       for(let i=0;i<n;i++){ const an=Math.random()*6.283, el=Math.random()*1.35, sp=R*(A.s==='ray'?3:2.5)*Math.pow(Math.random(),.45); fx3Throw(D,c,a.x,a.y,az,Math.cos(an)*Math.cos(el)*sp,Math.sin(an)*Math.cos(el)*sp,Math.sin(el)*sp*.75,A.s==='ray'?.6:clamp(.7+R*.32,.8,2.4)); }
