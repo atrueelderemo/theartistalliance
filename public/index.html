@@ -47,7 +47,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 body:has(#placer) #empty{display:none!important}
 #placer{position:fixed;inset:0;z-index:60;cursor:crosshair;touch-action:none} #placebar{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:61;display:flex;align-items:center;gap:12px;background:rgba(24,21,26,.96);border:1px solid var(--gold);border-radius:14px;padding:8px 10px 8px 16px;color:var(--text);font-weight:600;box-shadow:0 8px 28px rgba(0,0,0,.5);max-width:calc(100vw - 24px)} #placebar .big{height:36px;padding:0 14px}
 .ghostmap{position:absolute;box-sizing:border-box;border:4px dashed var(--gold2);background:rgba(243,198,107,.16);pointer-events:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;text-shadow:0 2px 8px #000;text-align:center}
-#stage2{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;z-index:2;display:none} body.cam3d #stage2{display:block} body.cam3d #draws{visibility:hidden} body.cam3d #c3d{display:none!important}
+#stage2{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;z-index:2;display:none} body.cam3d #stage2{display:block} body.cam3d #draws{visibility:hidden} body.cam3d #c3d,body.cam3d #fog{display:none!important}
 .drawing.outl{object-fit:none;object-position:-99999px 0}
 #g3wait{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;background:rgba(24,21,26,.94);border:1px solid var(--line);border-radius:14px;padding:14px 18px;color:var(--text);font-weight:600;text-align:center;max-width:min(420px,80vw);display:none} #drawsTop{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none}
 .drawing.sel{outline:2px dashed var(--gold2);outline-offset:2px}
@@ -846,7 +846,7 @@ function onMsg(m){
       for(const p of pending){ applyLocal(p); ws.send(JSON.stringify(p)); }
       if(selected&&!tokens.has(selected)) select(null);
       if(selMap&&!maps.has(selMap)) selMap=null;
-      migrateLegacyMap();
+      migrateLegacyMap(); try{ showOldPresets(); }catch(e){ console.error(e); }
       setTimeout(()=>{ try{ pullSheets(); pullLooks(); cleanupAllCarried(); }catch(e){} },400);
       lastTurn=game.turn; lastCall=game.rollCall; applyRole(); upgradeFog(); render(); refreshPanels(); renderPeople(); updateStatus(); saveTableVisit(); setTimeout(checkGate,0);
       if(!everConnected){ everConnected=true; fitted=false; setTimeout(fit,30); }
@@ -860,17 +860,17 @@ function onMsg(m){
     case 'askres': if(okId(m.id)) onAskRes(m); break;
     case 'tokdel': tokens.delete(m.id); sheets.delete(m.id); if(sheetId===m.id) closeSheet(); remoteDrag.delete(m.id); if(selected===m.id) select(null); render(); if(mode==='turns') fillTurns(); break;
     case 'game': { game={...DEF_GAME,...(m.game||{})}; sanitizeGame(); setTimeout(wxApplySafe,0); upgradeFog(); render(); if(mode==='map') fillMap(); if(mode==='fog') fillFog(); if(mode==='turns') fillTurns(); if(mode==='cast'&&!castAim) fillCast(); announceTurn(); announceCall(); break; }
-    case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); render(); if(mode==='map') fillMap(); } break;
+    case 'map': if(typeof m.id==='string'&&m.data&&typeof m.data==='object'){ if(mapDrag&&mapDrag.id===m.id) break; maps.set(m.id,{...m.data}); showOldPresets(); render(); if(mode==='map') fillMap(); } break;
     case 'fog': if(m.chunks&&typeof m.chunks==='object'){ for(const k in m.chunks){ const b=m.chunks[k]; if(b==null) fog.delete(k); else if(/^[0-9a-f]{64}$/.test(b)&&!fogDirty.has(k)) fog.set(k,fromHex(b)); } render(); } break;
     case 'env': if(env.has(m.type)&&m.chunks&&typeof m.chunks==='object'){ const mm=env.get(m.type), d=envDirty.get(m.type);
       for(const k in m.chunks){ const b=m.chunks[k]; if(d.has(k)) continue; if(b==null) mm.delete(k); else if(/^[0-9a-f]{64}$/.test(b)) mm.set(k,fromHex(b)); }
       envVer++; envChanged(); } break;
     case 'draw': if(m.d&&TEX[m.d.tex]&&Array.isArray(m.d.pts)){ draws.set(m.id,m.d); bumpDraw(m.id); renderDraws(); if(mode==='env'&&drawSel===m.id) fillEnv(); } break;
     case 'drawdel': draws.delete(m.id); if(drawSel===m.id){ drawSel=null; if(mode==='env') fillEnv(); } renderDraws(); break;
-    case 'drawclear': draws.clear(); drawSel=null; renderDraws(); if(mode==='env') fillEnv(); break;
+    case 'drawclear': draws.clear(); showOldPresets(); drawSel=null; renderDraws(); if(mode==='env') fillEnv(); break;
     case 'envclear': for(const [type,mm] of env) if(!m.type||m.type===type){ mm.clear(); envDirty.get(type).clear(); } envVer++; envChanged(); break;
     case 'fogclear': fog.clear(); fogDirty.clear(); render(); break;
-    case 'mapdel': maps.delete(m.id); if(selMap===m.id) selMap=null; render(); if(mode==='map') fillMap(); break;
+    case 'mapdel': maps.delete(m.id); showOldPresets(); if(selMap===m.id) selMap=null; render(); if(mode==='map') fillMap(); break;
     case 'roll': { const r=m.roll; if(!r||typeof r!=='object') break;
       if(myRolls>0&&r.name===myName){ myRolls--; r.mine=true; } else showDiceRoll(r);
       rolls.unshift(r); rolls=rolls.slice(0,40); if(mode==='dice') renderLog(); break; }
@@ -973,7 +973,7 @@ function deleteToken(id){ const t=tokens.get(id); if(t) record({k:'tokdel',id,da
 function saveMap(id,patch){ const m=maps.get(id); if(!m) return; record({k:'map',id,before:pick(m,Object.keys(patch))},'map:'+id+':'+Object.keys(patch).sort().join(',')); Object.assign(m,patch); render(); send({t:'map',id,patch}); }
 function createMap(data,id){ id=id||'m'+rid(); record({k:'mapadd',id}); maps.set(id,{...data}); render(); send({t:'map',id,patch:data}); return id; }
 function deleteMap(id){ const m=maps.get(id); if(m) record({k:'mapdel',id,data:{...m}}); maps.delete(id); if(selMap===id) selMap=null; render(); send({t:'mapdel',id}); }
-function okMap(m){ return m&&Number.isFinite(+m.x)&&Number.isFinite(+m.y)&&+m.w>0&&+m.h>0; }
+function okMap(m){ return m&&!(m.kind==='preset'&&PRESETS[m.preset])&&Number.isFinite(+m.x)&&Number.isFinite(+m.y)&&+m.w>0&&+m.h>0; }
 // Tables made before the whiteboard had one map stored on the game itself: turn it into a map piece.
 function migrateLegacyMap(){
   if(maps.size||!(game.map||game.preset)||!amDM()) return;
@@ -1503,6 +1503,7 @@ function fogPattern(g){
   fogPat=g.createPattern(c,'repeat'); return fogPat;
 }
 let fogOff=null;
+function fogCutCanvas(g,W,H){ if(!game.fog||seeThrough()||!cam.tilt||!fogCv.width) return; g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.globalCompositeOperation='destination-out'; g.drawImage(fogCv,0,0,W,H); g.restore(); }
 function drawFog(){
   if(typeof propsFogSoon==='function') propsFogSoon();
   if(!game.fog){ fogCv.style.display='none'; return; }
@@ -1770,6 +1771,7 @@ function envFrame(now){
     envDrawParticles(g,dpr,dt);
   } else for(const k in envParts) envParts[k].length=0;
   startEnvLoop();
+  fogCutCanvas(g,W,H);
 }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ envLast=0; startEnvLoop(); } });
 
@@ -2431,6 +2433,7 @@ function renderDrawsNow0(){
       node.className='drawing'; rec={...b,c:null,el:node,key}; drawEls.set(id,rec); }
     rec.el.classList.toggle('hidd',id!=='__pv'&&mem.every(m=>draws.get(m)&&draws.get(m).hid));
     rec.el.classList.toggle('stamp3d',id!=='__pv'&&mem.length===1&&!!draws.get(mem[0])&&(draws.get(mem[0]).tex==='boulders'||draws.get(mem[0]).tex==='trees'||draws.get(mem[0]).kind==='obj'));
+    if(id!=='__pv'&&game.fog){ let seen2=0,all=0; for(const mm of mem){ const dd=draws.get(mm); if(!dd) continue; const bb=drawBox(dd), q=dd.kind==='pen'||dd.kind==='line'?dd.pts:[(bb[0]+bb[2])/2,(bb[1]+bb[3])/2]; for(let z=0;z+1<q.length;z+=2){ all++; if(!fogHidesSq(q[z],q[z+1])) seen2++; } } rec.el.style.visibility=all&&seen2*2<all?'hidden':''; } else rec.el.style.visibility='';
     rec.el.style.opacity=id!=='__pv'?(mem.every(m=>draws.get(m)&&draws.get(m).hl)?'.45':''):(drawAct.d.hl?'.45':'');
     placeDrawEl(rec); rec.el.classList.toggle('sel',id!=='__pv'&&!!drawSel&&mem.includes(drawSel));
     rec.el.style.transform=id!=='__pv'&&drawAct&&drawAct.move&&mem.some(m=>drawAct.ids.includes(m))?`translate(${drawAct.dx*game.cell}px,${drawAct.dy*game.cell}px)`:'';
@@ -5735,7 +5738,7 @@ function g3SkinMat(sk,hid){ const k='skin:'+sk.tile+(hid?':h':'')+(pbrOn()?':p':
   const m=new T.MeshStandardMaterial({map:g3Tex('t:'+sk.tile,(()=>{ const t=texTile(sk.tile); if(t.getContext) return t; const c=document.createElement('canvas'); c.width=c.height=t.naturalWidth||128; c.getContext('2d').drawImage(t,0,0); return c; })()),
     roughness:Math.min(1,Math.sqrt(2/(mat.shine+2))*1.6), metalness:0, transparent:!!hid, opacity:hid?.45:1});
   if(pbrOn()){ const n=g3NormalTex(sk.tile); if(n){ m.normalMap=n; m.normalScale=new T.Vector2(1.2,1.2); } }
-  C.set(k,m); return m; }
+  m.onBeforeCompile=sh=>g3FogCut(sh); m.customProgramCacheKey=()=>'skinfog'; C.set(k,m); return m; }
 function g3ColorMat(color,opt){ const k='c:'+color+':'+JSON.stringify(opt||{}); const C=G3.matCache; if(C.has(k)) return C.get(k); const T=G3.T;
   const m=new T.MeshStandardMaterial({color:new T.Color(color),roughness:.85,metalness:0,...(opt||{})}); if(opt&&opt.opacity<1) m.transparent=true; C.set(k,m); return m; }
 // ---- geometry helpers (squares; engine y = -map y)
@@ -5870,7 +5873,7 @@ function g3MirrorPass(){ const {T,renderer,scene,camera}=G3; if(!G3.water||!G3.w
   const flipped=[]; scene.traverse(o=>{ const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; for(const m of ms) if(m&&m.side===T.FrontSide){ m.side=T.BackSide; flipped.push(m); } });
   G3.water.visible=false; if(G3.ground) G3.ground.visible=false; if(G3.terrAux) G3.terrAux.visible=false; if(G3.base) G3.base.visible=false; if(G3.fogMesh) G3.fogMesh.visible=false; G3.catcher.visible=false; for(const [,m] of G3.tokMeshes) if(m.userData.lab) m.userData.lab.visible=false; if(G3.inst) G3.inst.visible=false;
   const sh=renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate=false; renderer.setRenderTarget(G3.rt); renderer.setClearColor(0,0); renderer.clear(); renderer.render(scene,camera); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate=sh;
-  for(const m of flipped) m.side=T.FrontSide; G3.water.visible=true; if(G3.ground) G3.ground.visible=true; if(G3.terrAux) G3.terrAux.visible=true; if(G3.base) G3.base.visible=true; if(G3.fogMesh) G3.fogMesh.visible=true; G3.catcher.visible=true; if(G3.inst) G3.inst.visible=true;
+  for(const m of flipped) m.side=T.FrontSide; G3.water.visible=true; if(G3.ground) G3.ground.visible=true; if(G3.terrAux) G3.terrAux.visible=true; if(G3.base) G3.base.visible=true; if(G3.fogMesh) G3.fogMesh.visible=!!game.fog; G3.catcher.visible=true; if(G3.inst) G3.inst.visible=true;
   camera.projectionMatrix.copy(saveP); camera.projectionMatrixInverse.copy(saveP).invert();
   const u=G3.waterMat.uniforms; u.tRefl.value=G3.rt.texture; u.res.value.set(G3.w*G3.dpr,G3.h*G3.dpr); u.hasRefl.value=1; }
 // Ground detail: thousands of little cards drawn in one go per kind
@@ -6220,12 +6223,12 @@ function terrTex(kind){ const T=G3.T; if(kind==='stone'||kind==='snow'){ const k
 function terrMat(kind,hid){ const T=G3.T, same=kind==='same'&&scatterGrid&&scatterGrid.cv, k='terr:'+(same?'same'+scatterKey:kind)+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k);
   let map; if(same){ map=new T.CanvasTexture(scatterGrid.cv); map.colorSpace=T.SRGBColorSpace; map.flipY=false; } else map=terrTex(kind==='same'?'grass':kind);
   const m=new T.MeshStandardMaterial({map,bumpMap:same||LOWFX?null:map,bumpScale:1.2,roughness:kind==='snow'?.6:1,vertexColors:true,side:T.DoubleSide,transparent:hid,opacity:hid?.6:1});
-  m.userData.gridU=g3GridU(); m.userData.rockU={value:terrTex('stone')}; m.userData.tintU={value:new T.Color(...(kind==='sand'?[1.05,.92,.72]:kind==='stone'||kind==='snow'?[1,1,1.02]:[.86,.8,.72]))}; m.onBeforeCompile=sh=>{ sh.uniforms.uGrid=m.userData.gridU;
+  m.userData.gridU=g3GridU(); const fogCut=sh=>g3FogCut(sh,'vTW'); m.userData.rockU={value:terrTex('stone')}; m.userData.tintU={value:new T.Color(...(kind==='sand'?[1.05,.92,.72]:kind==='stone'||kind==='snow'?[1,1,1.02]:[.86,.8,.72]))}; m.onBeforeCompile=sh=>{ sh.uniforms.uGrid=m.userData.gridU;
     sh.uniforms.tRock=m.userData.rockU; sh.uniforms.uRockTint=m.userData.tintU;
     sh.vertexShader='varying vec3 vTW; varying vec3 vTN; attribute float aEdge; varying float vEdge;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vTW=(modelMatrix*vec4(position,1.0)).xyz; vTN=normalize(mat3(modelMatrix)*normal); vEdge=aEdge;');
     sh.fragmentShader='varying vec3 vTN; varying float vEdge; uniform sampler2D tRock; uniform vec3 uRockTint;\nfloat tHs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\nfloat tVn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(tHs(i),tHs(i+vec2(1.0,0.0)),f.x),mix(tHs(i+vec2(0.0,1.0)),tHs(i+vec2(1.0,1.0)),f.x),f.y); }\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n if(vEdge<0.17){ float tDn=tHs(floor(vTW.xy*16.0))*0.55+tVn(vTW.xy*4.0)*0.45; if(smoothstep(0.035,0.17,vEdge)<=tDn) discard; }\n vec3 tAn=abs(normalize(vTN)); float tMv=tVn(vTW.xy*0.31)*0.6+tVn(vTW.xy*1.3+7.0)*0.4; diffuseColor.rgb*=0.8+0.4*tMv;\n float tSt=smoothstep(0.8,0.58,tAn.z+(tMv-0.5)*0.14); vec3 tRk=(texture2D(tRock,vTW.xz*0.3).rgb*tAn.y+texture2D(tRock,vTW.yz*0.3).rgb*tAn.x)/max(tAn.x+tAn.y,0.001); float tBand=0.85+0.3*tVn(vec2(vTW.z*3.0,vTW.x*0.4+vTW.y*0.4)); diffuseColor.rgb=mix(diffuseColor.rgb,tRk*uRockTint*tBand,tSt);');
-    sh.fragmentShader='varying vec3 vTW; uniform float uGrid;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n vec2 tg=abs(fract(vTW.xy-0.5)-0.5)/max(fwidth(vTW.xy),vec2(0.0001)); float tl=1.0-min(min(tg.x,tg.y)/1.5,1.0); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.0),min(tl*uGrid*1.6,0.8));'); };
-  m.customProgramCacheKey=()=>'terr5'; G3.matCache.set(k,m); return m; }
+    sh.fragmentShader='varying vec3 vTW; uniform float uGrid;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n vec2 tg=abs(fract(vTW.xy-0.5)-0.5)/max(fwidth(vTW.xy),vec2(0.0001)); float tl=1.0-min(min(tg.x,tg.y)/1.5,1.0); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.0),min(tl*uGrid*1.6,0.8));');  fogCut(sh); };
+  m.customProgramCacheKey=()=>'terr6'; G3.matCache.set(k,m); return m; }
 function g3BuildTerrain(){ const T=G3.T; if(G3.terr){ G3.scene.remove(G3.terr); G3.terr.traverse(o=>o.geometry&&o.geometry.dispose()); } const grp=new T.Group(); G3.terr=grp; G3.scene.add(grp); G3.terrFog=[]; const L=terrList(); let n=0;
   if(G3.terrAux){ G3.scene.remove(G3.terrAux); G3.terrAux.traverse(o=>o.geometry&&o.geometry.dispose()); } const aux=new T.Group(); G3.terrAux=aux; G3.scene.add(aux);
   if(L.length){ // cut the ground open exactly along each outline, and give the flat ground a depth so pits can't be seen through it
@@ -6245,17 +6248,22 @@ function g3BuildTerrain(){ const T=G3.T; if(G3.terr){ G3.scene.remove(G3.terr); 
     const m=new T.Mesh(geo,terrMat(P.skin,!!P.d.hid)); m.customDepthMaterial=G3.terrDepth; m.castShadow=m.receiveShadow=true; m.renderOrder=-5+n*.001; m.position.z=.002+(n++)*.0004; grp.add(m); G3.terrFog.push({o:m,box:b}); } }
 
 /* ---------------- 3D engine: fog of war drawn over the 3D ground, so ground never has to vanish with it ---------------- */
-function g3Fog(){ const T=G3.T, on=!!game.fog, dm=on&&seeThrough(), key=[fogVer,on?1:0,dm?1:0,drawSeqN,(G3.bounds||[]).join(',')].join('|'); if(key===G3.fogKey) return; G3.fogKey=key;
-  if(G3.fogMesh){ G3.scene.remove(G3.fogMesh); G3.fogMesh.dispose(); G3.fogMesh=null; } if(!on) return;
-  const B=G3.bounds||[-10,-10,40,30], x0=Math.floor(B[0]), y0=Math.floor(B[1]), x1=Math.ceil(B[2]), y1=Math.ceil(B[3]), st=1/FOGR, hasT=terrList().length>0, runs=[];
-  if((x1-x0)*(y1-y0)>40000) return;
-  for(let fy=y0*FOGR;fy<y1*FOGR;fy++){ let start=null, zr=0; const flush=fx=>{ if(start!==null){ runs.push([start*st,fy*st,(fx-start)*st,zr]); start=null; } };
-    for(let fx=x0*FOGR;fx<x1*FOGR;fx++){ const hidden=!fogGet(fx,fy); if(!hidden){ flush(fx); continue; } const z=hasT?Math.max(0,terrainZ((fx+.5)*st,(fy+.5)*st)):0;
-      if(start!==null&&Math.abs(z-zr)>.08){ flush(fx); } if(start===null){ start=fx; zr=z; } else if(z>zr) zr=z; }
-    flush(x1*FOGR); if(runs.length>20000) break; }
-  if(!runs.length) return; G3.fogGeo=G3.fogGeo||new T.PlaneGeometry(1,1).translate(.5,-.5,0);
-  const mat=new T.MeshBasicMaterial({color:dm?0x05060a:0x0a0a0e,transparent:dm,opacity:dm?.42:1,depthWrite:!dm}), m=new T.InstancedMesh(G3.fogGeo,mat,runs.length), M=new T.Matrix4();
-  runs.forEach((r,i)=>{ M.makeScale(r[2]+.002,st+.002,1); M.setPosition(r[0],-r[1],r[3]+.11); m.setMatrixAt(i,M); }); m.frustumCulled=false; m.renderOrder=dm?5:1; G3.fogMesh=m; G3.scene.add(m); }
+// The revealed squares live in one small picture that every shader reads, so fog covers the whole table however big it is.
+function g3FogU(){ if(!G3.fogU){ const T=G3.T, t=new T.DataTexture(new Uint8Array([0]),1,1,T.RedFormat); t.needsUpdate=true; G3.fogU={fTex:{value:t},fBox:{value:new T.Vector4(0,0,1,1)},fMode:{value:0}}; } return G3.fogU; }
+const FOG_GLSL='uniform sampler2D fTex; uniform vec4 fBox; uniform float fMode;\nfloat fogSeen(vec2 p){ vec2 q=(vec2(p.x,-p.y)-fBox.xy)/fBox.zw; if(q.x<0.0||q.y<0.0||q.x>1.0||q.y>1.0) return 0.0; return texture2D(fTex,q).r; }\n';
+function g3FogCut(sh,pos){ Object.assign(sh.uniforms,g3FogU()); if(!pos){ pos='vFW'; sh.vertexShader='varying vec3 vFW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFW=(modelMatrix*vec4(position,1.0)).xyz;'); sh.fragmentShader='varying vec3 vFW;\n'+sh.fragmentShader; }
+  sh.fragmentShader=FOG_GLSL+sh.fragmentShader.replace('#include <map_fragment>',`if(fMode>0.5&&fMode<1.5&&fogSeen(${pos}.xy)<0.5) discard;\n#include <map_fragment>`).replace('#include <dithering_fragment>',`#include <dithering_fragment>\n if(fMode>1.5) gl_FragColor.rgb*=mix(0.5,1.0,smoothstep(0.3,0.7,fogSeen(${pos}.xy)));`); }
+function g3Fog(){ const T=G3.T, U=g3FogU(), on=!!game.fog, dm=on&&seeThrough(); U.fMode.value=!on?0:dm?2:1;
+  if(G3.fogMesh) G3.fogMesh.visible=on; if(!on) return;
+  if(G3.fogKey!==fogVer){ G3.fogKey=fogVer; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const k of fog.keys()){ const i=k.indexOf(','), cx=+k.slice(0,i), cy=+k.slice(i+1); x0=Math.min(x0,cx); y0=Math.min(y0,cy); x1=Math.max(x1,cx+1); y1=Math.max(y1,cy+1); }
+    U.fTex.value.dispose(); let w=1,h=1,px=new Uint8Array(1); if(x1>x0){ const W=(x1-x0)*FOGC+2, H=(y1-y0)*FOGC+2, f=Math.max(1,Math.ceil(Math.max(W,H)/2048)); w=Math.ceil(W/f); h=Math.ceil(H/f); px=new Uint8Array(w*h);
+      const cnt=f>1?new Uint16Array(w*h):null; for(const [k,a] of fog){ const i=k.indexOf(','), bx=(+k.slice(0,i)-x0)*FOGC+1, by=(+k.slice(i+1)-y0)*FOGC+1; for(let j=0;j<256;j++) if((a[j>>3]>>(j&7))&1){ const o=Math.floor((by+(j>>4))/f)*w+Math.floor((bx+(j&15))/f); if(cnt) cnt[o]++; else px[o]=255; } }
+      if(cnt) for(let o=0;o<px.length;o++) px[o]=Math.min(255,cnt[o]*255/(f*f)); U.fBox.value.set((x0*FOGC-1)/FOGR,(y0*FOGC-1)/FOGR,w*f/FOGR,h*f/FOGR); }
+    const t=new T.DataTexture(px,w,h,T.RedFormat); t.unpackAlignment=1; t.magFilter=t.minFilter=T.LinearFilter; t.needsUpdate=true; U.fTex.value=t; }
+  if(!G3.fogMesh){ const mat=new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,vertexShader:'varying vec3 vFW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vFW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+      fragmentShader:FOG_GLSL+`varying vec3 vFW; float fh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); } float fn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(fh(i),fh(i+vec2(1.0,0.0)),f.x),mix(fh(i+vec2(0.0,1.0)),fh(i+vec2(1.0,1.0)),f.x),f.y); }
+        void main(){ float a=1.0-smoothstep(0.35,0.65,fogSeen(vFW.xy)); if(a<0.01) discard; float n=fn(vFW.xy*0.35)*0.55+fn(vFW.xy*0.9+5.0)*0.3+fn(vFW.xy*2.1)*0.15; vec3 c=mix(vec3(0.035,0.03,0.045),vec3(0.17,0.145,0.2),n*n); if(fMode>1.5) a*=0.5; gl_FragColor=vec4(c,a); }`});
+    const m=new T.Mesh(new T.PlaneGeometry(1,1),mat); m.scale.set(4000,4000,1); m.position.z=.11; m.frustumCulled=false; m.renderOrder=3; G3.fogMesh=m; G3.scene.add(m); } }
 
 /* ---------------- Prebuilt maps as real 3D scenes: the same layouts, built from ground, walls, terrain, plants and objects ---------------- */
 function presetParts(key,seed){ const p=PRESETS[key]; if(!p) return null; REC=[]; let out; try{ out=p.fn(rng(seed||1)); }catch(e){ console.error(e); REC=null; return null; } const parts=REC; REC=null; return {cols:out.cols,rows:out.rows,parts}; }
@@ -6292,9 +6300,20 @@ function addPreset3d(key,seed,ox,oy,quiet){
   const same=baseGround(); // the table's own ground already is this, so the map doesn't lay a second copy over it
   grouped(()=>{ for(const id of under) delDraw(id); for(const d of B.draws){ if(d.kind==='rect'&&d.tex===same&&d.fill&&d.pts[0]<=ox+.01&&d.pts[1]<=oy+.01&&d.pts[2]>=ox+B.cols-.01&&d.pts[3]>=oy+B.rows-.01) continue; const id='d'+rid(); record({k:'draw',id,before:null}); draws.set(id,d); bumpDraw(id); send({t:'draw',id,d}); } }); renderDraws();
   if(!quiet) toast(`${PRESETS[key].label} placed. Undo removes it in one go.`); return B.draws.length; }
-function rebuildOldPresets(){ if(!amDM()||rebuildOldPresets.busy) return; const old=[...maps.entries()].filter(([,m])=>m&&m.kind==='preset'&&PRESETS[m.preset]); if(!old.length) return; rebuildOldPresets.busy=true; let n=0;
-  grouped(()=>{ for(const [id,m] of old){ const ox=Math.round(+m.x-num(game.offX)/game.cell), oy=Math.round(+m.y-num(game.offY)/game.cell); if(addPreset3d(m.preset,Math.abs(Math.round(num(m.seed,1)))||1,ox,oy,true)){ deleteMap(id); n++; } } });
-  rebuildOldPresets.busy=false; if(n) toast(n===1?'The old flat map picture was rebuilt in 3D.':`${n} old flat map pictures were rebuilt in 3D.`); }
+// Tables made before the 3D maps still hold a built-in map as a picture. Every device shows the 3D build in its place;
+// the DM's device also saves it, under whatever was painted there since, and never removes anything.
+function oldPresetDraws(id,m){ const seed=Math.abs(Math.round(num(m.seed,1)))||1, B=presetDraws(m.preset,seed,0,0); if(!B||!(+m.w>0)) return []; const k=+m.w/B.cols, ox=+m.x-num(game.offX)/game.cell, oy=+m.y-num(game.offY)/game.cell, r2=v=>Math.round(v*100)/100, same=baseGround(), out=[];
+  const pics=[...maps.values()].filter(o=>okMap(o)&&num(o.z)>=num(m.z)).map(o=>[+o.x-num(game.offX)/game.cell,+o.y-num(game.offY)/game.cell,+o.w,+o.h]);
+  B.draws.forEach((d,i)=>{ if(d.kind==='rect'&&d.fill&&d.tex===same&&d.pts[0]<=.01&&d.pts[1]<=.01&&d.pts[2]>=B.cols-.01&&d.pts[3]>=B.rows-.01) return;
+    const pts=d.pts.map((v,j)=>r2(v*k+(j%2?oy:ox))); if((STAMP_TEX[d.tex]||d.kind==='obj')&&pics.some(q=>pts[0]>=q[0]&&pts[0]<=q[0]+q[2]&&pts[1]>=q[1]&&pts[1]<=q[1]+q[3])) return; // nothing grows through a picture laid on top
+    out.push([i,{...d,pts,w:r2(Math.max(.05,d.w*k)),at:1000+Math.max(0,Math.round(num(m.z)))*1000+i}]); });
+  return out; }
+function showOldPresets(){ let ch=false; for(const id of [...draws.keys()]) if(id.startsWith('vp_')){ draws.delete(id); ch=true; }
+  for(const [id,m] of maps) if(m&&m.kind==='preset'&&PRESETS[m.preset]) for(const [i,d] of oldPresetDraws(id,m)){ const vid='vp_'+id+'_'+i; draws.set(vid,{...d,by:'~map',lock:true}); bumpDraw(vid); ch=true; }
+  if(ch){ drawSeqN++; renderDraws(); draw3dSoon(); } }
+function rebuildOldPresets(){ if(!amDM()||!connected) return; const old=[...maps.entries()].filter(([,m])=>m&&m.kind==='preset'&&PRESETS[m.preset]); let n=0;
+  undoOff++; try{ for(const [id,m] of old){ const L=oldPresetDraws(id,m); if(!L.length||[...draws.keys()].filter(k=>!k.startsWith('vp_')).length+L.length>2900) continue; for(const [i,d] of L){ const nid=('d'+id).slice(0,40)+'_'+i; draws.set(nid,d); bumpDraw(nid); send({t:'draw',id:nid,d}); } deleteMap(id); n++; } } finally{ undoOff--; }
+  if(n){ showOldPresets(); renderDraws(); toast(n===1?'The old flat map picture was rebuilt in 3D.':`${n} old flat map pictures were rebuilt in 3D.`); } }
 let placer=null;
 function placePreset(key){ // pick a prebuilt map, then drag its outline to where it goes and let go
   if(placer) placer.stop(); const seed=PRESETS[key].random?Math.floor(Math.random()*1e9)+1:1, P=presetParts(key,seed); if(!P) return; closePanel();
