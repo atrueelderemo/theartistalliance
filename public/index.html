@@ -43,14 +43,15 @@ button{font:inherit;color:inherit;cursor:pointer}
   background:radial-gradient(1200px 800px at 50% 40%,#1d1920 0%,#0c0a0d 70%)}
 #stage{position:absolute;inset:0;transform-origin:0 0} body.cam3d #stage,body.cam3d #board,body.cam3d #tokens{transform-style:preserve-3d}
 #board,#maps,#draws{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
-#draws{pointer-events:none} #draws .drawing{position:absolute;pointer-events:none}
-#draws .drawing.sel{outline:2px dashed var(--gold2);outline-offset:2px}
+#draws{pointer-events:none} .drawing{position:absolute;pointer-events:none}
+#stage2{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;z-index:2;display:none} body.g3on #stage2{display:block} #drawsTop{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none}
+.drawing.sel{outline:2px dashed var(--gold2);outline-offset:2px}
 .texsw{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;border:1px solid rgba(255,255,255,.35)}
 .codecopy{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#120f14;color:var(--gold2);cursor:pointer;min-width:0}
 .codecopy .cc{font:700 22px Cinzel,serif;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .codecopy .cpy{color:var(--mute);flex:none;display:flex}
 .codecopy:active{border-color:var(--gold)} .linkhint{font-size:12px;color:var(--mute);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 details.fold summary{cursor:pointer;font-weight:700;color:var(--mute);padding:4px 0;list-style:none} details.fold summary::-webkit-details-marker{display:none} details.fold summary::after{content:' ▾'} details.fold[open] summary::after{content:' ▴'}
-.paintseg{display:flex;gap:6px;margin-bottom:14px} .paintseg .chip{flex:1;justify-content:center;height:40px;font-size:15px}
+.paintseg{display:flex;gap:6px;margin-bottom:14px} .paintseg .chip{flex:1;justify-content:center;height:40px;font-size:15px} .paintseg.four{gap:4px} .paintseg.four .chip{font-size:13px;padding:0 4px;white-space:nowrap}
 #vp{background:#16131a}
 #grid{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .mapitem{position:absolute;box-shadow:0 14px 50px rgba(0,0,0,.6);touch-action:none}
@@ -428,7 +429,7 @@ body.cam3d .tok{opacity:0}
 #props3d .wt{position:absolute;left:0;top:0;transform-origin:0 0}
 #props3d .sp{position:absolute;left:0;top:0;background:center bottom/100% 100% no-repeat;transform-origin:50% 100%}
 #props3d .fogged{display:none}
-body.cam3d #draws .drawing.stamp3d{opacity:.0}
+body.cam3d .drawing.stamp3d{opacity:.0}
 body.camturned .tok{transform:rotateZ(calc(var(--vrot) * -1))} body.cam3d .tok{transform-origin:50% 92%;transform:translateZ(var(--lift,0px)) rotateZ(calc(var(--vrot) * -1)) rotateX(calc(var(--vtilt) * -0.9))}
 body.cam3d .tok.dragging,body.cam3d .tok.rotating{filter:none} @media (min-width:721px){ body:has(#panel.open) #bMine{right:376px} } @media (max-width:720px){ body:has(#panel.open) #bMine{display:none!important} }
 #bAcct .cpic{width:22px;height:22px;border-radius:50%;background:#2a2430 center/cover;border:2px solid var(--pc,#e3ae55);flex:none;display:inline-flex;align-items:center;justify-content:center;font:700 11px Cinzel,serif;color:var(--pc,#e3ae55)}
@@ -723,10 +724,10 @@ function applyCam(){
   document.documentElement.style.setProperty('--vrot',cam.rot+'deg'); document.documentElement.style.setProperty('--vtilt',cam.tilt+'deg');
   const bt=$('#bTilt'); if(bt) bt.classList.toggle('on',!!cam.tilt); const bn=$('#bNorth svg'); if(bn) bn.style.transform=`rotate(${cam.rot}deg)`;
   if(typeof propsSoon==='function') propsSoon();
-  if(!camOn()){ stage.style.transform=''; cam.M=cam.H=cam.Hi=null; return; }
+  if(!camOn()){ stage.style.transform=''; { const s2=$('#stage2'); if(s2) s2.style.transform=''; } cam.M=cam.H=cam.Hi=null; return; }
   const r=vp.getBoundingClientRect(), W=r.width, Hh=r.height, inside=S=>{ const hi=inv3(homog(camMatrix(S))); return [[0,0],[W,0],[0,Hh],[W,Hh]].every(([x,y])=>{ const q=hApply(hi,x,y); return q.x>=-2&&q.y>=-2&&q.x<=W+2&&q.y<=Hh+2; }); };
   let lo=1, hi=6; if(!inside(hi)) lo=hi; else for(let i=0;i<22;i++){ const m=(lo+hi)/2; if(inside(m)) hi=m; else lo=m; } // smallest zoom that leaves no empty corners
-  cam.M=camMatrix(hi); cam.H=homog(cam.M); cam.Hi=inv3(cam.H); stage.style.transform=cam.M.toString();
+  cam.M=camMatrix(hi); cam.H=homog(cam.M); cam.Hi=inv3(cam.H); stage.style.transform=cam.M.toString(); { const s2=$('#stage2'); if(s2) s2.style.transform=stage.style.transform; }
   if(typeof propsSoon==='function') propsSoon();
 }
 function flatXY(x,y){ if(!cam.Hi) return {x,y}; const r=vp.getBoundingClientRect(), q=hApply(cam.Hi,x-r.left,y-r.top); return {x:q.x+r.left,y:q.y+r.top}; }
@@ -2112,16 +2113,25 @@ const TEX={
   grass:{label:'Grass',icon:'🌱',fill:true,w:1,c:'#4a7a32'},
   dirt:{label:'Dirt path',icon:'🟫',fill:true,w:1,c:'#7b5b3b'},
   sand:{label:'Sand',icon:'🏖️',fill:true,w:1,c:'#d9c28e'},
-  terrain:{label:'⛰ Terrain (hill / pit)',icon:'⛰',fill:true,w:2,c:'#6f8f4e'},
+  terrain:{label:'⛰ Hills, mountains & pits',icon:'⛰',fill:true,w:2,c:'#6f8f4e'},
+  cobble:{label:'Stone floor',icon:'🪨',fill:true,w:2,c:'#86888c'},
+  planks:{label:'Wood floor',icon:'🪵',fill:true,w:2,c:'#8a6238'},
   stone:{label:'Stone wall',icon:'🧱',fill:false,w:.4,c:'#80848b'},
   wood:{label:'Wooden wall',icon:'🪵',fill:false,w:.3,c:'#8b5a2b'},
 };
 const STAMP_TEX={bushes:1,trees:1,boulders:1};
 const draws=new Map(), drawSeq=new Map(); let drawSeqN=0;
-const drawsLayer=$('#draws'), drawEls=new Map();
-function setPaintMode(k){ if(paintMode==='draw'&&!(drawTex==='obj'||drawTex==='stairs')) ls.set('drawTexD',drawTex); paintMode=k; ls.set('paintMode',k); if(k==='objects'){ if(!(drawTex==='obj'||drawTex==='stairs')) drawTex='obj'; } else if(k==='draw'&&(drawTex==='obj'||drawTex==='stairs')){ const t=ls.get('drawTexD','stone'); drawTex=TEX[t]&&!['obj','stairs'].includes(t)?t:'stone'; } }
+const drawsLayer=$('#draws'), drawEls=new Map(), stage2=el('div',{id:'stage2'}), drawsTop=el('div',{id:'drawsTop'}); stage2.append(drawsTop); $('#stage').after(stage2); // ink and text sit above the 3D scene
+const BUILD_TABS=[['elements','✨ Elements'],['objects','🏛 Objects'],['terrain','⛰ Terrain'],['markup','✏️ Markup']];
+const TAB_TEX={objects:['obj','stairs','stone','wood'],terrain:['terrain','water','grass','dirt','sand','cobble','planks','trees','bushes','boulders'],markup:['ink']};
+const TERR_GROUPS=[['Land',['terrain']],['Ground',['water','grass','dirt','sand','cobble','planks']],['Plants & rocks',['trees','bushes','boulders']]];
+function tabOfDraw(d){ return d.kind==='text'||d.tex==='ink'?'markup':d.kind==='obj'||TAB_TEX.objects.includes(d.tex)?'objects':'terrain'; }
+function setPaintMode(k){ if(k==='draw') k='terrain'; if(paintMode!=='elements'&&TAB_TEX[paintMode]&&TAB_TEX[paintMode].includes(drawTex)) ls.set('tabTex:'+paintMode,drawTex); paintMode=k; ls.set('paintMode',k);
+  if(TAB_TEX[k]){ const t=ls.get('tabTex:'+k,TAB_TEX[k][0]); drawTex=TAB_TEX[k].includes(t)?t:TAB_TEX[k][0]; drawFill=TEX[drawTex].fill; drawW=TEX[drawTex].w; if(drawTool==='text'&&k!=='markup'){ drawTool='pen'; ls.set('drawTool','pen'); } } }
+function setPaintModeOld(k){ if(paintMode==='draw'&&!(drawTex==='obj'||drawTex==='stairs')) ls.set('drawTexD',drawTex); paintMode=k; ls.set('paintMode',k); if(k==='objects'){ if(!(drawTex==='obj'||drawTex==='stairs')) drawTex='obj'; } else if(k==='draw'&&(drawTex==='obj'||drawTex==='stairs')){ const t=ls.get('drawTexD','stone'); drawTex=TEX[t]&&!['obj','stairs'].includes(t)?t:'stone'; } }
 let paintMode=ls.get('paintMode','elements'), drawTool=ls.get('drawTool','pen'), drawTex=TEX[ls.get('drawTex','stone')]?ls.get('drawTex','stone'):'stone';
-let drawFill=TEX[drawTex].fill, drawW=TEX[drawTex].w, drawColor=ls.get('drawColor','#3b2a1a');
+if(paintMode==='draw'||!BUILD_TABS.some(t=>t[0]===paintMode)) paintMode='terrain'; if(TAB_TEX[paintMode]&&!TAB_TEX[paintMode].includes(drawTex)) drawTex=TAB_TEX[paintMode][0];
+let drawFill=TEX[drawTex].fill, drawW=TEX[drawTex].w, drawColor=ls.get('drawColor','#3b2a1a'), inkHl=!!ls.get('inkHl',false);
 let drawAct=null, drawSel=null, drawSelSet=new Set();
 function selSet(){ return drawSel&&drawSelSet.has(drawSel)?drawSelSet:new Set(drawSel?[drawSel]:[]); }
 function selectDraw(id){ drawSel=id||null; drawSelSet=new Set(id?drawGroupOf(id):[]); }
@@ -2150,7 +2160,9 @@ function texTile(k){
   if(!g){ const f=document.createElement('canvas'); f.width=f.height=1; const fg=f.getContext('2d'); if(fg){ fg.fillStyle={water:'#2d6e9b',grass:'#4a7a32',dirt:'#7b5b3b',sand:'#d9c28e',wood:'#6a4527'}[k]||'#55575c'; fg.fillRect(0,0,1,1); } return f; } // out of canvas memory: plain colour, try the real one later
   const wrap=fn=>{ for(const dx of [-S,0,S]) for(const dy of [-S,0,S]){ g.save(); g.translate(dx,dy); fn(); g.restore(); } };
   const speck=(n,cols,sz)=>{ for(let i=0;i<n;i++){ g.fillStyle=cols[i%cols.length]; const s=sz*(0.5+r()); g.fillRect(r()*S,r()*S,s,s); } };
-  if(k==='water'){
+  if(k==='cobble'){ g.fillStyle='#4b4c50'; g.fillRect(0,0,S,S); const n=4, cs=S/n; for(let j=0;j<n;j++) for(let i=-1;i<n;i++){ const v=120+r()*50|0; g.fillStyle=`rgb(${v},${v},${v+4})`; g.beginPath(); g.roundRect(i*cs+2+(j%2?cs/2:0),j*cs+2,cs-4,cs-4,6); g.fill(); }
+  } else if(k==='planks'){ g.fillStyle='#7d5731'; g.fillRect(0,0,S,S); const n=4, hh=S/n; for(let j=0;j<n;j++){ g.fillStyle=['#8a6238','#7a5530','#93693c','#84592f'][j]; g.fillRect(0,j*hh+1,S,hh-2); g.fillStyle='rgba(40,24,10,.55)'; g.fillRect((j*37%S),j*hh,2,hh); g.strokeStyle='rgba(50,30,12,.25)'; g.lineWidth=1; for(let q=0;q<3;q++){ const y=j*hh+6+q*8; g.beginPath(); g.moveTo(0,y); g.lineTo(S,y); g.stroke(); } }
+  } else if(k==='water'){
     const gr=g.createLinearGradient(0,0,S,S); gr.addColorStop(0,'#2d6e9b'); gr.addColorStop(.5,'#275f8a'); gr.addColorStop(1,'#2d6e9b'); g.fillStyle=gr; g.fillRect(0,0,S,S);
     const waves=[...Array(14)].map(()=>[r()*S,r()*S,10+r()*22,r()<.5]);
     wrap(()=>{ for(const [x,y,w,lite] of waves){ g.strokeStyle=lite?'rgba(200,235,255,.42)':'rgba(15,50,80,.35)'; g.lineWidth=lite?2:1.5; g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+w/2,y-5,x+w,y); g.stroke(); } });
@@ -2358,14 +2370,14 @@ function drawsTouch(a,b,A,B){ // do the two actually overlap? (coarse raster tes
   const px=g.getImageData(0,0,W,H).data; let hit=false; for(let i=3;i<px.length;i+=4) if(px[i]>40){ hit=true; break; }
   if(touchCache.size>4000) touchCache.clear(); touchCache.set(k,hit); return hit;
 }
-const GROUND_TEX={water:1,grass:1,dirt:1,sand:1};
+const GROUND_TEX={water:1,grass:1,dirt:1,sand:1,cobble:1,planks:1};
 function drawLayer(d){ return d.kind==='text'||d.tex==='ink'?2:GROUND_TEX[d.tex]?0:1; } // rivers and ground under, walls/trees/objects in the middle, ink & text on top
 function drawGroupOf(id){ const u=drawUnits(true).find(([,mem])=>mem.includes(id)); return u?u[1]:[id]; }
 function drawUnits(plain){ // [unitId, [ids], [drawings]] in stacking order
   const list=[...draws.entries()].filter(([,d])=>!d.hid||amDM()).sort((a,b)=>drawLayer(a[1])-drawLayer(b[1])||num(a[1].at)-num(b[1].at));
   const ss=plain?new Set():selSet();
   const solo=id=>STAMP_TEX[draws.get(id).tex]||draws.get(id).tex==='terrain'||draws.get(id).tex==='stairs'||draws.get(id).kind==='obj'||draws.get(id).kind==='text'||(ss.size===1&&ss.has(id));
-  const keyOf0=d=>(d.hid?'h:':'')+(d.tex==='ink'?'ink'+d.c:d.tex);
+  const keyOf0=d=>(d.hid?'h:':'')+(d.tex==='ink'?'ink'+d.c+(d.hl?'~':''):d.tex);
   const par=new Map(), find=x=>{ while(par.get(x)!==x){ par.set(x,par.get(par.get(x))); x=par.get(x); } return x; };
   const boxes=new Map(); for(const [id,d] of list) if(!solo(id)){ par.set(id,id); const [x0,y0,x1,y1]=drawBox(d), pd=drawPad(d); boxes.set(id,[x0-pd,y0-pd,x1+pd,y1+pd]); }
   const ids=[...boxes.keys()];
@@ -2391,7 +2403,7 @@ function renderDrawsNow0(){
   propsSoon();
   const list=drawUnits();
   if(drawAct&&drawAct.d) list.push(['__pv',['__pv']]);
-  const seen=new Set(), order=[];
+  const seen=new Set(), order=[], orderT=[], top3=document.body.classList.contains('g3on');
   list.forEach(([id,mem],i)=>{
     seen.add(id); let rec=drawEls.get(id); const key=id==='__pv'?String(drawAct.k):mem.map(m=>drawSeq.get(m)||0).join(',');
     if(!rec||rec.key!==key){ const b=id==='__pv'?drawBitmap(drawAct.d):mem.length>1?groupBitmap(mem.map(m=>draws.get(m))):drawBitmap(draws.get(id));
@@ -2404,12 +2416,13 @@ function renderDrawsNow0(){
       node.className='drawing'; rec={...b,c:null,el:node,key}; drawEls.set(id,rec); }
     rec.el.classList.toggle('hidd',id!=='__pv'&&mem.every(m=>draws.get(m)&&draws.get(m).hid));
     rec.el.classList.toggle('stamp3d',id!=='__pv'&&mem.length===1&&!!draws.get(mem[0])&&(draws.get(mem[0]).tex==='boulders'||draws.get(mem[0]).tex==='trees'||draws.get(mem[0]).kind==='obj'));
+    rec.el.style.opacity=id!=='__pv'?(mem.every(m=>draws.get(m)&&draws.get(m).hl)?'.45':''):(drawAct.d.hl?'.45':'');
     placeDrawEl(rec); rec.el.classList.toggle('sel',id!=='__pv'&&!!drawSel&&mem.includes(drawSel));
     rec.el.style.transform=id!=='__pv'&&drawAct&&drawAct.move&&mem.some(m=>drawAct.ids.includes(m))?`translate(${drawAct.dx*game.cell}px,${drawAct.dy*game.cell}px)`:'';
-    order.push(rec.el);
+    const d0=id==='__pv'?drawAct.d:draws.get(mem[0]); (top3&&d0&&drawLayer(d0)===2?orderT:order).push(rec.el);
   });
-  let ref=drawsLayer.firstChild; // put them in stacking order (old copies waiting to be swapped out don't count)
-  for(const n of order){ while(ref&&ref!==n&&!order.includes(ref)) ref=ref.nextSibling; if(n===ref){ ref=ref.nextSibling; continue; } drawsLayer.insertBefore(n,ref); }
+  for(const [layer,ord] of [[drawsLayer,order],[drawsTop,orderT]]){ let ref=layer.firstChild; // put them in stacking order (old copies waiting to be swapped out don't count)
+    for(const n of ord){ while(ref&&ref!==n&&!ord.includes(ref)) ref=ref.nextSibling; if(n===ref){ ref=ref.nextSibling; continue; } layer.insertBefore(n,ref); } }
   for(const [id,rec] of drawEls) if(!seen.has(id)){ drawEls.delete(id); drawGone.push(rec); }
   flushDrawGone();
 }
@@ -2459,7 +2472,7 @@ function drawDown(e,c){
     textPrompt(c,e.rawX??e.clientX,e.rawY??e.clientY); return true; }
   if(drawTex==='obj'){ const a={x:snap&&!altHeld?Math.round(c.x*2)/2:Math.round(c.x*100)/100,y:snap&&!altHeld?Math.round(c.y*2)/2:Math.round(c.y*100)/100};
     drawAct={pid:e.pointerId,k:1,d:{kind:'obj',tex:'obj',obj:drawObj,pts:[a.x,a.y,a.x,a.y],w:objScale,fill:true,c:'#8a7f72',at:Date.now(),by:myPid,...(OBJS[drawObj]&&OBJS[drawObj].skin?{skin:drawSkin.obj||'stone'}:{}),...(objTpl?objTemplate(objTpl):{}),...(amDM()&&hideDrawNew?{hid:true}:{})}}; queueDrawPreview(); return true; }
-  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood'||drawTex==='stairs')?{skin:drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex),h:drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6)}:{}),...(drawTex==='terrain'?(terrCarving()?{cv:true,el:terrCvDepth()}:{skin:ls.get('terrSkin','grass'),el:num(ls.get('terrEl',2),2),sl:num(ls.get('terrSl',3),3),ro:num(ls.get('terrRo',.6),.6)}):{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
+  const base={tex:drawTex,w:drawW,fill:(drawTool==='rect'||drawTool==='ellipse')?drawFill:false,c:drawColor,at:Date.now(),by:myPid,...((drawTex==='stone'||drawTex==='wood'||drawTex==='stairs')?{skin:drawSkin[drawTex]||(drawTex==='stairs'?'stone':drawTex),h:drawWallH[drawTex]||(drawTex==='wood'?1.4:drawTex==='stairs'?1:1.6)}:{}),...(drawTex==='terrain'?(terrCarving()?{cv:true,el:terrCvDepth()}:{skin:ls.get('terrSkin','grass'),el:num(ls.get('terrEl',2),2),sl:num(ls.get('terrSl',3),3),ro:num(ls.get('terrRo',.6),.6)}):{}),...(drawTex==='ink'&&inkHl?{hl:true}:{}),...(amDM()&&hideDrawNew?{hid:true}:{})};
   if(drawTool==='pen'||drawTool==='lasso') drawAct={pid:e.pointerId,k:1,lasso:drawTool==='lasso',d:{kind:'pen',pts:[Math.round(c.x*100)/100,Math.round(c.y*100)/100],...base,...(drawTool==='lasso'?{w:.08,tex:drawTex==='ink'?'ink':drawTex}:{})}};
   else { const a=snapPt(c,drawTool,base.w); drawAct={pid:e.pointerId,k:1,d:{kind:drawTool,pts:[a.x,a.y,a.x,a.y],...base}}; }
   queueDrawPreview(); return true;
@@ -2526,12 +2539,15 @@ function eraseDrawAt(c){ const id=hitDraw(c,true); if(!id) return; const d=draws
 // ---- the Draw half of the Build panel ----
 function fillDraw(){
   const sel=drawSel&&draws.get(drawSel);
-  const texs=el('div',{class:'chips'});
-  for(const k in TEX){ if(k==='obj'||k==='stairs') continue; const on=(sel?sel.tex:drawTex)===k; const b=el('button',{class:'chip'+(on?' on':''),onclick:()=>{
+  const tab=paintMode, texChip=k=>{ const on=(sel?sel.tex:drawTex)===k; return el('button',{class:'chip'+(on?' on':''),onclick:()=>{
       if(sel){ putSel(d=>({...d,tex:k,fill:d.kind==='line'?false:d.fill})); selectDraw(drawSel); fillEnv(); return; }
-      drawTex=k; ls.set('drawTex',k); drawFill=TEX[k].fill; drawW=TEX[k].w; if(drawTool==='select'||drawTool==='erase'){ drawTool='pen'; ls.set('drawTool','pen'); } fillEnv(); }},[el('span',{class:'texsw',style:`background:${TEX[k].c}`}),document.createTextNode(TEX[k].label)]); texs.append(b); }
+      drawTex=k; ls.set('drawTex',k); ls.set('tabTex:'+tab,k); drawFill=TEX[k].fill; drawW=TEX[k].w; if(drawTool==='select'||drawTool==='erase'||drawTool==='text'){ drawTool=TEX[k].fill?'lasso':'pen'; ls.set('drawTool',drawTool); } fillEnv(); }},[el('span',{class:'texsw',style:`background:${TEX[k].c}`}),document.createTextNode(TEX[k].label)]); };
+  let texs;
+  if(tab==='terrain'&&!sel) texs=el('div',{},TERR_GROUPS.map(([lab,ks])=>el('div',{style:'margin-bottom:10px'},[el('div',{class:'hint',style:'margin:0 0 5px;font-weight:700',text:lab}),el('div',{class:'chips'},ks.map(texChip))])));
+  else if(tab==='markup') texs=el('div',{class:'chips'},[[false,'🖊 Ink'],[true,'🖍 Highlighter']].map(([h,l])=>el('button',{class:'chip'+((sel?!!sel.hl:inkHl)===h?' on':''),text:l,onclick:()=>{ if(sel){ putSel(d=>d.tex==='ink'&&d.kind!=='text'?(h?{...d,hl:true}:(({hl,...r})=>r)(d)):d); fillEnv(); return; } inkHl=h; ls.set('inkHl',h); drawW=h?.8:TEX.ink.w; if(h&&['#3b2a1a','#111111'].includes(drawColor)){ drawColor='#ffe14d'; ls.set('drawColor',drawColor); } if(drawTool==='select'||drawTool==='erase'||drawTool==='text'){ drawTool='pen'; ls.set('drawTool','pen'); } fillEnv(); }})));
+  else texs=el('div',{class:'chips'},(TAB_TEX[tab]||[]).filter(k=>k!=='obj'&&k!=='stairs'&&k!=='terrain').map(texChip));
   const tools=el('div',{class:'chips'});
-  for(const [k,l] of [['select','👆 Select'],['pen','✏️ Pen'],['lasso','🪢 Fill area'],['line','╱ Line'],['rect','▭ Box'],['ellipse','◯ Circle'],['text','🔤 Text'],['erase','🧽 Erase'],['pan','✋ Move map']])
+  for(const [k,l] of [['select','👆 Select'],['pen','✏️ Pen'],['lasso','🪢 Fill area'],['line','╱ Line'],['rect','▭ Box'],['ellipse','◯ Circle'],['text','🔤 Text'],['erase','🧽 Erase'],['pan','✋ Move map']].filter(([k])=>k!=='text'||tab==='markup'))
     tools.append(el('button',{class:'chip'+(drawTool===k?' on':''),text:l,onclick:()=>{ drawTool=k; ls.set('drawTool',k); if(k!=='select') drawSel=null; renderDraws(); fillEnv(); }}));
   const shapeTool=sel?sel.kind!=='line':['rect','ellipse'].includes(drawTool);
   const fillNow=sel?sel.fill:drawFill;
@@ -2562,18 +2578,19 @@ function fillDraw(){
     :el('label',{class:'tog'},[el('span',{},[el('b',{text:'🙈 Hide new drawings & text from players'}),el('small',{style:'display:block;color:var(--mute);font-weight:400',text:'Reveal them later, one at a time'})]),(()=>{ const c=el('input',{type:'checkbox'}); c.checked=hideDrawNew; c.addEventListener('change',()=>{ hideDrawNew=c.checked; ls.set('hideDrawNew',hideDrawNew); }); return c; })()])]):'';
   const objNow=sel?sel.kind==='obj':drawTex==='obj', objTab=paintMode==='objects';
   const inkNow=sel?sel.tex==='ink':drawTex==='ink', cols=el('div',{class:'swatches',style:'margin-top:6px'});
-  for(const col of ['#3b2a1a','#111111','#ffffff',...COLORS]) cols.append(el('button',{class:'sw'+(((sel?sel.c:drawColor)===col)?' on':''),style:`background:${col}`,title:col,onclick:()=>{ if(sel){ putSel(d=>({...d,c:col})); } else { drawColor=col; ls.set('drawColor',col); } fillEnv(); }}));
+  for(const col of ['#3b2a1a','#111111','#ffffff','#ffe14d',...COLORS]) cols.append(el('button',{class:'sw'+(((sel?sel.c:drawColor)===col)?' on':''),style:`background:${col}`,title:col,onclick:()=>{ if(sel){ putSel(d=>({...d,c:col})); } else { drawColor=col; ls.set('drawColor',col); } fillEnv(); }}));
   const hint={select:sel?'Drag it to move it (snaps to whole squares with snapping on). Change it below.':'Tap a drawing to select it.',pen:'Draw a line freehand, like a marker — a river, a hedge, a winding wall. Set how thick below.',lasso:'Draw around an area; when you let go it fills with the texture — a pond, a forest, a field.',line:'Drag a straight line — great for walls. With snapping on it snaps to grid corners.',rect:'Drag a box. Filled for floors, ponds, fields; Outline for a room’s walls or a fence.',ellipse:'Drag a circle or oval — a pond, a grove, a round tower.',erase:'Tap or drag over drawings to delete them.',pan:'Drag to move around the map.'}[drawTool];
   let armed=false;
-  const clearAll=el('button',{class:'big',text:'Clear all drawings',onclick:()=>{ if(!armed){ armed=true; clearAll.textContent='Tap again to clear'; setTimeout(()=>{ if(clearAll.isConnected){ armed=false; clearAll.textContent='Clear all drawings'; } },2500); return; }
-    grouped(()=>{ for(const id of [...draws.keys()]) record({k:'draw',id,before:{...draws.get(id)}}); }); draws.clear(); drawSel=null; send({t:'drawclear'}); renderDraws(); fillEnv(); }});
+  const tabName=(BUILD_TABS.find(t=>t[0]===tab)||[,''])[1].replace(/^\S+\s/,''), mine=()=>[...draws.entries()].filter(([,d])=>tabOfDraw(d)===tab&&!d.lock).map(([id])=>id), clearTxt=`Clear everything in ${tabName}`;
+  const clearAll=el('button',{class:'big',text:clearTxt,onclick:()=>{ if(!armed){ armed=true; clearAll.textContent='Tap again to clear (locked things stay)'; setTimeout(()=>{ if(clearAll.isConnected){ armed=false; clearAll.textContent=clearTxt; } },2500); return; }
+    drawSel=null; grouped(()=>{ for(const id of mine()) delDraw(id); }); renderDraws(); fillEnv(); }});
   pbody.append(
     sel?el('div',{class:'ownerbox'},[el('div',{style:'font-weight:700;font-size:16px',text:sel.kind==='obj'?`${(OBJS[sel.obj]||{icon:'🏛'}).icon} ${(OBJS[sel.obj]||{label:'Object'}).label}`:sel.kind==='text'?'🔤 Text label':`${TEX[sel.tex].icon} ${TEX[sel.tex].label} · ${{pen:'freehand',line:'line',rect:'box',ellipse:'circle'}[sel.kind]}`}),
       el('button',{class:'big'+(sel.lock?' gold':''),style:'width:100%;margin-top:10px',text:(sel.obj==='door'||sel.obj==='chest')?(sel.lock?'🔒 Locked — players can’t open it or move it (tap to unlock)':'🔓 Lock it (players can’t open or move it)'):sel.lock?'🔒 Locked in place — tap to unlock':'🔓 Lock in place',onclick:()=>{ const d=draws.get(drawSel); if(!d) return; const l=!d.lock; putSel(x=>({...x,lock:l})); fillEnv(); }}),
       el('p',{class:'hint',style:'margin:6px 0 0',text:sel.lock?'It can’t be dragged or erased until you unlock it.':'Drag it to move it. Lock it so it can’t be moved or erased by accident.'}),
       el('div',{class:'row',style:'margin-top:10px'},[el('button',{class:'big',text:'🗑 Delete it',disabled:sel.lock?'disabled':null,onclick:()=>{ delSel(); renderDraws(); fillEnv(); }}),el('button',{class:'big',text:'Done',onclick:()=>{ drawSel=null; renderDraws(); fillEnv(); }})])]):'',
     hideSec,
-    objTab||objNow||(isText&&sel)||(sel&&sel.tex==='stairs')?'':el('div',{class:'sec'},[el('label',{text:sel?'Change texture':'Texture'}),texs]),
+    objTab||objNow||(isText&&sel)||(sel&&sel.tex==='stairs')?'':(sel&&(sel.tex==='terrain'||sel.kind==='text'))?'':el('div',{class:'sec'},[el('label',{text:tab==='markup'?'Pen':sel?'Change it to':'What to put down'}),texs]),
     objNow||(objTab&&!sel)?objPanel(objNow?sel||null:null):'',
     sel||objNow||objTab?'':el('div',{class:'sec'},[el('label',{text:'Tool'}),tools,el('p',{class:'hint',text:hint})]),
     textSec,
@@ -2581,7 +2598,7 @@ function fillDraw(){
     shapeTool&&!isText&&!objNow&&!stairNow?el('div',{class:'sec'},[el('label',{text:'Shape'}),fills]):'',
     showW&&!objNow?el('div',{class:'sec'},[el('label',{text:texNow==='trees'?'Tree size':texNow==='boulders'?'Boulder size':'Thickness'}),sl,wl]):'',
     inkNow||isText?el('div',{class:'sec'},[el('label',{text:isText?'Text color':'Ink color'}),cols]):'',
-    amDM()&&draws.size?clearAll:'');
+    amDM()&&mine().length?clearAll:'');
 }
 /* ---------------- view & render ---------------- */
 function contentBounds(){
@@ -2599,7 +2616,7 @@ function drawnAt(cv){ cv.style.transform=''; return {tx:view.tx,ty:view.ty,s:vie
 let envDrawnView=null, castDrawnView=null;
 function applyView(){
   if(cam.tilt&&!inDoRender) draw3dSoon();
-  const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=`translate(${view.tx}px,${view.ty}px) scale3d(${view.s},${view.s},${view.s})`; /* heights zoom with the map in 3D */ mapsLayer.style.transform=t; drawsLayer.style.transform=t;
+  const t=`translate(${view.tx}px,${view.ty}px) scale(${view.s})`; board.style.transform=`translate(${view.tx}px,${view.ty}px) scale3d(${view.s},${view.s},${view.s})`; /* heights zoom with the map in 3D */ mapsLayer.style.transform=t; drawsLayer.style.transform=t; drawsTop.style.transform=t;
   followView(envCv,envDrawnView); followView(castCv,castDrawnView); viewMovedAt=performance.now(); startEnvLoop();
   if(!viewRaf) viewRaf=requestAnimationFrame(()=>{ viewRaf=0; if(rulers.size) redrawRulers(); drawGrid(); drawFog(); });
   clearTimeout(viewSettle); viewSettle=setTimeout(()=>{ drawFog(); },200); // sharp fog once you stop
@@ -2840,8 +2857,8 @@ vp.addEventListener('pointerdown',e=>{
     if(castAim.c) aimAt(e.clientX,e.clientY); else { const te=pickTok(e); castAim.tok=te?te.dataset.id:null; }
     return;
   }
-  if(ptrs.size===1&&mode==='env'&&(paintMode==='draw'||paintMode==='objects')&&drawTool==='select'&&e.button!==2&&pickTok(e)){ drawSel=null; closePanel(); renderDraws(); } // tapping a token while selecting drawings: go to the token
-  if(ptrs.size===1&&mode==='env'&&(paintMode==='draw'||paintMode==='objects')&&drawTool!=='pan'){
+  if(ptrs.size===1&&mode==='env'&&paintMode!=='elements'&&drawTool==='select'&&e.button!==2&&pickTok(e)){ drawSel=null; closePanel(); renderDraws(); } // tapping a token while selecting drawings: go to the token
+  if(ptrs.size===1&&mode==='env'&&paintMode!=='elements'&&drawTool!=='pan'){
     gesture=null; clearTimeout(lpTimer); const c=toCells(e.clientX,e.clientY);
     if(drawDown(e,c)) return;
     gesture={type:'pan',pid:e.pointerId,sx:e.clientX,sy:e.clientY,tx:view.tx,ty:view.ty,moved:true}; return;
@@ -2979,7 +2996,7 @@ function pointerEnd(e){
         if(od.lock&&!amDM()&&od.by!==myPid){ toast(`🔒 ${String(what).replace(/[<>&]/g,'').slice(0,30)} is locked.`); }
         else { putDraw(oid,{...od,open:!od.open}); renderDraws(); toast(`${od.obj==='door'?'🚪':'🧰'} ${od.open?'Closed':'Opened'} ${String(what).replace(/[<>&]/g,'').slice(0,30)}`); }
         gesture=null; return; } }
-    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&draws.size){ const hid=hitDraw(toCells(e.clientX,e.clientY)); if(hid&&canEditDraw(draws.get(hid))){ setPaintMode(draws.get(hid).kind==='obj'||draws.get(hid).tex==='stairs'?'objects':'draw'); drawTool='select'; selectDraw(hid); select(null); showEnv(); gesture=null; return; } }
+    if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))&&(!mode||mode==='token')&&draws.size){ const hid=hitDraw(toCells(e.clientX,e.clientY)); if(hid&&canEditDraw(draws.get(hid))){ setPaintMode(tabOfDraw(draws.get(hid))); drawTool='select'; selectDraw(hid); select(null); showEnv(); gesture=null; return; } }
     if(!gesture.moved&&e.type==='pointerup'&&!(e.target.closest&&e.target.closest('.tok'))){ if(mode==='map'){ if(selMap&&!(e.target.closest&&e.target.closest('.mapitem'))){ selMap=null; fillMap(); render(); } } else select(null); }
     gesture=null;
   } else if(gesture.type==='pinch'){
@@ -4264,8 +4281,9 @@ function envSelChange(to){ envChangeOpen=false; if(!envSel||to===envSel.type) re
 function envSelDelete(){ if(!envSel) return; const S=envSel.cells; envBegin(); for(let i=0;i<S.length;i+=2) envSet(envSel.type,S[i],S[i+1],0); envEnd(); envChanged(); queueEnvSend(); setEnvSel(null); fillEnv(); }
 function fillEnv(){
   if(mode!=='env') return; pbody.textContent='';
-  pbody.append(el('div',{class:'paintseg'},[['elements','✨ Elements'],['objects','🏛 Objects'],['draw','🖌 Draw']].map(([k,l])=>el('button',{class:'chip'+(paintMode===k?' on':''),text:l,onclick:()=>{ setPaintMode(k); setEnvSel(null); drawSel=null; renderDraws(); render(); fillEnv(); }}))));
-  if(paintMode==='draw'||paintMode==='objects'){ if(paintMode==='objects'&&!(drawTex==='obj'||drawTex==='stairs')) drawTex='obj'; if(paintMode==='draw'&&(drawTex==='obj'||drawTex==='stairs')) drawTex=TEX[ls.get('drawTexD','stone')]&&!['obj','stairs'].includes(ls.get('drawTexD','stone'))?ls.get('drawTexD','stone'):'stone'; fillDraw(); return; }
+  { const s0=drawSel&&draws.get(drawSel); if(s0&&paintMode!=='elements'&&tabOfDraw(s0)!==paintMode){ paintMode=tabOfDraw(s0); ls.set('paintMode',paintMode); } }
+  pbody.append(el('div',{class:'paintseg four'},BUILD_TABS.map(([k,l])=>el('button',{class:'chip'+(paintMode===k?' on':''),text:l,onclick:()=>{ setPaintMode(k); setEnvSel(null); drawSel=null; renderDraws(); render(); fillEnv(); }}))));
+  if(paintMode!=='elements'){ if(!TAB_TEX[paintMode].includes(drawTex)){ drawTex=TAB_TEX[paintMode][0]; drawFill=TEX[drawTex].fill; drawW=TEX[drawTex].w; } fillDraw(); return; }
   envErase=envTool==='erase';
   const kinds=el('div',{class:'chips'});
   for(const k in ENV_KINDS) kinds.append(el('button',{class:'chip'+(envType===k?' on':''),text:ENV_KINDS[k].icon+' '+ENV_KINDS[k].label,onclick:()=>{ envType=k; if(envTool==='erase'&&!envEraseAll){} fillEnv(); }}));
@@ -5333,7 +5351,7 @@ function collectProps(){ // walls cut into ~1-square pieces (for correct overlap
 }
 function draw3d(){
   if(!cam.tilt||!cam.M){ if(c3d.width) { c3d.width=0; } return; }
-  if(!G3) g3Init(); document.body.classList.toggle('g3on',g3Ready());
+  if(!G3) g3Init(); { const was=document.body.classList.contains('g3on'), now=g3Ready(); document.body.classList.toggle('g3on',now); if(was!==now) renderDraws(); }
   const r=vp.getBoundingClientRect(), dpr=LOWFX?1:Math.min(2,window.devicePixelRatio||1), W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
   if(c3d.width!==W||c3d.height!==H){ c3d.width=W; c3d.height=H; }
   const g=c3d.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(dpr,0,0,dpr,0,0);
@@ -5541,9 +5559,11 @@ function objPanel(sel){ // the Objects part of the Draw panel
   if(sel&&sel.tex==='stairs') return wrap;
   if(!sel&&libObjs().length){ const row=el('div',{class:'chips'}); for(const it of libObjs()) row.append(el('button',{class:'chip'+(placing&&objTpl&&objTpl.id===it.id?' on':''),text:`${(OBJS[it.data.obj]||{icon:'🏛'}).icon} ${String(it.data.name||'').slice(0,24)}`,onclick:()=>{ objTpl={id:it.id,...it.data}; drawObj=it.data.obj; drawTex='obj'; pick(); fillEnv(); }}));
     wrap.append(el('div',{class:'sec'},[el('label',{text:'Your saved objects'}),row])); }
-  if(!sel){ const st=drawTex==='stairs'&&placing;
-    wrap.append(el('div',{class:'sec'},[el('label',{text:'Building'}),el('div',{class:'chips'},[el('button',{class:'chip'+(st?' on':''),text:'🪜 Stairs',onclick:()=>{ objTpl=null; drawTex='stairs'; drawW=drawW>=.5?drawW:1; if(!['line','rect'].includes(drawTool)){ drawTool='line'; ls.set('drawTool','line'); } drawSel=null; renderDraws(); fillEnv(); }})]),
-      st?el('div',{class:'chips',style:'margin-top:6px'},[['line','╱ Draw as a line'],['rect','▭ Draw as a box']].map(([k,l])=>el('button',{class:'chip'+(drawTool===k?' on':''),text:l,onclick:()=>{ drawTool=k; ls.set('drawTool',k); fillEnv(); }}))):'']));
+  if(!sel){ const st=drawTex==='stairs'&&placing, wl=(drawTex==='stone'||drawTex==='wood')&&placing, bChip=(k,l,tools)=>el('button',{class:'chip'+(drawTex===k&&placing?' on':''),text:l,onclick:()=>{ objTpl=null; drawTex=k; ls.set('tabTex:objects',k); drawFill=false; drawW=k==='stairs'?(drawW>=.5?drawW:1):TEX[k].w; if(!tools.includes(drawTool)){ drawTool='line'; ls.set('drawTool','line'); } drawSel=null; renderDraws(); fillEnv(); }});
+    const sub=st?[['line','╱ Draw as a line'],['rect','▭ Draw as a box']]:wl?[['line','╱ Straight'],['pen','✏️ Freehand'],['rect','▭ Box room'],['ellipse','◯ Round']]:null;
+    wrap.append(el('div',{class:'sec'},[el('label',{text:'Building'}),el('div',{class:'chips'},[bChip('stone','🧱 Stone wall',['line','pen','rect','ellipse']),bChip('wood','🪵 Wooden wall',['line','pen','rect','ellipse']),bChip('stairs','🪜 Stairs',['line','rect'])]),
+      sub?el('div',{class:'chips',style:'margin-top:6px'},sub.map(([k,l])=>el('button',{class:'chip'+(drawTool===k?' on':''),text:l,onclick:()=>{ drawTool=k; ls.set('drawTool',k); fillEnv(); }}))):'',
+      wl?el('p',{class:'hint',style:'margin:6px 0 0',text:'Drag on the map to build the wall. Set its look, height and thickness below.'}):'']));
   }
   if(!sel){ for(const grp of OBJ_GROUPS){ const row=el('div',{class:'chips'}); for(const [k,o] of Object.entries(OBJS)) if(o.group===grp) row.append(el('button',{class:'chip'+(placing&&drawTex==='obj'&&!objTpl&&drawObj===k?' on':''),text:`${o.icon} ${o.label}`,onclick:()=>{ objTpl=null; drawObj=k; ls.set('drawObj',k); drawTex='obj'; pick(); fillEnv(); }}));
       wrap.append(el('div',{class:'sec'},[el('label',{text:grp}),row])); }
@@ -6032,7 +6052,9 @@ function g3BuildNature(){ const T=G3.T, N=natInit(); if(G3.natGrp){ G3.scene.rem
   G3.instKey=''; }
 function g3BuildScatter(){ const T=G3.T, N=natInit(); if(G3.inst){ G3.scene.remove(G3.inst); G3.inst.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); }); G3.inst=null; }
   if(!scatter||!scatter.length) return; const grp=new T.Group(), B={}, put=(k,it)=>(B[k]||(B[k]=[])).push(it), col=new T.Color();
-  for(const it of scatter){ const x=it.x, y=it.y, rot=natH(x,y,1)*6.283; const tp=terrainAt(x,y); if(tp&&(it.k==='lily'||it.k==='reeds'||(tp.skin!=='grass'&&tp.skin!=='same'))) continue;
+  const floors=[...draws.values()].filter(d=>(d.tex==='cobble'||d.tex==='planks')&&(!d.hid||amDM())).map(d=>({p:drawPath(d),f:drawIsFill(d),w:Math.max(d.w,.3),b:drawBox(d),pad:drawPad(d)})), hx=floors.length?hctx():null; if(hx) hx.setTransform(1,0,0,1,0,0);
+  const onFloor=(x,y)=>{ for(const F of floors){ if(x<F.b[0]-F.pad||x>F.b[2]+F.pad||y<F.b[1]-F.pad||y>F.b[3]+F.pad) continue; hx.lineWidth=F.w; if((F.f&&hx.isPointInPath(F.p,x,y))||hx.isPointInStroke(F.p,x,y)) return true; } return false; };
+  for(const it of scatter){ const x=it.x, y=it.y, rot=natH(x,y,1)*6.283; const tp=terrainAt(x,y); if(floors.length&&it.k!=='pebbles'&&it.k!=='stones'&&onFloor(x,y)) continue; if(tp&&(it.k==='lily'||it.k==='reeds'||(tp.skin!=='grass'&&tp.skin!=='same'))) continue;
     if(it.k==='tuft'){ const s=it.h*1.25; let c=[.42,.62,.24]; if(it.c){ col.setRGB(it.c[0]/255,it.c[1]/255,it.c[2]/255,T.SRGBColorSpace); const dry=natH(x,y,2)<.12?1:0; c=[Math.min(1,col.r*1.5+.05+dry*.12),Math.min(1,col.g*1.5+.07+dry*.06),Math.min(1,col.b*1.3+.02)]; }
       put('tuft'+it.v%4,{x,y,m:natMat(x,y,0,s,s,s*(.8+natH(x,y,3)*.5),rot),c}); }
     else if(it.k==='flower'){ const s=it.h*1.05; put('flower'+it.v%4,{x,y,m:natMat(x,y,0,s,s,s,rot)}); }
@@ -6055,7 +6077,14 @@ function g3PlaceScatter(){ const key=fogVer+'|'+(game.fog?1:0)+'|'+(seeThrough()
 function gndWrap(g,S,x,y,m,fn){ for(const ox of (x<m?[0,S]:x>S-m?[0,-S]:[0])) for(const oy of (y<m?[0,S]:y>S-m?[0,-S]:[0])){ g.save(); g.translate(ox,oy); fn(); g.restore(); } }
 function gndTex(kind){ const T=G3.T, key='gnd:'+kind; if(G3.texCache.has(key)) return G3.texCache.get(key); const S=LOWFX?256:512, k=S/512, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), R=natRng(kind.length*131+7);
   const blot=(n,cols,r0,r1,al)=>{ for(let i=0;i<n;i++){ const x=R()*S, y=R()*S, r=(r0+R()*(r1-r0))*k, col=cols[R()*cols.length|0]; gndWrap(g,S,x,y,r,()=>{ const gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,col.replace('A',al)); gr.addColorStop(1,col.replace('A','0')); g.fillStyle=gr; g.fillRect(x-r,y-r,r*2,r*2); }); } };
-  if(kind==='grass'){ g.fillStyle='#3d6a26'; g.fillRect(0,0,S,S); blot(46,['rgba(40,84,26,A)','rgba(92,128,48,A)','rgba(58,104,34,A)','rgba(118,130,58,A)','rgba(30,66,24,A)'],40,110,'.55');
+  if(kind==='cobble'){ g.fillStyle='#34353a'; g.fillRect(0,0,S,S); const n=8, cs=S/n; for(let j=0;j<n;j++) for(let i=-1;i<n;i++){ const ox=(j%2?cs/2:0), w=cs-5*k, h=cs-5*k, x=i*cs+ox+2.5*k, y=j*cs+2.5*k, v=112+R()*62|0, tint=R()*10|0;
+      const gr=g.createLinearGradient(x,y,x+w,y+h); gr.addColorStop(0,`rgb(${v+18},${v+16},${v+14-tint})`); gr.addColorStop(1,`rgb(${v-22},${v-22},${v-18})`); g.fillStyle=gr; g.beginPath(); g.roundRect(x,y,w,h,(7+R()*7)*k); g.fill();
+      for(let q=0;q<14;q++){ g.fillStyle=R()<.5?'rgba(30,30,34,.25)':'rgba(220,220,225,.18)'; g.fillRect(x+R()*w,y+R()*h,(1+R()*2)*k,(1+R()*2)*k); } } }
+  else if(kind==='planks'){ g.fillStyle='#2a190b'; g.fillRect(0,0,S,S); const n=8, hh=S/n; for(let j=0;j<n;j++){ const cut=(j*197)%S, base=[[138,98,56],[122,85,48],[150,108,62],[128,90,50]][j%4];
+      for(const off of [0,-S]){ const gr=g.createLinearGradient(0,j*hh,0,(j+1)*hh); gr.addColorStop(0,`rgb(${base[0]+14},${base[1]+10},${base[2]+6})`); gr.addColorStop(1,`rgb(${base[0]-16},${base[1]-14},${base[2]-10})`); g.fillStyle=gr; g.fillRect(cut+1.5*k+off,j*hh+1.5*k,S-3*k,hh-3*k); }
+      for(let q=0;q<9;q++){ const y=j*hh+3*k+R()*(hh-6*k); g.strokeStyle=`rgba(50,30,12,${.12+R()*.22})`; g.lineWidth=(.6+R())*k; g.beginPath(); g.moveTo(0,y); for(let x=0;x<=S;x+=S/8) g.lineTo(x,y+Math.sin(x/S*6.283*(1+q%3)+q)*1.5*k); g.stroke(); }
+      for(let q=0;q<2;q++){ const x=R()*S, y=j*hh+hh/2; g.fillStyle='rgba(45,26,10,.5)'; g.beginPath(); g.ellipse(x,y,(3+R()*3)*k,(2+R()*2)*k,0,0,7); g.fill(); } } }
+  else if(kind==='grass'){ g.fillStyle='#3d6a26'; g.fillRect(0,0,S,S); blot(46,['rgba(40,84,26,A)','rgba(92,128,48,A)','rgba(58,104,34,A)','rgba(118,130,58,A)','rgba(30,66,24,A)'],40,110,'.55');
     g.lineCap='round'; const n=LOWFX?5200:17000; for(let i=0;i<n;i++){ const x=R()*S, y=R()*S, a=-1.57+(R()-.5)*2.2, l=(4+R()*9)*k, hue=78+R()*44, li=20+R()*30, sat=38+R()*30;
       gndWrap(g,S,x,y,14*k,()=>{ g.strokeStyle=`hsla(${hue},${sat}%,${li}%,${.55+R()*.4})`; g.lineWidth=(.7+R()*1.1)*k; g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+Math.cos(a)*l*.5+(R()-.5)*3*k,y+Math.sin(a)*l*.5,x+Math.cos(a)*l,y+Math.sin(a)*l); g.stroke(); }); } }
   else if(kind==='dirt'){ g.fillStyle='#6b4f36'; g.fillRect(0,0,S,S); blot(50,['rgba(88,62,40,A)','rgba(122,94,66,A)','rgba(70,50,34,A)','rgba(134,108,80,A)'],30,100,'.6');
@@ -6065,7 +6094,7 @@ function gndTex(kind){ const T=G3.T, key='gnd:'+kind; if(G3.texCache.has(key)) r
     for(let i=0;i<(LOWFX?5000:20000);i++){ const v=R(); g.fillStyle=v<.5?`rgba(120,96,60,${.12+R()*.2})`:`rgba(255,246,220,${.12+R()*.25})`; g.fillRect(R()*S,R()*S,1.2*k,1.2*k); }
     g.lineWidth=2.5*k; for(let j=0;j<16;j++){ const y0=j*S/16; g.strokeStyle='rgba(150,124,84,.13)'; g.beginPath(); for(let x=0;x<=S;x+=8) g.lineTo(x,y0+Math.sin(x/S*6.283*2+j)*5*k); g.stroke(); } }
   const t=new T.CanvasTexture(c); t.colorSpace=T.SRGBColorSpace; t.wrapS=t.wrapT=T.RepeatWrapping; t.anisotropy=8; G3.texCache.set(key,t); return t; }
-function gndMat(kind,hid){ const k='gnd:'+kind+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k); const t=gndTex(kind), m=new G3.T.MeshStandardMaterial({map:t,bumpMap:LOWFX?null:t,bumpScale:kind==='sand'?.4:1.2,roughness:1,transparent:hid,opacity:hid?.5:1,stencilWrite:true,stencilRef:1,stencilFunc:G3.T.NotEqualStencilFunc}); G3.matCache.set(k,m); return m; }
+function gndMat(kind,hid){ const k='gnd:'+kind+(hid?'h':''); if(G3.matCache.has(k)) return G3.matCache.get(k); const t=gndTex(kind), m=new G3.T.MeshStandardMaterial({map:t,bumpMap:LOWFX?null:t,bumpScale:kind==='sand'?.4:kind==='cobble'?2.4:kind==='planks'?1.6:1.2,roughness:kind==='planks'?.72:kind==='cobble'?.86:1,transparent:hid,opacity:hid?.5:1,stencilWrite:true,stencilRef:1,stencilFunc:G3.T.NotEqualStencilFunc}); G3.matCache.set(k,m); return m; }
 function gndGeo(d){ const T=G3.T, o=outlinePts(d); let geo;
   if(drawIsFill(d)){ const shape=new T.Shape(); for(let i=0;i<o.length;i+=2){ i?shape.lineTo(o[i],-o[i+1]):shape.moveTo(o[i],-o[i+1]); } geo=new T.ShapeGeometry(shape); }
   else { const B=g3Builder(), r=Math.max(.05,d.w/2), U=[0,0]; for(let i=0;i+3<o.length;i+=2){ const ax=o[i],ay=-o[i+1],bx=o[i+2],by=-o[i+3], L=Math.hypot(bx-ax,by-ay)||1e-6, nx=-(by-ay)/L*r, ny=(bx-ax)/L*r;

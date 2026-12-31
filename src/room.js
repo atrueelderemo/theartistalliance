@@ -21,7 +21,7 @@ const CAST_SHAPES = new Set(["ray", "line", "cone", "burst", "self"]);
 const CAST_DMG = new Set(["fire", "cold", "lightning", "thunder", "poison", "acid", "radiant", "necrotic", "force", "psychic"]);
 const MAX_ENV_CHUNKS = 4000;
 // Drawings (pen, line, box, circle with a texture): stored as shapes so they can be moved, changed and deleted.
-const DRAW_TEX = new Set(["ink", "bushes", "trees", "boulders", "water", "grass", "dirt", "sand", "stone", "wood", "stairs", "obj", "terrain"]);
+const DRAW_TEX = new Set(["ink", "bushes", "trees", "boulders", "water", "grass", "dirt", "sand", "stone", "wood", "stairs", "obj", "terrain", "cobble", "planks"]);
 const DRAW_KINDS = new Set(["pen", "line", "rect", "ellipse", "text", "obj"]);
 const MAX_DRAWS = 3000;
 function cleanDraw(d, by) {
@@ -33,7 +33,7 @@ function cleanDraw(d, by) {
     fill: d.fill === true, c: typeof d.c === "string" && /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : "#222222", at: Number.isFinite(Number(d.at)) ? Number(d.at) : Date.now(), by,
     ...(d.kind === "text" ? { txt: String(d.txt ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").slice(0, 300) } : {}),
     ...(d.kind === "obj" && typeof d.obj === "string" && /^[a-z]{2,12}$/.test(d.obj) ? { obj: d.obj, ...(d.open === true ? { open: true } : {}), ...(typeof d.name === "string" && d.name.trim() ? { name: d.name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) } : {}) } : {}),
-    ...(d.hid === true ? { hid: true } : {}), ...(d.lock === true ? { lock: true } : {}),
+    ...(d.hid === true ? { hid: true } : {}), ...(d.lock === true ? { lock: true } : {}), ...(d.hl === true && d.tex === "ink" ? { hl: true } : {}),
     ...(typeof d.skin === "string" && /^[a-z]{2,12}$/.test(d.skin) ? { skin: d.skin } : {}),
     ...(d.tex === "terrain" ? { el: Number.isFinite(Number(d.el)) ? Math.max(-10, Math.min(30, Math.round(Number(d.el) * 2) / 2)) : 2, sl: Number.isFinite(Number(d.sl)) ? Math.max(0, Math.min(8, Math.round(Number(d.sl) * 4) / 4)) : 3, ro: Number.isFinite(Number(d.ro)) ? Math.max(0, Math.min(1, Math.round(Number(d.ro) * 20) / 20)) : 0.6, ...(d.cv === true ? { cv: true } : {}) } : {}),
     ...(Number.isFinite(Number(d.h)) && Number(d.h) > 0 ? { h: Math.max(0.2, Math.min(20, Math.round(Number(d.h) * 10) / 10)) } : {}) };
