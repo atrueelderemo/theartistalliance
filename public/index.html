@@ -826,7 +826,7 @@ function updateStatus(){ setTimeout(placePeople,0);
 
 function onMsg(m){
   switch(m.t){
-    case 'state': { setTimeout(wxApplySafe,0);
+    case 'state': { setTimeout(wxApplySafe,0); setTimeout(()=>{ try{ rebuildOldPresets(); }catch(e){ console.error(e); } },2500);
       myId=m.you; myPid=m.pid||null; if(m.meta) meta=m.meta; dmCode=m.dmCode||null; connected=true; retry=0;
       game={...DEF_GAME,...(m.game||{})}; sanitizeGame();
       tokens.clear(); for(const id in (m.tokens||{})) tokens.set(id,{...m.tokens[id]});
@@ -2333,6 +2333,7 @@ function paintDraw(g,d){
   }
 }
 function drawBitmap(d){ if(drawAct&&drawAct.lasso&&drawAct.d===d) d={...d,tex:'ink',c:'#f5cf86',w:.08,fill:false};
+  else if(cam.tilt&&drawAct&&drawAct.d===d&&d.kind!=='obj'&&d.kind!=='text'&&d.tex!=='ink') d={...d,tex:'ink',c:'#f5cf86',hl:false};
   const [x0,y0,x1,y1]=drawBox(d), pad=drawPad(d), bx=x0-pad, by=y0-pad, bw=x1-x0+2*pad, bh=y1-y0+2*pad;
   const pps=drawPPS(bw,bh), c=document.createElement('canvas');
   c.width=Math.max(1,Math.ceil(bw*pps)); c.height=Math.max(1,Math.ceil(bh*pps));
@@ -5366,36 +5367,12 @@ function collectProps(){ // walls cut into ~1-square pieces (for correct overlap
 function draw3d(){
   if(!cam.tilt||!cam.M){ if(c3d.width) { c3d.width=0; } return; }
   if(!G3) g3Init(); { const was=document.body.classList.contains('g3on'), now=g3Ready(); document.body.classList.toggle('g3on',now); if(was!==now){ renderDraws(); for(const cv of [typeof envCv!=='undefined'?envCv:null,typeof castCv!=='undefined'?castCv:null]){ if(!cv) continue; if(now){ if(!cv._home){ cv._home=cv.parentNode; cv._next=cv.nextSibling; } stage2.append(cv); } else if(cv._home){ cv._home.insertBefore(cv,cv._next&&cv._next.parentNode===cv._home?cv._next:null); } } } }
-  if(c3d.width){ c3d.width=c3d.height=0; } // the old flat-canvas drawing is retired: nothing below this block runs any more
+  if(c3d.width){ c3d.width=c3d.height=0; }
   if(g3Ready()){ try{ g3Render(); G3.errs=0; }catch(e){ console.error('3D engine',e); G3.errs=(G3.errs||0)+1; G3.lastErr=String(e&&e.message||e).slice(0,140);
       if(G3.errs>=3){ G3.failed=true; document.body.classList.remove('g3on'); if((G3.retries=(G3.retries||0)+1)<=3){ toast('3D hiccup — restarting it… ('+G3.lastErr+')'); setTimeout(()=>{ if(G3){ G3.failed=false; G3.errs=0; G3.key=''; G3.instKey=''; scatterKey=''; draw3dSoon(); } },2500); } else toast('3D engine stopped: '+G3.lastErr); }
       else { G3.key=''; draw3dSoon(); } }
     g3Wait(!g3Ready()); return; }
   g3Wait(true);
-  return;
-  const r=vp.getBoundingClientRect(), dpr=LOWFX?1:Math.min(2,window.devicePixelRatio||1), W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
-  if(c3d.width!==W||c3d.height!==H){ c3d.width=W; c3d.height=H; }
-  const g=c3d.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(dpr,0,0,dpr,0,0);
-  if(props3dDirty||!props3d_list){ props3d_list=collectProps(); props3dDirty=false; }
-  const M=cam.M, c=game.cell, s=view.s, ox=game.offX, oy=game.offY;
-  const P=(x,y,z)=>{ const X=view.tx+(ox+x*c)*s, Y=view.ty+(oy+y*c)*s, Z=z*c*s; const w=M.m14*X+M.m24*Y+M.m34*Z+M.m44; return {x:(M.m11*X+M.m21*Y+M.m31*Z+M.m41)/w, y:(M.m12*X+M.m22*Y+M.m32*Z+M.m42)/w, w}; };
-  const plain=LOWFX&&viewMoving(); if(plain){ clearTimeout(draw3d.t); draw3d.t=setTimeout(draw3dSoon,220); } // iPad: simple walls while the map moves, full detail when it stops
-  const items=[], lx=-.55, ly=-.8; // light from the top-left
-  for(const it of props3d_list){
-    if(it.w){ const mx=(it.x0+it.x1)/2, my=(it.y0+it.y1)/2; if(fogHidesSq(mx,my)) continue; const b=P(mx,my,0); if(b.w<=0) continue; items.push({d:b.y,it}); }
-    else if(it.ob){ const F=objFrame(it.d); if(fogHidesSq(F.ax,F.ay)) continue; const b=P(F.ax,F.ay,0); if(b.w<=0) continue; items.push({d:b.y,it}); }
-    else if(it.st){ const G=it.g, tm=(it.i+.5)/G.N*G.L, mx=G.A[0]+G.ux*tm, my=G.A[1]+G.uy*tm; if(fogHidesSq(mx,my)) continue; const b=P(mx,my,0); if(b.w<=0) continue; items.push({d:b.y,it}); }
-    else { if(fogHidesSq(it.x,it.y)) continue; const b=P(it.x,it.y,0); if(b.w<=0||b.x<-400||b.x>r.width+400||b.y<-400||b.y>r.height+900) continue; items.push({d:b.y,it,b}); }
-  }
-  // tokens: draw them where the (invisible) real token stands, so taps still land on them
-  for(const e of tokLayer.children){ if(!e.classList.contains('tok')||e.style.display==='none') continue; const t=tokens.get(e.dataset.id); if(!t) continue; const bb=e.getBoundingClientRect(); if(!bb.width) continue;
-    let dd=bb.bottom-r.top-bb.height*.08; const on=e.dataset.on&&draws.get(e.dataset.on);
-    if(on){ const gx=num(t.x)+tokW(t)/2, gy=num(t.y)+tokH(t)/2, own=P(gx,gy,0).y; if(on.kind==='obj'){ const F=objFrame(on); dd=Math.max(own,P(F.ax,F.ay,0).y)+.5; } else dd=own+.5; }
-    items.push({d:dd,tok:t,id:e.dataset.id,bb:{x:bb.left-r.left,y:bb.top-r.top,w:bb.width,h:bb.height}}); }
-  items.sort((a,b)=>a.d-b.d);
-  if(!g3Ready()&&waterReflections()&&!plain) drawReflections(g,items,M,W,H,dpr);
-  if(!g3Ready()&&!plain) drawScatter(g,P,r);
-
 }
 function waterReflections(){ try{ return localStorage.getItem('reflections')!=='0'; }catch(_){ return true; } }
 var reflCv=null, maskCv=null;
@@ -6309,9 +6286,15 @@ function presetDraws(key,seed,ox,oy){ const P=presetParts(key,seed); if(!P) retu
       for(const b of r.blobs) add({kind:'ellipse',tex:'terrain',pts:[X(b.x-b.r-U*.15),Y(b.y-b.r-U*.15),X(b.x+b.r+U*.15),Y(b.y+b.r+U*.15)],w:2,fill:true,cv:true,el:30}); }
   }
   for(const f of later) f(); return {draws:out,cols:P.cols,rows:P.rows}; }
-function addPreset3d(key,seed,ox,oy){
-  const B=presetDraws(key,seed,ox,oy); if(!B) return; if(draws.size+B.draws.length>2900){ toast('This table is too full for another built map.'); return; }
-  grouped(()=>{ for(const d of B.draws){ const id='d'+rid(); record({k:'draw',id,before:null}); draws.set(id,d); bumpDraw(id); send({t:'draw',id,d}); } }); renderDraws(); toast(`${PRESETS[key].label} placed — ${B.draws.length} pieces. Undo removes it in one go.`); }
+function addPreset3d(key,seed,ox,oy,quiet){
+  const B=presetDraws(key,seed,ox,oy); if(!B) return 0; if(draws.size+B.draws.length>2900){ toast('This table is too full for another built map.'); return 0; }
+  const x0=ox-.01, y0=oy-.01, x1=ox+B.cols+.01, y1=oy+B.rows+.01, under=[...draws.entries()].filter(([,d])=>(GROUND_TEX[d.tex]||d.tex==='terrain')&&!d.lock&&canEditDraw(d)&&(()=>{ const b=drawBox(d), p=drawPad(d); return b[0]-p>=x0&&b[1]-p>=y0&&b[2]+p<=x1&&b[3]+p<=y1; })()).map(([id])=>id);
+  const same=baseGround(); // the table's own ground already is this, so the map doesn't lay a second copy over it
+  grouped(()=>{ for(const id of under) delDraw(id); for(const d of B.draws){ if(d.kind==='rect'&&d.tex===same&&d.fill&&d.pts[0]<=ox+.01&&d.pts[1]<=oy+.01&&d.pts[2]>=ox+B.cols-.01&&d.pts[3]>=oy+B.rows-.01) continue; const id='d'+rid(); record({k:'draw',id,before:null}); draws.set(id,d); bumpDraw(id); send({t:'draw',id,d}); } }); renderDraws();
+  if(!quiet) toast(`${PRESETS[key].label} placed. Undo removes it in one go.`); return B.draws.length; }
+function rebuildOldPresets(){ if(!amDM()||rebuildOldPresets.busy) return; const old=[...maps.entries()].filter(([,m])=>m&&m.kind==='preset'&&PRESETS[m.preset]); if(!old.length) return; rebuildOldPresets.busy=true; let n=0;
+  grouped(()=>{ for(const [id,m] of old){ const ox=Math.round(+m.x-num(game.offX)/game.cell), oy=Math.round(+m.y-num(game.offY)/game.cell); if(addPreset3d(m.preset,Math.abs(Math.round(num(m.seed,1)))||1,ox,oy,true)){ deleteMap(id); n++; } } });
+  rebuildOldPresets.busy=false; if(n) toast(n===1?'The old flat map picture was rebuilt in 3D.':`${n} old flat map pictures were rebuilt in 3D.`); }
 let placer=null;
 function placePreset(key){ // pick a prebuilt map, then drag its outline to where it goes and let go
   if(placer) placer.stop(); const seed=PRESETS[key].random?Math.floor(Math.random()*1e9)+1:1, P=presetParts(key,seed); if(!P) return; closePanel();
