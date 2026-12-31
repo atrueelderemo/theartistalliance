@@ -1,0 +1,4 @@
+Ground surfaces, resized and repacked for this site. All CC0 (public domain).
+Poly Haven (polyhaven.com): cobblestone_floor_08, weathered_planks, dirt, snow_02, coast_sand_01, rock_face_03 (also used for the stone slabs)
+ambientCG (ambientcg.com): Grass004
+"-n" files: red/green = which way the surface faces, blue = height.

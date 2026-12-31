@@ -19,7 +19,7 @@ const storeOf = (r) => ({
   delete: async (k) => void r.data.delete(k),
   list: async (p) => new Map([...r.data].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k, structuredClone(v)])),
 });
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
 
 function frame(str) {
   const p = Buffer.from(str); let h;
