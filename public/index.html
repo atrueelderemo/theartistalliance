@@ -277,23 +277,23 @@ body.measuring #vp,body.lassoing #vp,body.lassoing #vp *{cursor:crosshair}
 .droll.fumble .dtot,.droll.fumble .dflag{color:#ff6b62}
 .droll.fumble.done .dtray{animation:dshake .45s}
 @keyframes dshake{0%,100%{transform:none}20%{transform:translateX(-8px) rotate(-3deg)}40%{transform:translateX(7px) rotate(3deg)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
-#initbar{position:fixed;left:12px;z-index:12;display:none;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:6px 8px;border-radius:16px;
-  background:rgba(24,21,26,.92);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.45);touch-action:pan-x}
+#initbar{position:fixed;left:12px;z-index:12;display:none;align-items:center;gap:6px;max-width:calc(100vw - 24px);padding:0;touch-action:pan-x;pointer-events:none} /* no box: the portraits float over the map, and the gaps between them let taps through */
+.ibstrip,.ibctl{pointer-events:auto}
 body:has(#panel.open) #initbar{max-width:calc(100vw - 390px)}
-.ibround{display:flex;flex-direction:column;align-items:center;padding:0 6px;flex:none;line-height:1}
-.ibround small{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)} .ibround b{font:700 22px Cinzel,serif;color:var(--gold2)}
-.ibstrip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0;padding:2px}
+.ibround{display:flex;flex-direction:column;align-items:center;padding:0 3px;flex:none;line-height:1;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.9)}
+.ibround small{font-size:8px;text-transform:uppercase;letter-spacing:.06em;color:#e9e2d6} .ibround b{font:700 17px Cinzel,serif;color:var(--gold2)}
+.ibstrip{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;min-width:0;padding:3px 2px;align-items:flex-end}
 .ibstrip::-webkit-scrollbar{display:none}
-.ibit{flex:none;width:56px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;border-radius:10px;padding:4px 2px;user-select:none;-webkit-user-select:none;touch-action:none;position:relative}
-.ibit span{font-size:10px;font-weight:600;max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
-.ibav{width:36px;height:36px;border-radius:50%;background:var(--c) center/contain no-repeat;border:2px solid var(--c);display:flex;align-items:center;justify-content:center;font:700 13px Cinzel,serif;color:#fff;background-color:#2a2530}
-.ibhp{display:block;width:34px;height:3px;border-radius:9px;background:rgba(0,0,0,.6);overflow:hidden} .ibhp u{display:block;height:100%;text-decoration:none}
-.ibit.cur{background:rgba(227,174,85,.16)} .ibit.cur .ibav{border-color:var(--gold);box-shadow:0 0 0 2px rgba(227,174,85,.35),0 0 12px rgba(227,174,85,.6);width:42px;height:42px}
+.ibit{flex:none;width:42px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;border-radius:10px;padding:2px 1px;user-select:none;-webkit-user-select:none;touch-action:none;position:relative}
+.ibit span{font-size:9px;line-height:12px;font-weight:700;max-width:42px;padding:0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f1ebe0;text-shadow:0 1px 2px #000,0 0 4px #000}
+.ibav{width:26px;height:26px;border-radius:50%;background:var(--c) center/contain no-repeat;border:1.5px solid var(--c);box-shadow:0 1px 4px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font:700 10px Cinzel,serif;color:#fff;background-color:#2a2530}
+.ibhp{display:block;width:26px;height:3px;border-radius:9px;background:rgba(0,0,0,.6);overflow:hidden} .ibhp u{display:block;height:100%;text-decoration:none}
+.ibit.cur .ibav{border-color:var(--gold);box-shadow:0 0 0 2px rgba(227,174,85,.35),0 0 10px rgba(227,174,85,.6);width:32px;height:32px}
 .ibit.cur span{color:var(--gold2)}
 .ibit.down .ibav{filter:grayscale(1) brightness(.6)}
 .ibit.drag{z-index:2;opacity:.9;background:rgba(255,255,255,.08)}
-.ibctl{display:flex;gap:6px;flex:none} .ibctl .btn{height:38px;padding:0 12px}
-.ibwait{align-self:center;padding:0 8px;font-weight:700;color:var(--gold2);white-space:nowrap}
+.ibctl{display:flex;gap:4px;flex:none} .ibctl .btn{height:30px;min-width:32px;padding:0 9px;font-size:12px;border-radius:9px} @media (pointer:coarse){.ibctl .btn{height:34px}}
+.ibwait{text-shadow:0 1px 2px #000,0 0 6px #000;align-self:center;padding:0 8px;font-weight:700;color:var(--gold2);white-space:nowrap}
 .ielist{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch}
 .ierow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.06)}
 .ienm{flex:1;min-width:0;display:flex;flex-direction:column} .ienm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ienm small{color:var(--mute);font-size:12px}
@@ -565,7 +565,7 @@ body.lowpeople #toasts{bottom:64px}
   #pmini{display:inline-block;margin-left:auto;margin-right:10px;color:var(--mute);font-size:13px;font-weight:600}
   #panel.mini{max-height:56px}
   body:has(#panel.open) #people{display:none}
-  #initbar{left:6px;right:6px;max-width:none!important;padding:4px 6px} .ibit{width:48px} .ibav{width:32px;height:32px} .ibit.cur .ibav{width:36px;height:36px} .ibround b{font-size:18px}
+  #initbar{left:6px;right:6px;max-width:none!important}
   #panel.mini #pbody{display:none}
   #panel.mini header{border-bottom:0}
   .brand{display:none}
