@@ -821,10 +821,15 @@ function flatXY(x,y){ if(!cam.Hi) return {x,y}; const r=vp.getBoundingClientRect
   if(cam.tilt>60&&h[7]){ const w0=h[6]*r.width/2+h[7]*r.height/2+h[8], k=(h[6]*x+h[7]*y+h[8])/w0; if(k<.09) y=(.09*w0-h[6]*x-h[8])/h[7]; }
   const q=hApply(h,x,y); return {x:q.x+r.left,y:q.y+r.top}; }
 function screenXY(x,y){ if(!cam.H) return {x,y}; const r=vp.getBoundingClientRect(), q=hApply(cam.H,x-r.left,y-r.top); return {x:q.x+r.left,y:q.y+r.top}; }
-function setCam(o){ const r0=vp.getBoundingClientRect(), mid=flatXY(r0.left+r0.width/2,r0.top+r0.height/2);
-  if('rot' in o) cam.rot=((Math.round(o.rot*10)/10)%360+540)%360-180; const s0=cam.M?cam.S:0; if('tilt' in o){ cam.tilt=clamp(num(o.tilt,TILT_STD),TILT_TOP,TILT_MAX); clearTimeout(setCam.t); setCam.t=setTimeout(()=>ls.set('tilt',Math.round(cam.tilt)),400); }
-  applyCam(); if('tilt' in o&&s0&&cam.S){ const k=s0/cam.S, p=flatXY(r0.left+r0.width/2,r0.top+r0.height/2), x=p.x-r0.left, y=p.y-r0.top, bx=(mid.x-r0.left-view.tx)/view.s, by=(mid.y-r0.top-view.ty)/view.s; view.s=clamp(view.s*k,.004,6); view.tx=x-bx*view.s; view.ty=y-by*view.s; if(typeof applyView==='function') applyView(); if(typeof render==='function') render(); return; } // same spot, same size, new angle
-  const after=flatXY(r0.left+r0.width/2,r0.top+r0.height/2); view.tx+=after.x-mid.x; view.ty+=after.y-mid.y; // keep the same spot in the middle
+function setCam(o,at){ // turn or tip the view around a spot on the screen (your fingers, the mouse; else the middle): the ground under that spot stays put, at the same size
+  const r0=vp.getBoundingClientRect(), cx=r0.left+r0.width/2, cy=r0.top+r0.height/2, t0=cam.tilt;
+  if('rot' in o) cam.rot=((Math.round(o.rot*10)/10)%360+540)%360-180; const t1='tilt' in o?clamp(num(o.tilt,TILT_STD),TILT_TOP,TILT_MAX):t0;
+  const pt=at&&Number.isFinite(at.x)&&Number.isFinite(at.y)?{x:clamp(at.x,r0.left+8,r0.right-8),y:clamp(at.y,r0.top+8,r0.bottom-8)}:{x:cx,y:cy};
+  { const t=Math.max(t0,t1); if(t>55) pt.y=Math.max(pt.y,cy-.5*camP(r0.width,r0.height)/Math.tan(t*Math.PI/180)); } // a spot up by the horizon can't be held: hold the nearest ground that can
+  const brd=(x,y)=>{ const f=flatXY(x,y); return {x:(f.x-r0.left-view.tx)/view.s,y:(f.y-r0.top-view.ty)/view.s}; }, B=brd(pt.x,pt.y), e0=brd(pt.x+24,pt.y), d0=Math.hypot(e0.x-B.x,e0.y-B.y), rot1=cam.rot;
+  if(t1!==t0){ cam.tilt=t1; clearTimeout(setCam.t); setCam.t=setTimeout(()=>ls.set('tilt',Math.round(cam.tilt)),400); }
+  applyCam(); const hold=()=>{ const f=flatXY(pt.x,pt.y); view.tx=f.x-r0.left-B.x*view.s; view.ty=f.y-r0.top-B.y*view.s; };
+  hold(); const e1=brd(pt.x+24,pt.y), d1=Math.hypot(e1.x-B.x,e1.y-B.y), k=d1/d0; if(Number.isFinite(k)&&k>.2&&k<5&&Math.abs(k-1)>.0005){ view.s=clamp(view.s*k,.004,6); hold(); }
   if(typeof applyView==='function') applyView(); if(typeof render==='function') render(); }
 // every map pointer event: swap screen coordinates for flat map coordinates (keep the real ones for hit tests)
 const rawPtrs=new Map();
@@ -2898,7 +2903,7 @@ function drawUp(cancel){
   else if(d.kind!=='obj'&&Math.abs(q[2]-q[0])<.05&&Math.abs(q[3]-q[1])<.05){ renderDraws(); return; } // just a tap
   const nid='d'+rid(); grouped(()=>{ putDraw(nid,d); for(const id of coveredBy(d,nid)) delDraw(id); });
 }
-window.__drawCount=()=>draws.size; window.__at=(x,y,z=0)=>{ const r=vp.getBoundingClientRect(), v=new G3.T.Vector3(x,-y,z).project(G3.camera); return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]; }; window.__tilt=t=>setCam({tilt:t}); window.__tok=id=>{ const t=tokens.get(id), p=t&&curPos(id,t); return t&&{x:p.x,y:p.y,sx:t.x,sy:t.y,alt:t.alt,lift:els.get(id)&&parseFloat(els.get(id).style.getPropertyValue('--lift'))/game.cell}; }; window.__g3=()=>G3; window.__cast=(m)=>playCast(m,false,false); window.__scatter=()=>{ const c={}; for(const i of (scatter||[])) c[i.k]=(c[i.k]||0)+1; return c; }; window.__draws=()=>[...draws.values()].map(d=>[d.kind,d.obj||d.tex,d.pts.slice(0,4),d.open?'open':'',d.lock?'lock':'']); // for tests
+window.__drawCount=()=>draws.size; window.__at=(x,y,z=0)=>{ const r=vp.getBoundingClientRect(), v=new G3.T.Vector3(x,-y,z).project(G3.camera); return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]; }; window.__tilt=(t,at)=>setCam({tilt:t},at); window.__turn=(a,at)=>setCam({rot:a},at); window.__tok=id=>{ const t=tokens.get(id), p=t&&curPos(id,t); return t&&{x:p.x,y:p.y,sx:t.x,sy:t.y,alt:t.alt,lift:els.get(id)&&parseFloat(els.get(id).style.getPropertyValue('--lift'))/game.cell}; }; window.__g3=()=>G3; window.__cast=(m)=>playCast(m,false,false); window.__scatter=()=>{ const c={}; for(const i of (scatter||[])) c[i.k]=(c[i.k]||0)+1; return c; }; window.__draws=()=>[...draws.values()].map(d=>[d.kind,d.obj||d.tex,d.pts.slice(0,4),d.open?'open':'',d.lock?'lock':'']); // for tests
 function coversOthers(d){ return d.tex!=='terrain'&&d.kind!=='obj'&&d.tex!=='ink'&&d.tex!=='stairs'&&d.kind!=='text'&&!STAMP_TEX[d.tex]; }
 function coveredBy(nd,nid){ // older drawings the new paint hides completely (maps never count)
   if(!coversOthers(nd)) return [];
@@ -3526,7 +3531,7 @@ vp.addEventListener('pointermove',e=>{
     return;
   }
   if(!gesture) return;
-  if(gesture.type==='tilt'&&gesture.pid===e.pointerId){ const g=gesture, dy=(e.rawY??e.clientY)-g.y0; if(!g.moved&&Math.hypot(dy,(e.rawX??e.clientX)-g.x0)<5) return; g.moved=true; setCam({tilt:g.t0-dy*.16}); const sl=document.getElementById('tiltRange'); if(sl){ sl.value=cam.tilt; sl.dispatchEvent(new Event('sync')); } return; }
+  if(gesture.type==='tilt'&&gesture.pid===e.pointerId){ const g=gesture, dy=(e.rawY??e.clientY)-g.y0; if(!g.moved&&Math.hypot(dy,(e.rawX??e.clientX)-g.x0)<5) return; g.moved=true; setCam({tilt:g.t0-dy*.16},{x:g.x0,y:g.y0}); const sl=document.getElementById('tiltRange'); if(sl){ sl.value=cam.tilt; sl.dispatchEvent(new Event('sync')); } return; }
   if(gesture.type==='pan'&&gesture.pid===e.pointerId){
     const dx=e.clientX-gesture.sx, dy=e.clientY-gesture.sy;
     if(!gesture.moved&&Math.hypot(dx,dy)>6){gesture.moved=true;clearTimeout(lpTimer);}
@@ -3534,11 +3539,11 @@ vp.addEventListener('pointermove',e=>{
   } else if(gesture.type==='pinch'&&ptrs.size>=2){
     { const v=[...rawPtrs.values()]; if(v.length>=2){ const g=gesture; if(!g.raw0) g.raw0=v.slice(0,2).map(p=>({...p})); const d=[0,1].map(i=>({x:v[i].x-g.raw0[i].x,y:v[i].y-g.raw0[i].y})), my=(d[0].y+d[1].y)/2, mx=(d[0].x+d[1].x)/2, L0=Math.hypot(g.raw0[0].x-g.raw0[1].x,g.raw0[0].y-g.raw0[1].y), L=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y);
       if(!g.kind){ const same=d[0].y*d[1].y>0&&Math.min(Math.abs(d[0].y),Math.abs(d[1].y))>7&&Math.abs(my)>Math.abs(mx)*1.6&&Math.abs(L-L0)<Math.abs(my)*.7; // both fingers sliding up or down together: tip the map, like a maps app
-        if(same&&!g.turning){ g.kind='tilt'; g.tilt0=cam.tilt; g.y0=my; } else if(g.turning||Math.abs(L-L0)>22||Math.abs(mx)>22) g.kind='zoom'; else if(Math.abs(my)<26&&Math.abs(L-L0)<12) return; else g.kind='zoom'; }
-      if(g.kind==='tilt'){ setCam({tilt:g.tilt0-(my-g.y0)*.22}); const sl=document.getElementById('tiltRange'); if(sl) sl.value=cam.tilt; return; } } }
+        if(same&&!g.turning){ g.kind='tilt'; g.tilt0=cam.tilt; g.y0=my; } else if(g.turning||Math.abs(L-L0)>22||Math.abs(mx)>22) g.kind='zoom'; else if(Math.abs(my)<26&&Math.abs(L-L0)<12&&!(g.a0!=null&&Math.abs(((rawAngle()-g.a0)%360+540)%360-180)>14)) return; else g.kind='zoom'; } // a clean twist counts too
+      if(g.kind==='tilt'){ setCam({tilt:g.tilt0-(my-g.y0)*.22},{x:(g.raw0[0].x+g.raw0[1].x)/2,y:(g.raw0[0].y+g.raw0[1].y)/2}); const sl=document.getElementById('tiltRange'); if(sl) sl.value=cam.tilt; return; } } }
     const ang=rawAngle(); if(ang!=null&&gesture.a0!=null){ let d=((ang-gesture.a0)%360+540)%360-180; // two-finger twist turns the map
       if(!gesture.turning&&Math.abs(d)>14){ gesture.turning=true; gesture.a0=ang; d=0; }
-      if(gesture.turning){ setCam({rot:gesture.rot0+d}); return; } }
+      if(gesture.turning){ const v=[...rawPtrs.values()]; setCam({rot:gesture.rot0+d},v.length>=2?{x:(v[0].x+v[1].x)/2,y:(v[0].y+v[1].y)/2}:null); return; } }
     const [a,b]=[...ptrs.values()]; const r=vp.getBoundingClientRect();
     const m={x:mid(a,b).x-r.left,y:mid(a,b).y-r.top};
     const s=clamp(gesture.s0*dist2(a,b)/gesture.d0,0.004,6);
@@ -3637,7 +3642,7 @@ function finishDrag(cancel){
 }
 vp.addEventListener('wheel',e=>{
   e.preventDefault(); const r=vp.getBoundingClientRect();
-  if(e.shiftKey&&!e.ctrlKey){ setCam({rot:cam.rot+((e.deltaY||e.deltaX)>0?7.5:-7.5)}); return; } // Shift + scroll turns the map
+  if(e.shiftKey&&!e.ctrlKey){ setCam({rot:cam.rot+((e.deltaY||e.deltaX)>0?7.5:-7.5)},{x:e.rawX??e.clientX,y:e.rawY??e.clientY}); return; } // Shift + scroll turns the map
   if(!e.ctrlKey && e.deltaMode===0 && Math.abs(e.deltaX)>0 && Math.abs(e.deltaY)<40 && !Number.isInteger(e.deltaY)){ view.tx-=e.deltaX; view.ty-=e.deltaY; applyView(); return; }
   const k=Math.exp(-e.deltaY*(e.ctrlKey?0.012:0.0018)); zoomAt(e.clientX-r.left,e.clientY-r.top,view.s*k);
 },{passive:false});
