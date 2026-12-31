@@ -2404,7 +2404,13 @@ function flushDrawGone(){ if(drawPending) { clearTimeout(flushDrawGone.t); flush
 // ---- saving ----
 function putDraw(id,d){ record({k:'draw',id,before:draws.has(id)?{...draws.get(id)}:null}); draws.set(id,d); bumpDraw(id); send({t:'draw',id,d}); renderDraws(); }
 function delDraw(id){ if(!draws.has(id)) return; record({k:'draw',id,before:{...draws.get(id)}}); draws.delete(id); if(drawSel===id) drawSel=null; send({t:'drawdel',id}); renderDraws(); }
+function hitObj(c){ // objects win a tap: on their footprint, or (in 3D) anywhere on the standing shape you can see
+  const t=cam.tilt?Math.tan(cam.tilt*Math.PI/180):0, a=cam.rot*Math.PI/180, vx=Math.sin(a)*t, vy=Math.cos(a)*t; let best=null, bz=-1, bat=-1;
+  for(const [id,d] of draws){ if(d.kind!=='obj'||(d.hid&&!amDM())) continue; const F=objFrame(d); if(Math.hypot(c.x-F.ax,c.y-F.ay)>8*F.s+objTop(d)*t+2) continue; const b=objBox(d), top=t?objTop(d):0, pad=.12;
+    for(let z=0;z<=top+.001;z+=.2){ const x=c.x+vx*z, y=c.y+vy*z; if(x>=b[0]-pad&&x<=b[2]+pad&&y>=b[1]-pad&&y<=b[3]+pad){ const sc=num(d.at); if(!best||sc>bat){ best=id; bat=sc; } break; } } }
+  return best; }
 function hitDraw(c){
+  const ho=hitObj(c); if(ho) return ho;
   const h=hctx(); h.setTransform(1,0,0,1,0,0);
   const list=[...draws.entries()].filter(([,d])=>!d.hid||amDM()).sort((a,b)=>drawLayer(b[1])-drawLayer(a[1])||num(b[1].at)-num(a[1].at));
   for(const [id,d] of list){ const [x0,y0,x1,y1]=drawBox(d), pad=drawPad(d)+.25; if(c.x<x0-pad||c.x>x1+pad||c.y<y0-pad||c.y>y1+pad) continue;
@@ -5429,6 +5435,8 @@ const OBJS={
 };
 const OBJ_GROUPS=['Doors','Boats','Furniture','Dungeon'];
 function objFrame(d){ const q=d.pts, dx=q[2]-q[0], dy=q[3]-q[1], L=Math.hypot(dx,dy); const fx=L>.01?dx/L:0, fy=L>.01?dy/L:1; return {ax:q[0],ay:q[1],fx,fy,rx:-fy,ry:fx,s:Math.max(.2,num(d.w,1))}; }
+const objHk=d=>d&&d.kind==='obj'?clamp(num(d.h,1)||1,.2,4):1;
+function objTop(d){ let t=0; for(const pr of objPrims(d)) t=Math.max(t,num(pr.z)+num(pr.h)); return t*objFrame(d).s*objHk(d); }
 function objPrims(d){ const o=OBJS[d.obj]; return o?o.make(d):[{t:'b',x:0,y:0,z:0,w:.8,d:.8,h:.8,c:'#888'}]; }
 const objW=(F,u,v)=>[F.ax+(F.rx*u+F.fx*v)*F.s, F.ay+(F.ry*u+F.fy*v)*F.s];
 function primPolys(pr){ // the shape's outline(s) in u,v and its top/bottom heights
@@ -5493,7 +5501,7 @@ function deckAt(x,y){ const tz=terrainZ(x,y); let best=tz, by=null;
       for(const pr of objPrims(d)){ if(pr.t==='f') continue; let inside=false;
         if(pr.t==='c'){ if(pr.r<.28) continue; inside=Math.hypot(u-pr.x,v-pr.y)<=pr.r; }
         else { const poly=primPolys(pr); if(pr.t==='b'&&Math.min(pr.w,pr.d)<.2) continue; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,yi]=poly[i],[xj,yj]=poly[j]; if((yi>v)!==(yj>v)&&u<(xj-xi)*(v-yi)/(yj-yi)+xi) inside=!inside; } }
-        if(!inside) continue; const z=(pr.deck!=null?pr.deck:pr.z+(pr.roof?pr.h:pr.h))*F.s-sunk; if(z>best){ best=z; by=id; } } }
+        if(!inside) continue; const z=(pr.deck!=null?pr.deck:pr.z+(pr.roof?pr.h:pr.h))*F.s*objHk(d)-sunk; if(z>best){ best=z; by=id; } } }
     else if(d.tex==='stairs'){ const G=stairGeom(d), px=x-G.A[0], py=y-G.A[1], t=px*G.ux+py*G.uy, o=px*G.nx+py*G.ny; if(t<0||t>G.L||Math.abs(o)>G.W/2) continue;
       const z=(Math.min(G.N-1,Math.floor(t/G.L*G.N))+1)/G.N*wallHOf(d)+terrBase(d); if(z>best){ best=z; by=id; } } }
   return {z:best,by};
@@ -5519,6 +5527,10 @@ function objPanel(sel){ // the Objects part of the Draw panel
   sz.addEventListener('input',()=>{ const v=Math.round(num(sz.value,1)*10)/10; sl.textContent=`Size ×${v}`; if(!sel){ objScale=v; ls.set('objScale',v); } });
   sz.addEventListener('change',()=>{ if(sel){ putSel(d=>d.kind==='obj'?{...d,w:Math.round(num(sz.value,1)*10)/10}:d); fillEnv(); } });
   wrap.append(el('div',{class:'sec'},[el('label',{text:'Size'}),sz,sl]));
+  if(sel){ const hv=objHk(sel), hz=el('input',{type:'range',min:'0.2',max:'3',step:'0.1'}), sayH=v=>v===1?'Normal height':`Height ×${v} — ${v<1?'shorter':'taller'} without changing its footprint`, hl=el('span',{class:'hint',style:'margin:4px 0 0',text:sayH(hv)}); hz.value=hv;
+    hz.addEventListener('input',()=>{ hl.textContent=sayH(Math.round(num(hz.value,1)*10)/10); });
+    hz.addEventListener('change',()=>{ const v=Math.round(num(hz.value,1)*10)/10; putSel(d=>d.kind==='obj'?{...d,h:v}:d); fillEnv(); });
+    wrap.append(el('div',{class:'sec'},[el('label',{text:'Height (3D view)'}),hz,hl])); }
   if(sel){ const nm=el('input',{class:'in',maxlength:'40',placeholder:(OBJS[sel.obj]||{}).group==='Boats'?'Name it — painted on the hull':'Name it (optional)',style:'width:100%'}); nm.value=sel.name||'';
     nm.addEventListener('change',()=>{ const v=nm.value.trim().slice(0,40); putSel(d=>d.kind==='obj'?(v?{...d,name:v}:(()=>{ const c={...d}; delete c.name; return c; })()):d); });
     wrap.append(el('div',{class:'sec'},[el('label',{text:'Name'}),nm]),el('button',{class:'big',style:'width:100%;margin-bottom:12px',text:'★ Save to my library',onclick:()=>saveObjToLibrary(draws.get(drawSel)||sel)}));
@@ -5730,7 +5742,7 @@ function g3Build(){
 }
 function g3Object(d,hid,allowLight){ const T=G3.T, grp=new T.Group(), F=objFrame(d);
   grp.matrixAutoUpdate=false; const R3=new T.Vector3(F.rx,-F.ry,0), F3=new T.Vector3(F.fx,-F.fy,0), Z=new T.Vector3(0,0,1);
-  grp.matrix.makeBasis(R3,F3,Z); grp.matrix.scale(new T.Vector3(F.s,F.s,F.s)); grp.matrix.setPosition(F.ax,-F.ay,0);
+  grp.matrix.makeBasis(R3,F3,Z); grp.matrix.scale(new T.Vector3(F.s,F.s,F.s*objHk(d))); grp.matrix.setPosition(F.ax,-F.ay,0);
   for(const pr of objPrims(d)){ const opt=hid?{opacity:.45}:{}; let mesh=null;
     const metal=pr.c===GOLD?{metalness:.85,roughness:.35}:pr.c===CLOTH?{roughness:1}:pr.c===IRON?{metalness:.6,roughness:.5}:{};
     if(pr.t==='b'){ mesh=new T.Mesh(new T.BoxGeometry(pr.w,pr.d,Math.max(.005,pr.h)),g3ColorMat(pr.top&&pr.h<.1?pr.top:pr.c,{...metal,...opt})); mesh.position.set(pr.x,pr.y,pr.z+pr.h/2); }
