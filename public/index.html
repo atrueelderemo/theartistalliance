@@ -2418,6 +2418,7 @@ function renderDrawsNow0(){
   if(drawAct&&drawAct.d) list.push(['__pv',['__pv']]);
   const seen=new Set(), order=[], orderT=[], top3=!!cam.tilt;
   list.forEach(([id,mem],i)=>{
+    if(top3&&id!=='__pv'){ const dd=draws.get(mem[0]); if(!(dd&&drawLayer(dd)===2)&&!(drawSel&&mem.some(m=>selSet().has(m)))) return; } // saves a lot of memory on tablets
     seen.add(id); let rec=drawEls.get(id); const key=id==='__pv'?String(drawAct.k):mem.map(m=>drawSeq.get(m)||0).join(',');
     if(!rec||rec.key!==key){ const b=id==='__pv'?drawBitmap(drawAct.d):mem.length>1?groupBitmap(mem.map(m=>draws.get(m))):drawBitmap(draws.get(id));
       let node=b.c;
@@ -2640,6 +2641,7 @@ let viewRaf=0, viewSettle=0;
 function drawGrid(){
   const r=vp.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
   const W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
+  if(cam.tilt&&(game.ground||'grass')!=='none'&&!maps.size){ if(gridEl.width){ gridEl.width=gridEl.height=0; } gridEl.style.display='none'; return; }
   if(gridEl.width!==W||gridEl.height!==H){ gridEl.width=W; gridEl.height=H; }
   const g=gridEl.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H);
   const cs=game.cell*view.s; if(!game.grid||cs<6){ gridEl.style.display='none'; return; }
@@ -5364,6 +5366,13 @@ function collectProps(){ // walls cut into ~1-square pieces (for correct overlap
 function draw3d(){
   if(!cam.tilt||!cam.M){ if(c3d.width) { c3d.width=0; } return; }
   if(!G3) g3Init(); { const was=document.body.classList.contains('g3on'), now=g3Ready(); document.body.classList.toggle('g3on',now); if(was!==now){ renderDraws(); for(const cv of [typeof envCv!=='undefined'?envCv:null,typeof castCv!=='undefined'?castCv:null]){ if(!cv) continue; if(now){ if(!cv._home){ cv._home=cv.parentNode; cv._next=cv.nextSibling; } stage2.append(cv); } else if(cv._home){ cv._home.insertBefore(cv,cv._next&&cv._next.parentNode===cv._home?cv._next:null); } } } }
+  if(c3d.width){ c3d.width=c3d.height=0; } // the old flat-canvas drawing is retired: nothing below this block runs any more
+  if(g3Ready()){ try{ g3Render(); G3.errs=0; }catch(e){ console.error('3D engine',e); G3.errs=(G3.errs||0)+1; G3.lastErr=String(e&&e.message||e).slice(0,140);
+      if(G3.errs>=3){ G3.failed=true; document.body.classList.remove('g3on'); if((G3.retries=(G3.retries||0)+1)<=3){ toast('3D hiccup — restarting it… ('+G3.lastErr+')'); setTimeout(()=>{ if(G3){ G3.failed=false; G3.errs=0; G3.key=''; G3.instKey=''; scatterKey=''; draw3dSoon(); } },2500); } else toast('3D engine stopped: '+G3.lastErr); }
+      else { G3.key=''; draw3dSoon(); } }
+    g3Wait(!g3Ready()); return; }
+  g3Wait(true);
+  return;
   const r=vp.getBoundingClientRect(), dpr=LOWFX?1:Math.min(2,window.devicePixelRatio||1), W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
   if(c3d.width!==W||c3d.height!==H){ c3d.width=W; c3d.height=H; }
   const g=c3d.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(dpr,0,0,dpr,0,0);
@@ -5386,11 +5395,7 @@ function draw3d(){
   items.sort((a,b)=>a.d-b.d);
   if(!g3Ready()&&waterReflections()&&!plain) drawReflections(g,items,M,W,H,dpr);
   if(!g3Ready()&&!plain) drawScatter(g,P,r);
-  if(g3Ready()){ try{ g3Render(); G3.errs=0; }catch(e){ console.error('3D engine',e); G3.errs=(G3.errs||0)+1; G3.lastErr=String(e&&e.message||e).slice(0,140);
-      if(G3.errs>=3){ G3.failed=true; document.body.classList.remove('g3on'); if((G3.retries=(G3.retries||0)+1)<=3){ toast('3D hiccup — restarting it… ('+G3.lastErr+')'); setTimeout(()=>{ if(G3){ G3.failed=false; G3.errs=0; G3.key=''; G3.instKey=''; scatterKey=''; draw3dSoon(); } },2500); } else toast('3D engine stopped: '+G3.lastErr); }
-      else { G3.key=''; draw3dSoon(); } }
-    g3Wait(!g3Ready()); return; }
-  g3Wait(true);
+
 }
 function waterReflections(){ try{ return localStorage.getItem('reflections')!=='0'; }catch(_){ return true; } }
 var reflCv=null, maskCv=null;
