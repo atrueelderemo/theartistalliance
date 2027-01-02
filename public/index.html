@@ -21,8 +21,7 @@
 <meta name="twitter:image" content="https://theartistalliance.co/og.jpg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%94%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fonts.css">
 <style>
 :root{
   --bg:#110f12; --panel:#1c191e; --panel2:#262229; --line:#3a343f; --text:#efe8dc; --mute:#a39b90;
@@ -5893,7 +5892,7 @@ function printSheet(id){
   const traits=[['p','Personality'],['i','Ideals'],['b','Bonds'],['f','Flaws']].filter(([k])=>s.traits[k]).map(([k,l])=>`<div class="ft"><b>${l}.</b> ${E(s.traits[k])}</div>`).join('');
   const coins=['pp','gp','ep','sp','cp'].map(c=>`${num(s.coins[c],0)} ${c}`).join(' · ');
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${E(t.name)} — character sheet</title>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="${location.origin}/fonts.css">
 <style>@page{size:letter;margin:.45in}*{box-sizing:border-box}body{margin:0;font:10.5px Inter,sans-serif;color:#1d1a16}.pg{page-break-after:always;display:flex;flex-direction:column;gap:9px}.pg:last-child{page-break-after:auto}
 .cz{font-family:Cinzel,Georgia,serif;color:#5a3d12}.hd{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:2px solid #5a3d12;padding-bottom:6px}.hd h1{font-size:30px;margin:0;line-height:1}.hd .m2{text-align:right;color:#5c544a;font-size:11px;line-height:1.5}
 .st{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.st div{border:1.5px solid #5a3d12;border-radius:8px;text-align:center;padding:3px 0}.st small,.pa small{font-size:8.5px;letter-spacing:.08em;color:#6b5b45;font-weight:700}.st b{display:block;font-size:17px}
